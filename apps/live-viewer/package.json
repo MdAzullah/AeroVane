@@ -2,7 +2,7 @@
   "name": "aerovane-live-viewer",
   "private": false,
   "version": "1.0.0",
-  "description": "AeroVane — High-performance web-based MAVLink telemetry visualizer, serial/WebSocket live stream monitor, and drone log analysis tool.",
+  "description": "AeroVane \u2014 High-performance web-based MAVLink telemetry visualizer, serial/WebSocket live stream monitor, and drone log analysis tool.",
   "author": "MD Azizullah <md.azizullah.engineer@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -37,7 +37,7 @@
     "gridstack": "^12.4.2",
     "idb-keyval": "^6.2.2",
     "leaflet": "^1.9.4",
-    "solid-js": "^1.9.11",
+    "solid-js": "1.9.17",
     "uplot": "^1.6.32",
     "xz-decompress": "^0.2.3"
   },
@@ -53,5 +53,9 @@
     "vite-plugin-pwa": "^1.2.0",
     "vite-plugin-solid": "^2.11.10",
     "vitest": "^4.0.18"
+  },
+  "overrides": {
+    "seroval": "1.6.11",
+    "seroval-plugins": "1.6.11"
   }
 }
