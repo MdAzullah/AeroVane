@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ONLINE_STYLES, isChoiceAvailable, offlineStyle, regionsForTile, styleFor,
+  ONLINE_STYLES, isChoiceAvailable, offlineStyle, regionsForTile, styleFor, withTerrain,
   type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -73,5 +73,29 @@ describe('styleFor', () => {
   it('shows a plain background when offline with no maps installed', () => {
     const style = styleFor('road', { online: false, manifest: null, origin: ORIGIN });
     expect(style).toMatchObject({ layers: [{ type: 'background' }] });
+  });
+});
+
+describe('withTerrain', () => {
+  it('online: one keyless hillshade source, placed under the first label layer', () => {
+    const style = withTerrain(offlineStyle('light', WORLD_ONLY, ORIGIN), { online: true, manifest: WORLD_ONLY, dark: false, origin: ORIGIN });
+    expect(style.sources.terrain).toMatchObject({ type: 'raster-dem', encoding: 'terrarium' });
+    const ids = style.layers.map(layer => layer.id);
+    const shade = ids.indexOf('terrain-hillshade');
+    expect(shade).toBeGreaterThan(0);
+    expect(style.layers.slice(shade + 1).some(layer => layer.type === 'symbol')).toBe(true);
+    expect(style.layers.slice(0, shade).every(layer => layer.type !== 'symbol')).toBe(true);
+  });
+
+  it('offline: only regions downloaded with terrain, each bounded to its box', () => {
+    const manifest = { ...WITH_BERLIN, regions: [{ ...BERLIN, terrainFile: 'terrain/berlin.pmtiles' }, { ...BERLIN, id: 'plain', terrainFile: undefined }] };
+    const style = withTerrain(offlineStyle('dark', manifest, ORIGIN), { online: false, manifest, dark: true, origin: ORIGIN });
+    expect(Object.keys(style.sources).filter(id => id.startsWith('terrain'))).toEqual(['terrain-berlin']);
+    expect(style.sources['terrain-berlin']).toMatchObject({ url: `pmtiles://${ORIGIN}/maps/terrain/berlin.pmtiles`, bounds: BERLIN.bbox });
+  });
+
+  it('offline without terrain data leaves the style unchanged', () => {
+    const base = offlineStyle('light', WITH_BERLIN, ORIGIN);
+    expect(withTerrain(base, { online: false, manifest: WITH_BERLIN, dark: false, origin: ORIGIN })).toBe(base);
   });
 });

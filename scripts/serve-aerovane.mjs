@@ -80,12 +80,12 @@ async function handleMapsApi(request, response, pathname) {
       return sendJson(response, 200, await regions.estimateRegion({ bbox, maxzoom }));
     }
     if (request.method === 'POST' && pathname === '/api/maps/regions') {
-      const { name, bbox, maxzoom } = await readJson(request);
+      const { name, bbox, maxzoom, includeTerrain } = await readJson(request);
       regions.validateBbox(bbox);
       const id = Math.random().toString(36).slice(2, 10);
       const job = { id, state: 'running', fetched: 0, total: 0 };
       jobs.set(id, job);
-      regions.downloadRegion({ name, bbox, maxzoom, onProgress: ({ fetched, total }) => Object.assign(job, { fetched, total }) })
+      regions.downloadRegion({ name, bbox, maxzoom, includeTerrain: includeTerrain === true, onProgress: ({ fetched, total }) => Object.assign(job, { fetched, total }) })
         .then(region => Object.assign(job, { state: 'done', region }))
         .catch(error => Object.assign(job, { state: 'error', error: error.message }));
       return sendJson(response, 202, job);

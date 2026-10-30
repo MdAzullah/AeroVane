@@ -24,7 +24,8 @@ const CSS = `
 .av-region-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
 .av-region-panel p { margin: 4px 0; color: #9db5c3; }
 .av-region-panel label { display: block; margin: 8px 0 4px; color: #9db5c3; font-size: 12px; }
-.av-region-panel input { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 5px; border: 1px solid #355466; background: #0e2130; color: #e8f2f7; font: inherit; }
+.av-region-panel input[type=checkbox] { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+.av-region-panel input:not([type]) { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 5px; border: 1px solid #355466; background: #0e2130; color: #e8f2f7; font: inherit; }
 .av-region-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .av-region-panel button { padding: 6px 12px; border-radius: 5px; border: 1px solid #355466; background: #12293a; color: #dbe9f1; font: inherit; cursor: pointer; }
 .av-region-panel button.primary { background: #1677c9; border-color: #1677c9; color: #fff; }
@@ -178,10 +179,13 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
     const name = element('input', { value: `Area near ${((bbox[1] + bbox[3]) / 2).toFixed(3)}, ${((bbox[0] + bbox[2]) / 2).toFixed(3)}`, maxLength: 80 });
     const download = element('button', { type: 'button', className: 'primary', textContent: 'Download', disabled: true });
     const cancel = element('button', { type: 'button', textContent: 'Cancel' });
+    const terrain = element('input', { type: 'checkbox' });
+    const terrainLabel = element('label', {}, terrain, ' Include terrain (hill shading)');
+    terrainLabel.hidden = true;
     const bar = element('div', { className: 'av-region-bar' }, element('i'));
     bar.hidden = true;
     cancel.addEventListener('click', close);
-    showPanel(element('h3', {}, 'Save this area offline'), element('label', {}, 'Name'), name, status, bar,
+    showPanel(element('h3', {}, 'Save this area offline'), element('label', {}, 'Name'), name, status, terrainLabel, bar,
       element('div', { className: 'av-region-actions' }, cancel, download));
     name.focus();
     name.select();
@@ -192,6 +196,10 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
         return;
       }
       status.textContent = `About ${megabytes(estimate.bytes)} · ${estimate.tiles.toLocaleString()} tiles · street detail (zoom 15)`;
+      if (estimate.terrainBytes != null) {
+        terrainLabel.hidden = false;
+        terrainLabel.lastChild!.textContent = ` Include terrain (hill shading) · +${megabytes(estimate.terrainBytes)}`;
+      }
       download.disabled = false;
     } catch (error) {
       status.textContent = (error as Error).message;
@@ -200,9 +208,10 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
     download.addEventListener('click', async () => {
       download.disabled = true;
       name.disabled = true;
+      terrain.disabled = true;
       bar.hidden = false;
       try {
-        let job = await api('/regions', { method: 'POST', body: JSON.stringify({ name: name.value, bbox, maxzoom: 15 }) });
+        let job = await api('/regions', { method: 'POST', body: JSON.stringify({ name: name.value, bbox, maxzoom: 15, includeTerrain: terrain.checked }) });
         while (job.state === 'running') {
           await new Promise(resolve => setTimeout(resolve, 500));
           job = await api(`/jobs/${job.id}`);
@@ -220,6 +229,7 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
         status.textContent = `Download failed: ${(error as Error).message}`;
         download.disabled = false;
         name.disabled = false;
+        terrain.disabled = false;
       }
     });
   }

@@ -10,7 +10,7 @@
  * schema (major version) is taken, so the bundled style keeps working.
  */
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { extract, fileSource, inspect, urlSource } from './pmtiles-extract.mjs';
 
 export const MAPS_DIR = resolve(process.env.AEROVANE_MAPS_DIR || join(import.meta.dirname, '..', '..', 'maps'));
@@ -81,8 +81,9 @@ export async function chooseBuild(requested, manifest) {
 
 /** Writes an extract atomically (.part then rename) and verifies it reads back. */
 export async function saveExtract(source, options, file) {
-  await mkdir(MAPS_DIR, { recursive: true });
   const path = join(MAPS_DIR, file);
+  // Regions and terrain live in sub-folders (maps/regions, maps/terrain).
+  await mkdir(dirname(path), { recursive: true });
   const result = await extract(source, options);
   await writeFile(`${path}.part`, result.archive);
   const check = fileSource(`${path}.part`);

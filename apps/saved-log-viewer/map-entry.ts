@@ -1,7 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity,
+  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity, withTerrain,
   type OfflineManifest,
 } from '../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../shared/maps/region-picker';
@@ -10,6 +10,7 @@ import { attachRegionPicker } from '../shared/maps/region-picker';
 const mapApi = {
   maplibregl,
   styleFor,
+  withTerrain,
   isChoiceAvailable,
   loadOfflineManifest,
   watchConnectivity,

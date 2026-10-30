@@ -34,6 +34,8 @@ export interface AeroVaneSettings {
   dataRetentionMinutes: number;
   updateIntervalMs: number;
   mapShowPath: boolean;
+  /** Hill shading (Mapterhorn); online everywhere, offline in regions downloaded with terrain. */
+  mapTerrain: boolean;
   mapTrailLength: number;
   mapLayer: MapLayerType;
   mapZoom: number;
@@ -65,6 +67,7 @@ export const DEFAULT_SETTINGS: AeroVaneSettings = {
   dataRetentionMinutes: 10,
   updateIntervalMs: 16,
   mapShowPath: true,
+  mapTerrain: false,
   mapTrailLength: 500,
   mapLayer: 'road',
   mapZoom: 15,

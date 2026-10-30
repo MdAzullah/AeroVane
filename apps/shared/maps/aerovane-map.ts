@@ -31,6 +31,8 @@ export interface OfflineRegion {
   /** [west, south, east, north] in degrees. */
   bbox: [number, number, number, number];
   maxzoom: number;
+  /** Mapterhorn elevation for this region (optional), e.g. terrain/<id>.pmtiles. */
+  terrainFile?: string;
 }
 
 export interface OfflineManifest {
@@ -46,8 +48,10 @@ export const ONLINE_STYLES: Record<Exclude<MapChoice, 'satellite'>, string> = {
 };
 const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const ESRI_LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+const TERRAIN_ONLINE = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 export const ATTRIBUTION = {
   protomaps: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  terrain: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
   esri: 'Imagery © Esri — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
 } as const;
 const REGION_PROTOCOL = 'aerovane-regions';
@@ -181,6 +185,44 @@ export function styleFor(choice: MapChoice, { online, manifest, origin = locatio
   if (online) return choice === 'satellite' ? satelliteStyle() : ONLINE_STYLES[choice];
   const flavor = choice === 'dark' ? 'dark' : 'light';
   return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === 'dark');
+}
+
+/**
+ * Adds hill shading (Mapterhorn elevation, Terrarium encoding) under the labels.
+ * Online it uses the keyless tile service; offline only regions downloaded with
+ * terrain have it, one source per region bounded to that region, so no tile is
+ * ever requested where no data exists.
+ */
+export function withTerrain(style: StyleSpecification, { online, manifest, dark, origin = location.origin }: { online: boolean; manifest: OfflineManifest | null; dark: boolean; origin?: string }): StyleSpecification {
+  const paint = dark
+    ? { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#5b6b78', 'hillshade-accent-color': '#000000' }
+    : { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#473b24', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5a4a2f' };
+  const sources: StyleSpecification['sources'] = {};
+  const hillshade: LayerSpecification[] = [];
+  const add = (id: string, source: StyleSpecification['sources'][string]) => {
+    sources[id] = source;
+    hillshade.push({ id: `${id}-hillshade`, type: 'hillshade', source: id, maxzoom: MAX_VIEW_ZOOM, paint } as LayerSpecification);
+  };
+  if (online) {
+    add('terrain', { type: 'raster-dem', tiles: [TERRAIN_ONLINE], tileSize: 512, encoding: 'terrarium', maxzoom: 14, attribution: ATTRIBUTION.terrain });
+  } else {
+    for (const region of manifest?.regions ?? []) {
+      if (!region.terrainFile) continue;
+      add(`terrain-${region.id}`, {
+        type: 'raster-dem', url: `pmtiles://${origin}/maps/${region.terrainFile}`, tileSize: 512,
+        encoding: 'terrarium', bounds: region.bbox, attribution: ATTRIBUTION.terrain,
+      });
+    }
+  }
+  if (!hillshade.length) return style;
+  // Under the first label layer, so text and icons stay on top of the shading.
+  const firstSymbol = style.layers.findIndex(layer => layer.type === 'symbol');
+  const at = firstSymbol < 0 ? style.layers.length : firstSymbol;
+  return {
+    ...style,
+    sources: { ...style.sources, ...sources },
+    layers: [...style.layers.slice(0, at), ...hillshade, ...style.layers.slice(at)],
+  };
 }
 
 /** Whether a choice can be shown right now (satellite needs the internet). */

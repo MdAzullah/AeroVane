@@ -10,6 +10,7 @@ let tileFailureCount = 0;
 let mapOnline = typeof navigator === 'undefined' || navigator.onLine;
 let offlineManifest = null;
 let connectivity = null;
+let terrainEnabled = false;
 /** Flight overlays carried over when the basemap style changes (they are not part of it). */
 const OVERLAY_SOURCES = ['flight-route'];
 const MAP_CHOICES = ['road', 'dark', 'satellite'];
@@ -25,8 +26,9 @@ function map_style() {
     return window.AeroVaneMap.styleFor(selectedMapLayer, { online: mapOnline, manifest: offlineManifest });
 }
 
-/** setStyle keeps the flight route: its sources and layers are copied into the new style. */
+/** setStyle adds hill shading if enabled and keeps the flight route (copied into the new style). */
 function keep_flight_overlays(previous, next) {
+    if (terrainEnabled) next = window.AeroVaneMap.withTerrain(next, { online: mapOnline, manifest: offlineManifest, dark: effective_map_layer() !== 'road' });
     if (!previous) return next;
     const sources = { ...next.sources };
     OVERLAY_SOURCES.forEach(id => { if (previous.sources?.[id]) sources[id] = previous.sources[id]; });
@@ -76,6 +78,12 @@ function set_map_offline_status(offline) {
     notice.textContent = offlineManifest
         ? `Offline map${offlineManifest.regions?.length ? ` · ${offlineManifest.regions.length} downloaded region${offlineManifest.regions.length > 1 ? 's' : ''}` : ' · world overview'}`
         : 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+}
+
+function toggle_map_terrain(enabled) {
+    terrainEnabled = Boolean(enabled);
+    try { localStorage.setItem('aerovane-map-terrain', terrainEnabled ? '1' : '0'); } catch (_) { /* Optional preference only. */ }
+    apply_map_style();
 }
 
 function change_map_layer(layer, button) {
@@ -148,6 +156,8 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
     leafletMap.scrollZoom.enable();
     // Style images (the route arrow) do not survive setStyle; re-add on demand.
     leafletMap.on('styleimagemissing', event => { if (event.id === 'flight-route-arrow') add_route_arrow_image(leafletMap); });
+    // The constructor cannot transform a style; re-apply so hill shading shows from the start.
+    if (terrainEnabled) leafletMap.once('style.load', apply_map_style);
     leafletMap.addControl(new api.maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     leafletMap.addControl(new api.maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     leafletMap.on('error', event => {
@@ -283,7 +293,12 @@ function restore_flight_overlays() {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     selectedMapLayer = preferred_theme_layer();
-    document.addEventListener('DOMContentLoaded', () => { void start_map_services(); });
+    try { terrainEnabled = localStorage.getItem('aerovane-map-terrain') === '1'; } catch (_) { /* default off */ }
+    document.addEventListener('DOMContentLoaded', () => {
+        const toggle = document.getElementById('map-terrain-toggle');
+        if (toggle) toggle.checked = terrainEnabled;
+        void start_map_services();
+    });
 }
 
 function route_outline_color() {

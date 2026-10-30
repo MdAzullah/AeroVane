@@ -139,6 +139,10 @@
                                         <option value="satellite">Satellite</option>
                                     </select>
                                 </label>
+                                <label class="map-layer-switcher map-terrain-toggle" title="Hill shading: online everywhere, offline in areas downloaded with terrain">
+                                    <input id="map-terrain-toggle" type="checkbox" onchange="toggle_map_terrain(this.checked)">
+                                    <span>Terrain</span>
+                                </label>
                                 <button class="fit-btn" onclick="open_region_picker(this)" title="Save an area of the map for offline use">Download area</button>
                                 <button class="fit-btn" onclick="fit_flight_path()" title="Center map on flight path">Fit path</button>
                                 <button class="fit-btn" onclick="reset_map_orientation()" title="Reset map bearing and pitch">North up</button>

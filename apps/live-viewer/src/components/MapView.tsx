@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity,
+  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity, withTerrain,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -221,10 +221,16 @@ export default function MapView() {
     return { ...next, sources, layers: [...next.layers, ...overlays] };
   }
 
+  /** The new basemap, plus hill shading if enabled, plus our overlays on top. */
+  function transformStyle(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
+    const shaded = appState.mapTerrain ? withTerrain(next, { online: online(), manifest, dark: shownLayer() !== 'road' }) : next;
+    return keepOverlays(previous, shaded);
+  }
+
   function applyStyle() {
     if (!map) return;
     tileFailureCount = 0;
-    map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle: keepOverlays });
+    map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle });
     map.once('style.load', () => {
       ensureOverlays();
       if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
@@ -410,6 +416,9 @@ export default function MapView() {
   // Switch basemap when the choice changes.
   createEffect(on(() => appState.mapLayer, () => applyStyle(), { defer: true }));
 
+  // Terrain on/off
+  createEffect(on(() => appState.mapTerrain, () => applyStyle(), { defer: true }));
+
   // Toggle trail visibility
   createEffect(on(() => appState.mapShowPath, () => refreshTrail(), { defer: true }));
 
@@ -535,6 +544,15 @@ export default function MapView() {
             </button>
             <button
               class="console-button rounded p-1.5 interactive-hover"
+              style={{ color: appState.mapTerrain ? 'var(--accent)' : 'var(--text-secondary)' }}
+              onClick={() => setAppState('mapTerrain', !appState.mapTerrain)}
+              title={appState.mapTerrain ? 'Terrain: ON (hill shading)' : 'Terrain: OFF'}
+              data-testid="map-terrain-button"
+            >
+              <TerrainIcon />
+            </button>
+            <button
+              class="console-button rounded p-1.5 interactive-hover"
               style={{ color: 'var(--text-secondary)' }}
               onClick={openRegionPicker}
               title="Download an area for offline use"
@@ -574,6 +592,14 @@ function CrosshairIcon() {
       <line x1="12" y1="18" x2="12" y2="22" />
       <line x1="2" y1="12" x2="6" y2="12" />
       <line x1="18" y1="12" x2="22" y2="12" />
+    </svg>
+  );
+}
+
+function TerrainIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 20l6-10 4 6 3-4 5 8z" />
     </svg>
   );
 }

@@ -24909,8 +24909,10 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
   };
   var ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   var ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+  var TERRAIN_ONLINE = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
   var ATTRIBUTION = {
     protomaps: '<a href="https://protomaps.com">Protomaps</a> \xA9 <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    terrain: '<a href="https://mapterhorn.com/attribution">\xA9 Mapterhorn</a>',
     esri: "Imagery \xA9 Esri \u2014 Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
   };
   var REGION_PROTOCOL = "aerovane-regions";
@@ -25014,6 +25016,38 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
     const flavor = choice === "dark" ? "dark" : "light";
     return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === "dark");
   }
+  function withTerrain(style, { online, manifest, dark, origin = location.origin }) {
+    const paint = dark ? { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#5b6b78", "hillshade-accent-color": "#000000" } : { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#473b24", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#5a4a2f" };
+    const sources = {};
+    const hillshade = [];
+    const add = (id, source) => {
+      sources[id] = source;
+      hillshade.push({ id: `${id}-hillshade`, type: "hillshade", source: id, maxzoom: MAX_VIEW_ZOOM, paint });
+    };
+    if (online) {
+      add("terrain", { type: "raster-dem", tiles: [TERRAIN_ONLINE], tileSize: 512, encoding: "terrarium", maxzoom: 14, attribution: ATTRIBUTION.terrain });
+    } else {
+      for (const region of manifest?.regions ?? []) {
+        if (!region.terrainFile) continue;
+        add(`terrain-${region.id}`, {
+          type: "raster-dem",
+          url: `pmtiles://${origin}/maps/${region.terrainFile}`,
+          tileSize: 512,
+          encoding: "terrarium",
+          bounds: region.bbox,
+          attribution: ATTRIBUTION.terrain
+        });
+      }
+    }
+    if (!hillshade.length) return style;
+    const firstSymbol = style.layers.findIndex((layer) => layer.type === "symbol");
+    const at = firstSymbol < 0 ? style.layers.length : firstSymbol;
+    return {
+      ...style,
+      sources: { ...style.sources, ...sources },
+      layers: [...style.layers.slice(0, at), ...hillshade, ...style.layers.slice(at)]
+    };
+  }
   function isChoiceAvailable(choice, online) {
     return choice !== "satellite" || online;
   }
@@ -25072,7 +25106,8 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
 .av-region-panel h3 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
 .av-region-panel p { margin: 4px 0; color: #9db5c3; }
 .av-region-panel label { display: block; margin: 8px 0 4px; color: #9db5c3; font-size: 12px; }
-.av-region-panel input { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 5px; border: 1px solid #355466; background: #0e2130; color: #e8f2f7; font: inherit; }
+.av-region-panel input[type=checkbox] { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+.av-region-panel input:not([type]) { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 5px; border: 1px solid #355466; background: #0e2130; color: #e8f2f7; font: inherit; }
 .av-region-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .av-region-panel button { padding: 6px 12px; border-radius: 5px; border: 1px solid #355466; background: #12293a; color: #dbe9f1; font: inherit; cursor: pointer; }
 .av-region-panel button.primary { background: #1677c9; border-color: #1677c9; color: #fff; }
@@ -25223,6 +25258,9 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
       const name = element("input", { value: `Area near ${((bbox[1] + bbox[3]) / 2).toFixed(3)}, ${((bbox[0] + bbox[2]) / 2).toFixed(3)}`, maxLength: 80 });
       const download = element("button", { type: "button", className: "primary", textContent: "Download", disabled: true });
       const cancel = element("button", { type: "button", textContent: "Cancel" });
+      const terrain = element("input", { type: "checkbox" });
+      const terrainLabel = element("label", {}, terrain, " Include terrain (hill shading)");
+      terrainLabel.hidden = true;
       const bar = element("div", { className: "av-region-bar" }, element("i"));
       bar.hidden = true;
       cancel.addEventListener("click", close);
@@ -25231,6 +25269,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
         element("label", {}, "Name"),
         name,
         status,
+        terrainLabel,
         bar,
         element("div", { className: "av-region-actions" }, cancel, download)
       );
@@ -25243,6 +25282,10 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
           return;
         }
         status.textContent = `About ${megabytes(estimate.bytes)} \xB7 ${estimate.tiles.toLocaleString()} tiles \xB7 street detail (zoom 15)`;
+        if (estimate.terrainBytes != null) {
+          terrainLabel.hidden = false;
+          terrainLabel.lastChild.textContent = ` Include terrain (hill shading) \xB7 +${megabytes(estimate.terrainBytes)}`;
+        }
         download.disabled = false;
       } catch (error) {
         status.textContent = error.message;
@@ -25251,9 +25294,10 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
       download.addEventListener("click", async () => {
         download.disabled = true;
         name.disabled = true;
+        terrain.disabled = true;
         bar.hidden = false;
         try {
-          let job = await api("/regions", { method: "POST", body: JSON.stringify({ name: name.value, bbox, maxzoom: 15 }) });
+          let job = await api("/regions", { method: "POST", body: JSON.stringify({ name: name.value, bbox, maxzoom: 15, includeTerrain: terrain.checked }) });
           while (job.state === "running") {
             await new Promise((resolve) => setTimeout(resolve, 500));
             job = await api(`/jobs/${job.id}`);
@@ -25271,6 +25315,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
           status.textContent = `Download failed: ${error.message}`;
           download.disabled = false;
           name.disabled = false;
+          terrain.disabled = false;
         }
       });
     }
@@ -25281,6 +25326,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
   var mapApi = {
     maplibregl: import_maplibre_gl.default,
     styleFor,
+    withTerrain,
     isChoiceAvailable,
     loadOfflineManifest,
     watchConnectivity,

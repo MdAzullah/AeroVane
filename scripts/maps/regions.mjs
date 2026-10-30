@@ -13,6 +13,9 @@ import { extract, inspect, urlSource } from './pmtiles-extract.mjs';
 import { BUILD_URL, MAPS_DIR, chooseBuild, readManifest, saveExtract, writeManifest } from './setup.mjs';
 
 export const REGION_MAX_ZOOM = 15;
+/** Mapterhorn elevation (Terrarium WebP, zoom 0-12); attribution: https://mapterhorn.com/attribution */
+export const TERRAIN_URL = 'https://download.mapterhorn.com/planet.pmtiles';
+const TERRAIN_MAX_ZOOM = 12;
 /** A region larger than this is refused; split it or lower the zoom. */
 export const MAX_REGION_BYTES = 2_000_000_000;
 const WORLD_FILE = 'world.pmtiles';
@@ -49,18 +52,30 @@ async function sourceFor(manifest) {
   return { build, source: urlSource(BUILD_URL(build)) };
 }
 
-/** Size and tile count a region would take, without downloading it. */
+/** Size and tile count a region would take (map and, separately, terrain), without downloading it. */
 export async function estimateRegion({ bbox, maxzoom }) {
   const box = validateBbox(bbox);
   const zoom = validateZoom(maxzoom);
   const manifest = await readManifest();
   const { build, source } = await sourceFor(manifest);
-  const plan = await extract(source, { bbox: box, maxzoom: zoom, dryRun: true });
-  return { bbox: box, maxzoom: zoom, build, tiles: plan.tiles, bytes: plan.bytes, tooLarge: plan.bytes > MAX_REGION_BYTES };
+  const [plan, terrain] = await Promise.all([
+    extract(source, { bbox: box, maxzoom: zoom, dryRun: true }),
+    extract(urlSource(TERRAIN_URL), { bbox: box, maxzoom: TERRAIN_MAX_ZOOM, dryRun: true }).catch(() => null),
+  ]);
+  return {
+    bbox: box, maxzoom: zoom, build, tiles: plan.tiles, bytes: plan.bytes, tooLarge: plan.bytes > MAX_REGION_BYTES,
+    terrainBytes: terrain?.bytes ?? null,
+  };
+}
+
+async function saveTerrain(id, box, onProgress) {
+  const file = `terrain/${id}.pmtiles`;
+  const saved = await saveExtract(urlSource(TERRAIN_URL), { bbox: box, maxzoom: TERRAIN_MAX_ZOOM, onProgress }, file);
+  return { terrainFile: file, terrainBytes: saved.bytes };
 }
 
 /** Downloads a region and adds it to the manifest. `onProgress({ fetched, total })`. */
-export function downloadRegion({ name, bbox, maxzoom, onProgress }) {
+export function downloadRegion({ name, bbox, maxzoom, includeTerrain = false, onProgress }) {
   const box = validateBbox(bbox);
   const zoom = validateZoom(maxzoom);
   const label = String(name || 'Region').trim().slice(0, 80) || 'Region';
@@ -76,7 +91,8 @@ export function downloadRegion({ name, bbox, maxzoom, onProgress }) {
       bbox: box, maxzoom: zoom, onProgress,
       extraMetadata: { 'aerovane:build': build, 'aerovane:region': label },
     }, file);
-    const region = { id, name: label, file, bbox: box, maxzoom: zoom, bytes: saved.bytes, build, created: new Date().toISOString() };
+    const terrain = includeTerrain ? await saveTerrain(id, box, onProgress) : {};
+    const region = { id, name: label, file, bbox: box, maxzoom: zoom, bytes: saved.bytes, ...terrain, build, created: new Date().toISOString() };
     const latest = await readManifest();
     await writeManifest({ ...latest, regions: [...(latest.regions ?? []).filter(item => item.id !== id), region] });
     return region;
@@ -89,6 +105,7 @@ export function removeRegion(id) {
     const region = (manifest.regions ?? []).find(item => item.id === id);
     if (!region) throw new Error(`no region with id ${id}`);
     await rm(join(MAPS_DIR, region.file), { force: true });
+    if (region.terrainFile) await rm(join(MAPS_DIR, region.terrainFile), { force: true });
     await writeManifest({ ...manifest, regions: manifest.regions.filter(item => item.id !== id) });
     return region;
   });
@@ -121,7 +138,8 @@ export function updateAll({ onStatus = () => undefined, onProgress } = {}) {
     for (const region of manifest.regions ?? []) {
       onStatus(`Updating ${region.name}`);
       const saved = await saveExtract(source, { bbox: region.bbox, maxzoom: region.maxzoom, onProgress, extraMetadata: { 'aerovane:build': build, 'aerovane:region': region.name } }, region.file);
-      regions.push({ ...region, bytes: saved.bytes, build, created: new Date().toISOString() });
+      const terrain = region.terrainFile ? await saveTerrain(region.id, region.bbox, onProgress) : {};
+      regions.push({ ...region, bytes: saved.bytes, ...terrain, build, created: new Date().toISOString() });
     }
     await writeManifest({
       ...manifest, build, basemapVersion: metadata.version,
