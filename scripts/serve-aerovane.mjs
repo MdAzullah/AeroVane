@@ -8,6 +8,8 @@ const directoryIndex = process.argv.indexOf('--directory');
 const defaultDir = 'dist';
 const root = resolve(directoryIndex >= 0 ? process.argv[directoryIndex + 1] : defaultDir);
 const portIndex = process.argv.indexOf('--port');
+// A hash mixes letters and digits; requiring both keeps names like ai-analysis.js out.
+const HASHED_ASSET = /[.-](?=[A-Za-z_-]*\d)(?=[\d_-]*[A-Za-z])[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|png|svg|webp|wasm)$/;
 const port = portIndex >= 0 ? Number(process.argv[portIndex + 1]) : 4173;
 const shouldOpen = process.argv.includes('--open');
 
@@ -54,9 +56,9 @@ const server = createServer((request, response) => {
     'Content-Type': mimeTypes[extname(file).toLowerCase()] ?? 'application/octet-stream',
     'X-Content-Type-Options': 'nosniff',
     'Cross-Origin-Resource-Policy': 'same-origin',
-    'Cache-Control': pathname.endsWith('/') || pathname.endsWith('.html') || pathname.endsWith('/sw.js') || pathname.endsWith('.webmanifest')
-      ? 'no-cache, must-revalidate'
-      : 'public, max-age=31536000, immutable',
+    // Only content-hashed names (sky.3f9a1c2e.js, index-CWP6Xunf.js) are safe to
+    // cache forever; anything else must be revalidated or edits never show up.
+    'Cache-Control': HASHED_ASSET.test(pathname) ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate',
   });
   createReadStream(file).pipe(response);
 });
