@@ -8,6 +8,8 @@
  * (ArduPilot DataFlash), .tlog (MAVLink telemetry) and .jsonl (canonical
  * samples from ml/ingestion/ulog_adapter.py). Per flight it writes
  * <id>.windows.csv and <id>.rules.jsonl; existing outputs are skipped.
+ * --rules-only re-runs just the rule detectors and rewrites every <id>.rules.jsonl
+ * (after a rule change; the feature windows stay as they are).
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -78,7 +80,7 @@ const READERS: Record<string, (path: string, sink: SampleSink) => void> = {
   '.bin': dataflashSamples, '.log': dataflashSamples, '.tlog': tlogSamples, '.jsonl': jsonlSamples,
 };
 
-function extract(id: string, path: string, outDir: string): string {
+function extract(id: string, path: string, outDir: string, rulesOnly = false): string {
   const reader = READERS[extname(path).toLowerCase()];
   if (!reader) throw new Error(`unsupported file type: ${path}`);
   const extractor = new WindowFeatureExtractor();
@@ -99,13 +101,14 @@ function extract(id: string, path: string, outDir: string): string {
     lastMs = sample.timestampMs;
     firstMs ??= sample.timestampMs;
     samples += 1;
-    windows.push(...extractor.push(sample));
+    if (!rulesOnly) windows.push(...extractor.push(sample));
     rules.processSample(sample);
   });
-  const header = ['end_ms', 'phase', 'family', ...FEATURE_NAMES].join(',');
-  const rows = windows.map(window => [window.endMs, window.phase, window.family, ...window.features.map(value => value ?? '')].join(','));
   const base = join(outDir, id);
   writeFileSync(`${base}.rules.jsonl`, findings.join('\n') + (findings.length ? '\n' : ''));
+  if (rulesOnly) return `${id}: ${samples} samples, ${findings.length} rule faults`;
+  const header = ['end_ms', 'phase', 'family', ...FEATURE_NAMES].join(',');
+  const rows = windows.map(window => [window.endMs, window.phase, window.family, ...window.features.map(value => value ?? '')].join(','));
   writeFileSync(`${base}.windows.csv.part`, [header, ...rows].join('\n') + '\n');
   renameSync(`${base}.windows.csv.part`, `${base}.windows.csv`);
   return `${id}: ${samples} samples, ${windows.length} windows, ${findings.length} rule faults, ${(((lastMs - (firstMs ?? lastMs)) / 1000)).toFixed(0)} s`;
@@ -116,8 +119,9 @@ function main(): number {
   const option = (name: string) => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] : undefined; };
   const outDir = option('--out-dir');
   const list = option('--list');
+  const rulesOnly = args.includes('--rules-only');
   if (!outDir || !list) {
-    console.error('usage: extract-windows --out-dir DIR --list FLIGHTS.tsv');
+    console.error('usage: extract-windows --out-dir DIR --list FLIGHTS.tsv [--rules-only]');
     return 2;
   }
   mkdirSync(outDir, { recursive: true });
@@ -125,9 +129,9 @@ function main(): number {
   for (const line of readFileSync(list, 'utf8').split('\n')) {
     const [id, path] = line.split('\t');
     if (!id || !path) continue;
-    if (existsSync(join(outDir, `${id}.windows.csv`))) continue;
+    if (!rulesOnly && existsSync(join(outDir, `${id}.windows.csv`))) continue;
     try {
-      console.log(extract(id, path, outDir));
+      console.log(extract(id, path, outDir, rulesOnly));
     } catch (error) {
       failures += 1;
       console.error(`${id}: FAILED ${(error as Error).message}`);
