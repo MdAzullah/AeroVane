@@ -78,7 +78,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 
 - Routes raw MAVLink bytes between any number of endpoints: `udpserver`, `udpclient`, `tcpserver`, `tcpclient`, `wsserver`, and `fakesource` (test telemetry).
 - Lets Mission Planner / QGroundControl and AeroVane share one telemetry link.
-- An optional legacy Linux x86-64 binary with extra serial/REST features lives in [`bridge/`](bridge/README.md).
+- Usage and options: [`bridge/README.md`](bridge/README.md).
 
 </details>
 

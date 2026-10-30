@@ -6,9 +6,6 @@ MAVLink byte streams between UDP, TCP, and WebSockets without extra packages.
 For USB connections, Live Viewer's **Connect Serial** button talks directly to the
 vehicle through Chromium's Web Serial support.
 
-The `mavlink-server` file in this directory is retained as an optional legacy
-Linux x86-64 binary for users who need its additional serial and REST features.
-
 ## Features
 - **Cross-platform Default**: Runs with the same Node.js installation as AeroVane.
 - **Multi-Endpoint Routing**: Bridges UDP, TCP, WebSocket, and generated test telemetry.
@@ -56,7 +53,3 @@ To view all available arguments and endpoint formats:
 npm run bridge -- --help
 ```
 
-### Optional legacy Linux bridge
-
-On Linux x86-64, run `./bridge/mavlink-server --help` to see the legacy
-binary's serial, TLOG, and REST options.
