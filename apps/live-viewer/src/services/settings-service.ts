@@ -14,7 +14,14 @@ const SETTINGS_KEY = 'aerovane-settings-v1';
 const LEGACY_SETTINGS_KEY = 'aerovane-settings-v1';
 const PRE_LEGACY_SETTINGS_KEY = 'mavdeck-settings-v1';
 
-export type MapLayerType = 'street' | 'satellite' | 'hybrid' | 'offline';
+/** Same choices as the Log Analyser (apps/shared/maps). Offline maps follow the connection by themselves. */
+export type MapLayerType = 'road' | 'dark' | 'satellite';
+
+/** Settings saved before 2026-10-30 used Leaflet layer names. */
+export function migrateMapLayer(value: unknown): MapLayerType {
+  if (value === 'road' || value === 'dark' || value === 'satellite') return value;
+  return value === 'hybrid' ? 'satellite' : 'road';
+}
 
 export interface AeroVaneSettings {
   activeTab: string;
@@ -59,7 +66,7 @@ export const DEFAULT_SETTINGS: AeroVaneSettings = {
   updateIntervalMs: 16,
   mapShowPath: true,
   mapTrailLength: 500,
-  mapLayer: 'street',
+  mapLayer: 'road',
   mapZoom: 15,
   mapCenterLat: 34.0522,
   mapCenterLon: -118.2437,
@@ -88,7 +95,7 @@ export async function loadSettings(): Promise<AeroVaneSettings> {
     saved = await get<Partial<AeroVaneSettings>>(PRE_LEGACY_SETTINGS_KEY);
   }
   if (!saved) return { ...DEFAULT_SETTINGS };
-  return { ...DEFAULT_SETTINGS, ...saved };
+  return { ...DEFAULT_SETTINGS, ...saved, mapLayer: migrateMapLayer(saved.mapLayer ?? DEFAULT_SETTINGS.mapLayer) };
 }
 
 /** Save settings to IndexedDB. */

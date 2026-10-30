@@ -192,7 +192,7 @@ export function isChoiceAvailable(choice: MapChoice, online: boolean): boolean {
  * Online means the map service answers, not just navigator.onLine (which stays
  * true on Wi-Fi without internet). Probes at most every 30 s.
  */
-export function watchConnectivity(onChange: (online: boolean) => void, { probeUrl = ONLINE_STYLES.road, intervalMs = 30_000 } = {}): () => void {
+export function watchConnectivity(onChange: (online: boolean) => void, { probeUrl = ONLINE_STYLES.road, intervalMs = 30_000 } = {}): { stop: () => void; recheck: () => void } {
   let current: boolean | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
@@ -220,10 +220,14 @@ export function watchConnectivity(onChange: (online: boolean) => void, { probeUr
   addEventListener('online', recheck);
   addEventListener('offline', recheck);
   void probe();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    removeEventListener('online', recheck);
-    removeEventListener('offline', recheck);
+  return {
+    // e.g. after repeated tile errors: probe now instead of waiting for the interval.
+    recheck,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      removeEventListener('online', recheck);
+      removeEventListener('offline', recheck);
+    },
   };
 }

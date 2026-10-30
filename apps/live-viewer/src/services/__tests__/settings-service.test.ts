@@ -116,7 +116,7 @@ describe('settings-service', () => {
       updateIntervalMs: 32,
       mapShowPath: true,
       mapTrailLength: 500,
-      mapLayer: 'street',
+      mapLayer: 'road',
       mapZoom: 15,
       mapCenterLat: 34.0522,
       mapCenterLon: -118.2437,
@@ -231,16 +231,16 @@ describe('settings-service', () => {
     expect(mockStore.get('aerovane-settings-v1')).toEqual(latestSettings);
   });
 
-  it('round-trips hybrid map layer setting', async () => {
-    const settings: AeroVaneSettings = {
-      ...DEFAULT_SETTINGS,
-      mapLayer: 'hybrid',
-    };
-
-    await saveSettings(settings);
-    const loaded = await loadSettings();
-    expect(loaded.mapLayer).toBe('hybrid');
+  it('round-trips the dark map layer setting', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'dark' });
+    expect((await loadSettings()).mapLayer).toBe('dark');
   });
+
+  it.each([['street', 'road'], ['hybrid', 'satellite'], ['offline', 'road'], ['satellite', 'satellite']])(
+    'migrates the old %s map layer to %s', async (old, expected) => {
+      mockStore.set('aerovane-settings-v1', { ...DEFAULT_SETTINGS, mapLayer: old });
+      expect((await loadSettings()).mapLayer).toBe(expected);
+    });
 
   it('DEFAULT_SETTINGS has expected default values', () => {
     expect(DEFAULT_SETTINGS.activeTab).toBe('telemetry');

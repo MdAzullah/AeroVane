@@ -1,107 +1,61 @@
 import { onMount, onCleanup, createSignal, createEffect, Show, on } from 'solid-js';
-import * as L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import maplibregl from 'maplibre-gl';
+import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import {
+  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity,
+  type OfflineManifest,
+} from '../../../shared/maps/aerovane-map';
 import { convertDisplayValue, formatDisplayValue, getDisplayUnit, useWorkerBridge } from '../services';
 import type { MapLayerType } from '../services';
 import { appState, setAppState } from '../store';
 
-const TILE_LAYERS = {
-  // CARTO basemaps now require an API key (tiles render "API KEY REQUIRED"), so the
-  // keyless OpenStreetMap standard tiles are used for interactive viewing.
-  street: {
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 19,
-  },
-  satellite: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
-    maxZoom: 19,
-  },
-  hybrid: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
-    maxZoom: 19,
-    labelOverlay: {
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      maxZoom: 19,
-    },
-  },
-  offline: {
-    url: '',
-    attribution: 'AeroVane offline coordinate grid',
-    maxZoom: 22,
-  },
-} as const;
-
-const LAYER_ORDER: MapLayerType[] = ['street', 'satellite', 'hybrid', 'offline'];
-const LAYER_LABELS: Record<MapLayerType, string> = {
-  street: 'Street',
-  satellite: 'Satellite',
-  hybrid: 'Hybrid',
-  offline: 'Offline grid',
-};
-
+/** One map setup for both viewers (apps/shared/maps): keyless online, local PMTiles offline. */
+const LAYER_ORDER: MapLayerType[] = ['road', 'dark', 'satellite'];
+const LAYER_LABELS: Record<MapLayerType, string> = { road: 'Road', dark: 'Dark', satellite: 'Satellite' };
+/** Sources this component owns; they are carried over whenever the basemap style changes. */
+const OVERLAY_SOURCES = ['aerovane-trail', 'aerovane-endpoints'];
 const MAX_LOG_PATH_POINTS = 5000;
+const MAX_SEGMENT_JUMP_M = 5000;
+
+type LngLat = [number, number];
 
 function validCoordinate(lat: number, lon: number): boolean {
   return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
 }
 
-function sampledPath(latitudes: Float64Array, longitudes: Float64Array): L.LatLng[][] {
+/** Great-circle distance in metres. */
+function distanceM(a: LngLat, b: LngLat): number {
+  const rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad;
+  const dLon = (b[0] - a[0]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** Log path as line segments (split at GPS jumps), sampled to at most 5000 points. */
+export function sampledPath(latitudes: Float64Array, longitudes: Float64Array): LngLat[][] {
   const length = Math.min(latitudes.length, longitudes.length);
   const stride = Math.max(1, Math.ceil(length / MAX_LOG_PATH_POINTS));
-  const segments: L.LatLng[][] = [];
-  let segment: L.LatLng[] = [];
-  for (let index = 0; index < length; index += stride) {
+  const segments: LngLat[][] = [];
+  let segment: LngLat[] = [];
+  const add = (index: number) => {
     const lat = latitudes[index] / 1e7;
     const lon = longitudes[index] / 1e7;
-    if (!validCoordinate(lat, lon)) continue;
-    const point = L.latLng(lat, lon);
-    if (segment.length && segment.at(-1)!.distanceTo(point) > 5000) {
+    if (!validCoordinate(lat, lon)) return;
+    const point: LngLat = [lon, lat];
+    const previous = segment.at(-1);
+    if (previous && previous[0] === point[0] && previous[1] === point[1]) return;
+    if (previous && distanceM(previous, point) > MAX_SEGMENT_JUMP_M) {
       if (segment.length >= 2) segments.push(segment);
       segment = [];
     }
     segment.push(point);
-  }
-  const last = length - 1;
-  if (last >= 0) {
-    const lat = latitudes[last] / 1e7;
-    const lon = longitudes[last] / 1e7;
-    const point = L.latLng(lat, lon);
-    if (validCoordinate(lat, lon) && !segment.at(-1)?.equals(point)) {
-      if (segment.length && segment.at(-1)!.distanceTo(point) > 5000) {
-        if (segment.length >= 2) segments.push(segment);
-        segment = [];
-      }
-      segment.push(point);
-    }
-  }
+  };
+  for (let index = 0; index < length; index += stride) add(index);
+  if (length > 0) add(length - 1);
   if (segment.length >= 2) segments.push(segment);
   return segments;
-}
-
-function createOfflineLayer(): L.GridLayer {
-  const layer = L.gridLayer({ attribution: 'AeroVane offline coordinate grid', maxZoom: 22 });
-  (layer as L.GridLayer & { createTile: (coords: L.Coords) => HTMLElement }).createTile = coords => {
-    const tile = document.createElement('canvas');
-    tile.width = 256; tile.height = 256;
-    tile.setAttribute('role', 'presentation');
-    const context = tile.getContext('2d');
-    if (!context) return tile;
-    const dark = document.documentElement.classList.contains('light') === false;
-    context.fillStyle = dark ? '#09131d' : '#edf3f7'; context.fillRect(0, 0, 256, 256);
-    context.strokeStyle = dark ? '#1b3a4b' : '#cad8e1'; context.lineWidth = 1;
-    for (let value = 0; value <= 256; value += 32) {
-      context.beginPath(); context.moveTo(value, 0); context.lineTo(value, 256); context.stroke();
-      context.beginPath(); context.moveTo(0, value); context.lineTo(256, value); context.stroke();
-    }
-    context.fillStyle = dark ? '#66879a' : '#687d89'; context.font = '11px ui-monospace, monospace';
-    context.fillText(`OFFLINE  z${coords.z}`, 10, 20);
-    context.fillText(`${coords.x} / ${coords.y}`, 10, 38);
-    return tile;
-  };
-  return layer;
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -109,43 +63,42 @@ function cssVar(name: string, fallback: string): string {
   return value || fallback;
 }
 
-function createVehicleIcon(heading: number): L.DivIcon {
-  return L.divIcon({
-    className: '',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
-    html: `<div style="transform: rotate(${heading}deg); width: 24px; height: 24px;">
-      <svg viewBox="0 0 24 24" width="24" height="24">
-        <polygon points="12,2 4,20 12,16 20,20" fill="${cssVar('--accent', '#00d4ff')}" stroke="${cssVar('--map-marker-stroke', '#000')}" stroke-width="1"/>
-      </svg>
-    </div>`,
-  });
-}
-
-function trailColor(): string {
-  const layer = appState.mapLayer;
-  return (layer === 'satellite' || layer === 'hybrid') ? cssVar('--accent-green', '#00ff88') : cssVar('--accent', '#00d4ff');
+/** The vehicle arrow, built with DOM calls (no innerHTML) in the current theme colours. */
+function vehicleSvg(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '24');
+  svg.setAttribute('height', '24');
+  const arrow = document.createElementNS(ns, 'polygon');
+  arrow.setAttribute('points', '12,2 4,20 12,16 20,20');
+  arrow.setAttribute('fill', cssVar('--accent', '#00d4ff'));
+  arrow.setAttribute('stroke', cssVar('--map-marker-stroke', '#000'));
+  arrow.setAttribute('stroke-width', '1');
+  svg.append(arrow);
+  return svg;
 }
 
 export default function MapView() {
   const workerBridge = useWorkerBridge();
   let containerRef: HTMLDivElement | undefined;
-  let map: L.Map | undefined;
-  let marker: L.Marker | undefined;
-  let trail: L.Polyline | undefined;
-  let tileLayer: L.GridLayer | undefined;
-  let overlayLayer: L.TileLayer | undefined;
-  let tileFailureCount = 0;
-  const [mapOffline, setMapOffline] = createSignal(!navigator.onLine);
-  let trailPoints: L.LatLng[] = [];
+  let map: maplibregl.Map | undefined;
+  let marker: maplibregl.Marker | undefined;
+  let vehicleElement: HTMLDivElement | undefined;
+  let trailPoints: LngLat[] = [];
+  let logSegments: LngLat[][] | undefined;
+  let endpoints: { start: LngLat; end: LngLat } | undefined;
   let rafId: number | undefined;
   let unsubUpdate: (() => void) | undefined;
-  let startMarker: L.CircleMarker | undefined;
-  let endMarker: L.CircleMarker | undefined;
   let latestBuffers: Map<string, { timestamps: Float64Array; values: Float64Array }> | undefined;
   let savedAutoCenter: boolean | undefined;
+  let manifest: OfflineManifest | null = null;
+  let connectivity: ReturnType<typeof watchConnectivity> | undefined;
+  let tileFailureCount = 0;
+  const [online, setOnline] = createSignal(navigator.onLine);
+  const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
 
-  const [coords, setCoords] = createSignal({
+  const [, setCoords] = createSignal({
     lat: appState.mapCenterLat,
     lon: appState.mapCenterLon,
     alt: 0,
@@ -161,8 +114,14 @@ export default function MapView() {
   let latestLonRaw = appState.mapCenterLon * 1e7;
   let latestAltRaw = 0;
   let latestHdgRaw = 0;
-  let prevHdg = -1;
   let hasNewData = false;
+
+  /** What is on screen: satellite needs the internet, so offline it shows road. */
+  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online()) ? appState.mapLayer : 'road');
+
+  function trailColor(): string {
+    return shownLayer() === 'satellite' ? cssVar('--accent-green', '#00ff88') : cssVar('--accent', '#00d4ff');
+  }
 
   function subscribeToUpdates() {
     unsubUpdate = workerBridge.onUpdate(buffers => {
@@ -201,54 +160,99 @@ export default function MapView() {
     });
   }
 
+  // --- Overlays (GeoJSON sources that survive basemap changes) -------------
+
+  function trailData(): GeoJSON.Feature {
+    const coordinates = !appState.mapShowPath ? [] : logSegments ?? (trailPoints.length >= 2 ? [trailPoints] : []);
+    return { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates } };
+  }
+
+  function endpointData(): GeoJSON.FeatureCollection {
+    const features: GeoJSON.Feature[] = endpoints ? [
+      { type: 'Feature', properties: { kind: 'start' }, geometry: { type: 'Point', coordinates: endpoints.start } },
+      { type: 'Feature', properties: { kind: 'end' }, geometry: { type: 'Point', coordinates: endpoints.end } },
+    ] : [];
+    return { type: 'FeatureCollection', features };
+  }
+
+  function ensureOverlays() {
+    if (!map || !map.isStyleLoaded()) return;
+    if (!map.getSource('aerovane-trail')) {
+      map.addSource('aerovane-trail', { type: 'geojson', data: trailData() });
+      map.addLayer({
+        id: 'aerovane-trail', type: 'line', source: 'aerovane-trail',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': trailColor(), 'line-width': 2, 'line-opacity': 0.75 },
+      });
+    }
+    if (!map.getSource('aerovane-endpoints')) {
+      map.addSource('aerovane-endpoints', { type: 'geojson', data: endpointData() });
+      map.addLayer({
+        id: 'aerovane-endpoints', type: 'circle', source: 'aerovane-endpoints',
+        paint: {
+          'circle-radius': 6,
+          'circle-opacity': 0.8,
+          'circle-stroke-width': 2,
+          'circle-color': ['match', ['get', 'kind'], 'start', cssVar('--map-start-fill', '#00ff00'), cssVar('--map-end-fill', '#ff0000')],
+          'circle-stroke-color': ['match', ['get', 'kind'], 'start', cssVar('--map-start-color', '#00cc00'), cssVar('--map-end-color', '#cc0000')],
+        },
+      });
+    }
+  }
+
+  function refreshTrail() {
+    ensureOverlays();
+    (map?.getSource('aerovane-trail') as GeoJSONSource | undefined)?.setData(trailData());
+  }
+
+  function refreshEndpoints() {
+    ensureOverlays();
+    (map?.getSource('aerovane-endpoints') as GeoJSONSource | undefined)?.setData(endpointData());
+  }
+
+  /** setStyle keeps the trail and endpoints: their sources and layers are copied into the new style. */
+  function keepOverlays(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
+    if (!previous) return next;
+    const sources = { ...next.sources };
+    for (const id of OVERLAY_SOURCES) if (previous.sources[id]) sources[id] = previous.sources[id];
+    const overlays = previous.layers.filter(layer => 'source' in layer && OVERLAY_SOURCES.includes(layer.source as string));
+    return { ...next, sources, layers: [...next.layers, ...overlays] };
+  }
+
+  function applyStyle() {
+    if (!map) return;
+    tileFailureCount = 0;
+    map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle: keepOverlays });
+    map.once('style.load', () => {
+      ensureOverlays();
+      if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
+    });
+  }
+
+  // --- Log mode ---------------------------------------------------------------
+
   function showFullFlightPath() {
-    if (!map || !trail || !latestBuffers) return;
+    if (!map || !latestBuffers) return;
 
     const latBuf = latestBuffers.get('GLOBAL_POSITION_INT.lat');
     const lonBuf = latestBuffers.get('GLOBAL_POSITION_INT.lon');
     if (!latBuf || !lonBuf || latBuf.values.length === 0 || lonBuf.values.length === 0) return;
 
-    const len = Math.min(latBuf.values.length, lonBuf.values.length);
     const pathSegments = sampledPath(latBuf.values, lonBuf.values);
     const fullPath = pathSegments.flat();
-
     if (fullPath.length === 0) return;
 
-    // Set the trail polyline to the full path
-    trail.setLatLngs(pathSegments);
+    logSegments = pathSegments;
     trailPoints = fullPath;
+    endpoints = { start: fullPath[0], end: fullPath[fullPath.length - 1] };
     setHasMapData(true);
-
-    // Ensure trail is visible on the map
-    if (!map.hasLayer(trail)) trail.addTo(map);
-
-    // Remove any existing start/end markers
-    if (startMarker) { startMarker.remove(); startMarker = undefined; }
-    if (endMarker) { endMarker.remove(); endMarker = undefined; }
-
-    // Add start marker (green)
-    startMarker = L.circleMarker(fullPath[0], {
-      radius: 6,
-      color: cssVar('--map-start-color', '#00cc00'),
-      fillColor: cssVar('--map-start-fill', '#00ff00'),
-      fillOpacity: 0.8,
-      weight: 2,
-    }).addTo(map);
-
-    // Add end marker (red)
-    endMarker = L.circleMarker(fullPath[fullPath.length - 1], {
-      radius: 6,
-      color: cssVar('--map-end-color', '#cc0000'),
-      fillColor: cssVar('--map-end-fill', '#ff0000'),
-      fillOpacity: 0.8,
-      weight: 2,
-    }).addTo(map);
+    refreshTrail();
+    refreshEndpoints();
 
     // Fit the map to show the entire path
-    const bounds = trail.getBounds();
-    if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [30, 30] });
-    }
+    const bounds = new maplibregl.LngLatBounds(fullPath[0], fullPath[0]);
+    for (const point of fullPath) bounds.extend(point);
+    map.fitBounds(bounds, { padding: 30, animate: false, maxZoom: 19 });
 
     // Save and disable auto-center in log mode
     if (savedAutoCenter === undefined) {
@@ -258,15 +262,13 @@ export default function MapView() {
   }
 
   function clearLogFlightPath() {
-    // Remove start/end markers
-    if (startMarker) { startMarker.remove(); startMarker = undefined; }
-    if (endMarker) { endMarker.remove(); endMarker = undefined; }
-
-    // Reset trail for live mode
+    endpoints = undefined;
+    logSegments = undefined;
     trailPoints = [];
-    trail?.setLatLngs([]);
     latestBuffers = undefined;
     setHasMapData(false);
+    refreshTrail();
+    refreshEndpoints();
 
     // Restore auto-center preference
     if (savedAutoCenter !== undefined) {
@@ -278,23 +280,24 @@ export default function MapView() {
   function persistViewportCenter(): void {
     if (!map) return;
     const center = map.getCenter();
-    if (center.lat !== appState.mapCenterLat) {
-      setAppState('mapCenterLat', center.lat);
-    }
-    if (center.lng !== appState.mapCenterLon) {
-      setAppState('mapCenterLon', center.lng);
-    }
+    if (center.lat !== appState.mapCenterLat) setAppState('mapCenterLat', center.lat);
+    if (center.lng !== appState.mapCenterLon) setAppState('mapCenterLon', center.lng);
   }
 
   onMount(() => {
     if (!containerRef) return;
 
-    map = L.map(containerRef, {
-      center: [appState.mapCenterLat, appState.mapCenterLon],
+    map = new maplibregl.Map({
+      container: containerRef,
+      style: styleFor(shownLayer(), { online: online(), manifest: null }),
+      center: [appState.mapCenterLon, appState.mapCenterLat],
       zoom: appState.mapZoom,
-      zoomControl: true,
-      fadeAnimation: false,
+      attributionControl: { compact: true },
+      fadeDuration: 0,
     });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    map.on('load', ensureOverlays);
 
     map.on('zoomend', () => {
       const z = map!.getZoom();
@@ -302,25 +305,34 @@ export default function MapView() {
       persistViewportCenter();
     });
     map.on('moveend', persistViewportCenter);
-
-    const layerConfig = TILE_LAYERS[appState.mapLayer];
-    tileLayer = (appState.mapLayer === 'offline' ? createOfflineLayer() : L.tileLayer(layerConfig.url, {
-      attribution: layerConfig.attribution, maxZoom: layerConfig.maxZoom,
-    })).addTo(map);
-
-    marker = L.marker([appState.mapCenterLat, appState.mapCenterLon], {
-      icon: createVehicleIcon(0),
-    }).addTo(map);
-
-    trail = L.polyline([], {
-      color: trailColor(),
-      weight: 2,
-      opacity: 0.7,
+    map.on('dragstart', () => setAppState('mapAutoCenter', false));
+    map.on('error', event => {
+      if (!online()) return;
+      const message = String((event as { error?: Error }).error?.message ?? '');
+      if (!/tile|image|network|fetch|403|401|style/i.test(message)) return;
+      // Several failed tiles: probe the map service now rather than wait 30 s.
+      tileFailureCount += 1;
+      if (tileFailureCount >= 4) { tileFailureCount = 0; connectivity?.recheck(); }
     });
 
-    if (appState.mapShowPath) {
-      trail.addTo(map);
-    }
+    vehicleElement = document.createElement('div');
+    vehicleElement.style.width = '24px';
+    vehicleElement.style.height = '24px';
+    vehicleElement.replaceChildren(vehicleSvg());
+    marker = new maplibregl.Marker({ element: vehicleElement, rotationAlignment: 'map' })
+      .setLngLat([appState.mapCenterLon, appState.mapCenterLat])
+      .addTo(map);
+
+    // Offline maps and the connection decide the style; both may change at any time.
+    void loadOfflineManifest().then(loaded => {
+      manifest = loaded;
+      setOfflineMaps(loaded);
+      registerMapProtocols(maplibregl, loaded);
+      connectivity = watchConnectivity(isOnline => {
+        setOnline(isOnline);
+        applyStyle();
+      });
+    });
 
     if (appState.isReady) {
       subscribeToUpdates();
@@ -329,41 +341,31 @@ export default function MapView() {
     function tick() {
       if (hasNewData && map && marker) {
         hasNewData = false;
-        const latlng = L.latLng(latestLat, latestLon);
+        const position: LngLat = [latestLon, latestLat];
 
         // Always update the vehicle marker position
-        marker.setLatLng(latlng);
-        if (Math.abs(latestHdg - prevHdg) > 0.5) {
-          marker.setIcon(createVehicleIcon(latestHdg));
-          prevHdg = latestHdg;
-        }
+        marker.setLngLat(position);
+        marker.setRotation(latestHdg);
 
         // In log mode, the full flight path is drawn by showFullFlightPath().
         // Only append trail points and auto-center in live mode.
-        if (!appState.logViewerState.isActive) {
-          trailPoints.push(latlng);
+        if (!appState.logViewerState.isActive && validCoordinate(latestLat, latestLon)) {
+          trailPoints.push(position);
           if (trailPoints.length > appState.mapTrailLength) {
             trailPoints = trailPoints.slice(-appState.mapTrailLength);
           }
-          trail?.setLatLngs(trailPoints);
+          refreshTrail();
 
           if (appState.mapAutoCenter) {
-            map.panTo(latlng, { animate: false });
+            map.jumpTo({ center: position });
           }
         }
 
-        setCoords({
-          lat: latestLat,
-          lon: latestLon,
-          alt: latestAlt,
-          hdg: latestHdg,
-        });
+        setCoords({ lat: latestLat, lon: latestLon, alt: latestAlt, hdg: latestHdg });
       }
       rafId = requestAnimationFrame(tick);
     }
     rafId = requestAnimationFrame(tick);
-
-    map.on('dragstart', () => setAppState('mapAutoCenter', false));
   });
 
   // Subscribe once worker is ready (if not already)
@@ -380,66 +382,27 @@ export default function MapView() {
   // Keep map visuals synchronized with current theme tokens.
   createEffect(() => {
     appState.theme;
-    marker?.setIcon(createVehicleIcon(latestHdg));
-    trail?.setStyle({ color: trailColor() });
-    if (appState.mapLayer === 'offline') tileLayer?.redraw();
+    vehicleElement?.replaceChildren(vehicleSvg());
+    if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
   });
 
-  // Theme controls the preferred online background; offline always wins.
+  // Theme picks the matching basemap (dark theme -> Dark, light -> Road), as in the Log Analyser.
   createEffect(on(() => appState.theme, theme => {
-    if (navigator.onLine) setAppState('mapLayer', theme === 'dark' ? 'satellite' : 'street');
-  }));
+    setAppState('mapLayer', theme === 'dark' ? 'dark' : 'road');
+  }, { defer: true }));
+
+  // Switch basemap when the choice changes.
+  createEffect(on(() => appState.mapLayer, () => applyStyle(), { defer: true }));
 
   // Toggle trail visibility
-  createEffect(() => {
-    if (!map || !trail) return;
-    if (appState.mapShowPath) {
-      if (!map.hasLayer(trail)) trail.addTo(map);
-    } else {
-      if (map.hasLayer(trail)) trail.remove();
-    }
-  });
-
-  // Switch tile layer
-  createEffect(() => {
-    if (!map) return;
-    const config = TILE_LAYERS[appState.mapLayer];
-    if (tileLayer) tileLayer.remove();
-    if (overlayLayer) { overlayLayer.remove(); overlayLayer = undefined; }
-    tileFailureCount = 0;
-    const nextLayer = appState.mapLayer === 'offline' ? createOfflineLayer() : L.tileLayer(config.url, {
-      attribution: config.attribution, maxZoom: config.maxZoom,
-    });
-    nextLayer.on('tileerror', () => {
-      tileFailureCount += 1;
-      if (tileFailureCount >= 4 && appState.mapLayer !== 'offline') {
-        setMapOffline(true);
-        setAppState('mapLayer', 'offline');
-      }
-    });
-    nextLayer.on('tileload', () => { tileFailureCount = 0; setMapOffline(false); });
-    tileLayer = nextLayer.addTo(map);
-    if ('labelOverlay' in config && config.labelOverlay) {
-      overlayLayer = L.tileLayer(config.labelOverlay.url, {
-        maxZoom: config.labelOverlay.maxZoom,
-        pane: 'overlayPane',
-      }).addTo(map);
-    }
-    // Update trail color for visibility on new background
-    trail?.setStyle({ color: trailColor() });
-  });
-
-  const handleOffline = () => { setMapOffline(true); setAppState('mapLayer', 'offline'); };
-  const handleOnline = () => { setMapOffline(false); setAppState('mapLayer', appState.theme === 'dark' ? 'satellite' : 'street'); };
-  window.addEventListener('offline', handleOffline);
-  window.addEventListener('online', handleOnline);
+  createEffect(on(() => appState.mapShowPath, () => refreshTrail(), { defer: true }));
 
   // Trim trail when length setting decreases
   createEffect(() => {
     const maxLen = appState.mapTrailLength;
-    if (trailPoints.length > maxLen) {
+    if (!logSegments && trailPoints.length > maxLen) {
       trailPoints = trailPoints.slice(-maxLen);
-      trail?.setLatLngs(trailPoints);
+      refreshTrail();
     }
   });
 
@@ -458,10 +421,17 @@ export default function MapView() {
     persistViewportCenter();
     if (rafId !== undefined) cancelAnimationFrame(rafId);
     unsubUpdate?.();
+    connectivity?.stop();
     map?.remove();
-    window.removeEventListener('offline', handleOffline);
-    window.removeEventListener('online', handleOnline);
   });
+
+  const offlineNotice = () => {
+    const maps = offlineMaps();
+    if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+    return maps.regions.length
+      ? `Offline map · ${maps.regions.length} downloaded region${maps.regions.length > 1 ? 's' : ''}`
+      : 'Offline map · world overview';
+  };
 
   return (
     <div class="relative h-full w-full">
@@ -507,13 +477,16 @@ export default function MapView() {
             <button
               class="console-button rounded p-1.5 interactive-hover"
               style={{
-                color: appState.mapLayer !== 'street' ? 'var(--accent)' : 'var(--text-secondary)',
+                color: shownLayer() !== 'road' ? 'var(--accent)' : 'var(--text-secondary)',
               }}
               onClick={() => {
-                const idx = LAYER_ORDER.indexOf(appState.mapLayer);
-                setAppState('mapLayer', LAYER_ORDER[(idx + 1) % LAYER_ORDER.length]);
+                // Cycle through the choices available now (satellite only online).
+                const available = LAYER_ORDER.filter(layer => isChoiceAvailable(layer, online()));
+                const idx = available.indexOf(shownLayer());
+                setAppState('mapLayer', available[(idx + 1) % available.length]);
               }}
-              title={`Map: ${LAYER_LABELS[appState.mapLayer]}`}
+              title={`Map: ${LAYER_LABELS[shownLayer()]}${online() ? '' : ' (offline; satellite needs the internet)'}`}
+              data-testid="map-layer-button"
             >
               <LayerIcon />
             </button>
@@ -536,7 +509,7 @@ export default function MapView() {
                 const newState = !appState.mapAutoCenter;
                 setAppState('mapAutoCenter', newState);
                 if (newState && map) {
-                  map.panTo([latestLat, latestLon], { animate: true });
+                  map.easeTo({ center: [latestLon, latestLat] });
                 }
               }}
               title={appState.mapAutoCenter ? 'Auto-center: ON' : 'Auto-center: OFF'}
@@ -547,7 +520,7 @@ export default function MapView() {
         </div>
 
         <Show when={!hasMapData()}>
-          <div class="console-overlay pointer-events-none absolute left-3 top-3 z-[1000] max-w-sm rounded-md px-3 py-2 text-sm">
+          <div class="console-overlay pointer-events-none absolute left-14 top-3 z-[1000] max-w-sm rounded-md px-3 py-2 text-sm">
             <div class="font-medium">
               {appState.logViewerState.isActive ? 'No log path yet' : 'No live position yet'}
             </div>
@@ -558,9 +531,9 @@ export default function MapView() {
             </div>
           </div>
         </Show>
-        <Show when={mapOffline() || appState.mapLayer === 'offline'}>
-          <div class="console-overlay pointer-events-none absolute left-3 bottom-3 z-[1000] rounded-md px-3 py-2 text-xs">
-            Offline map · flight path and coordinates remain available
+        <Show when={!online()}>
+          <div class="console-overlay pointer-events-none absolute left-3 bottom-10 z-[1000] rounded-md px-3 py-2 text-xs" data-testid="map-offline-notice">
+            {offlineNotice()}
           </div>
         </Show>
     </div>
