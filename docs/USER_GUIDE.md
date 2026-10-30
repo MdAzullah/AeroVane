@@ -66,9 +66,11 @@ Even for very large flight logs (e.g. 500MB+ binaries with millions of telemetry
 2. **Immediate Dashboard Opening** — As soon as telemetry decoding completes, the full workspace opens instantly with Plotly multi-axis time-series graphs, sensor signal explorer, flight metrics, and flight trajectory map.
 3. **Phase 2: Asynchronous Background Safety Analysis** — Safety record extraction and AI rule/ML evaluation run in the background worker. A compact status banner (`🔍 Running safety analysis... X%`) appears unobtrusively at the top of the screen with a live progress bar and an optional "Skip" button. You can freely explore graphs and the map while this runs. Once finished, the safety report seamlessly populates in the **Findings** tab.
 
-### Offline Maps & PMTiles Support
-- Online map layers (Road, Satellite hybrid, Terrain, Dark) load without any API key when connected to the internet: OpenStreetMap, Esri World Imagery and OpenTopoMap.
-- For air-gapped or remote field operations with no internet connectivity, click **Offline PMTiles** on the map toolbar to select a local **raster** `.pmtiles` basemap (PNG, JPEG, WebP or AVIF tiles; vector PMTiles are not supported yet). Flight trajectory, takeoff, landing, and fault markers will display over the local basemap offline.
+### Maps online and offline
+- Maps need no account or API key. Online they come from OpenFreeMap (Road, Dark) and Esri (Satellite); offline from map files on this computer. The viewers switch by themselves when the connection drops or returns, keeping the flight path and markers.
+- Run `npm run maps:setup` once to install the offline world map (≈ 45 MB).
+- For street-level detail where you fly, press **Download area**, drag a box over the area, check the size and press **Download** (or `npm run maps:download`). Tick **Include terrain** for hill shading offline.
+- Satellite imagery is online only. Details, commands and licences: **[Maps guide](MAPS.md)**.
 
 ## Live Viewer with the built-in simulator
 
@@ -170,7 +172,7 @@ Test this setup with the drone safely on the ground first. Keep Mission Planner 
 - Port 4173 already in use: run `ss -ltnp | grep 4173` and stop the conflicting local program.
 - Live connection unavailable: ensure the bridge terminal shows port 9988 and the viewer uses `ws://127.0.0.1:9988`.
 - Desktop shortcut is untrusted: right-click it and choose **Allow Launching** (desktop environments differ).
-- Offline maps are blank: expected when external map tiles are unavailable; telemetry and analysis remain functional.
+- Offline map shows a plain background: run `npm run maps:setup` (world map) and download the areas you fly in. Telemetry, flight paths and analysis work either way.
 - Windows PowerShell blocks a command: use `npm.cmd` in place of `npm`, or allow
   locally installed scripts according to your organization's PowerShell policy.
 - macOS does not show a USB device: verify the cable supports data and allow the
