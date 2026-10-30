@@ -49,7 +49,7 @@ export class WorkerSerialByteSource implements IByteSource {
     if (this.port.writable) {
       this.writer = this.port.writable.getWriter();
     }
-    this.readLoop();
+    void this.readLoop(); // handles its own errors and reports disconnects
   }
 
   /**

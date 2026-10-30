@@ -95,7 +95,7 @@ export default function LogLibraryPane() {
             class="p-0.5 rounded interactive-hover"
             style={{ color: 'var(--text-secondary)' }}
             title="Refresh logs"
-            onClick={(e) => { e.stopPropagation(); reload(); }}
+            onClick={(e) => { e.stopPropagation(); void reload(); }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.3" />
@@ -183,7 +183,7 @@ export default function LogLibraryPane() {
                           if (loaded()) {
                             handleUnload();
                           } else {
-                            handleLoad(entry.fileName);
+                            void handleLoad(entry.fileName);
                           }
                         }}
                       >
@@ -264,7 +264,7 @@ export default function LogLibraryPane() {
                               <button
                                 class="w-full text-left px-3 py-1.5 text-xs interactive-hover"
                                 style={{ color: 'var(--text-primary)' }}
-                                onClick={(e) => { e.stopPropagation(); openEdit(entry.fileName); }}
+                                onClick={(e) => { e.stopPropagation(); void openEdit(entry.fileName); }}
                               >
                                 Rename
                               </button>

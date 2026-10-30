@@ -231,7 +231,8 @@ export default function MapView() {
     if (!map) return;
     tileFailureCount = 0;
     map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle });
-    map.once('style.load', () => {
+    // With a listener, once() returns the map, not a promise.
+    void map.once('style.load', () => {
       ensureOverlays();
       if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
     });

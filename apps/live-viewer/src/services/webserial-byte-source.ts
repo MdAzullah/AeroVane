@@ -45,8 +45,8 @@ export class WebSerialByteSource {
 
     this._isConnected = true;
 
-    // Start read loop
-    this.readLoop();
+    // Start read loop (handles its own errors and reports disconnects)
+    void this.readLoop();
   }
 
   /**

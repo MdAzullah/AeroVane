@@ -2,7 +2,7 @@
   "name": "aerovane-live-viewer",
   "private": false,
   "version": "1.0.0",
-  "description": "AeroVane \u2014 High-performance web-based MAVLink telemetry visualizer, serial/WebSocket live stream monitor, and drone log analysis tool.",
+  "description": "AeroVane — High-performance web-based MAVLink telemetry visualizer, serial/WebSocket live stream monitor, and drone log analysis tool.",
   "author": "MD Azizullah <md.azizullah.engineer@gmail.com>",
   "license": "MIT",
   "repository": {
@@ -26,10 +26,11 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm run build && npm run test",
+    "verify": "npm run typecheck && npm run lint && npm run build && npm run test",
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed"
   },
@@ -44,9 +45,11 @@
     "@playwright/test": "^1.58.2",
     "@tailwindcss/vite": "^4.2.1",
     "@types/w3c-web-serial": "^1.0.8",
+    "eslint": "10.12.0",
     "happy-dom": "^20.7.0",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3",
+    "typescript-eslint": "8.71.2",
     "vite": "^7.3.1",
     "vite-plugin-pwa": "^1.2.0",
     "vite-plugin-solid": "^2.11.10",

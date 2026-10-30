@@ -46,6 +46,7 @@ export function useBootstrap(): BootstrapResult {
   let unsubThroughput: (() => void) | undefined;
   let unsubSessionState: (() => void) | undefined;
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the body catches every error
   onMount(async () => {
     try {
       await recoverStagedSessions();

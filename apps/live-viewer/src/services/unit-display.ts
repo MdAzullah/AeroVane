@@ -25,8 +25,8 @@ interface UnitDescriptor {
   rawUnit: string;
 }
 
-const FT_PER_M = 3.280839895013123;
-const KT_PER_MPS = 1.9438444924406048;
+const FT_PER_M = 1 / 0.3048;
+const KT_PER_MPS = 3600 / 1852;
 const NM_PER_M = 1 / 1852;
 
 function isAltitudeField(fieldName: string): boolean {
