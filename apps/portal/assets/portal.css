@@ -2,6 +2,9 @@
  * AeroVane portal. One stylesheet (replaces ten stacked patch files).
  * Every continuous animation moves layers with transform/opacity only, so the
  * browser can composite them instead of repainting the page each frame.
+ * No will-change hints: measured, they forced full-screen layers (one of them
+ * blurred 120px) to be blended every frame and cut frame rate from 60 to 25 fps
+ * on software rendering; browsers promote animated transforms on their own.
  */
 
 :root {
@@ -31,7 +34,6 @@ body::before {
   background-image: linear-gradient(#5fd5ff12 1px, transparent 1px), linear-gradient(90deg, #5fd5ff12 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: linear-gradient(to bottom, #000, transparent 80%);
-  will-change: transform;
   animation: grid-drift 22s linear infinite;
 }
 
@@ -44,7 +46,6 @@ body::after {
   height: 28vh;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, #54dfff0a, transparent);
-  will-change: transform;
   animation: scan-sweep 9s linear infinite;
 }
 
@@ -82,7 +83,6 @@ main::before {
   background: #775cff;
   filter: blur(120px);
   opacity: .08;
-  will-change: transform, opacity;
   animation: ambient-breathe 7s ease-in-out infinite;
 }
 
@@ -248,7 +248,6 @@ nav { display: flex; justify-content: space-between; align-items: center; }
   aspect-ratio: 1;
   border: 1px solid #45dfff1c;
   border-radius: 50%;
-  will-change: transform;
   animation: orbit-turn 32s linear infinite;
 }
 .telemetry-orbit::before, .telemetry-orbit::after { content: ""; position: absolute; border: 1px solid #45dfff18; border-radius: 50%; }

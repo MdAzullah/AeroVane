@@ -439,20 +439,30 @@ function drawRotor(ctx, rotor, scale, time, detail) {
   ctx.restore();
 }
 
+/** One pre-drawn glow per colour, stamped with globalAlpha (no per-frame gradients). */
+const glowCache = new Map();
+function glowSprite(color) {
+  if (glowCache.has(color)) return glowCache.get(color);
+  const size = 64;
+  const canvas = makeCanvas(size);
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, `rgba(${LIGHT_COLORS[color]}, .95)`);
+  gradient.addColorStop(0.25, `rgba(${LIGHT_COLORS[color]}, .45)`);
+  gradient.addColorStop(1, `rgba(${LIGHT_COLORS[color]}, 0)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  glowCache.set(color, canvas);
+  return canvas;
+}
+
 function drawLight(ctx, light, scale, time) {
   const on = light.strobe ? (time % 1400) < 70 || ((time - 180) % 1400 + 1400) % 1400 < 50 : true;
   const strength = light.strobe ? (on ? 1 : 0) : 0.75 + 0.25 * Math.sin(time * 0.004);
   if (strength <= 0) return;
-  const x = light.x * scale;
-  const y = light.y * scale;
-  const glow = (light.strobe ? 9 : 5) * scale;
-  const rgb = LIGHT_COLORS[light.color];
-  const gradient = ctx.createRadialGradient(x, y, 0, x, y, glow);
-  gradient.addColorStop(0, `rgba(${rgb}, ${0.95 * strength})`);
-  gradient.addColorStop(0.25, `rgba(${rgb}, ${0.45 * strength})`);
-  gradient.addColorStop(1, `rgba(${rgb}, 0)`);
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(x, y, glow, 0, TAU);
-  ctx.fill();
+  const radius = (light.strobe ? 9 : 5) * scale;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * strength;
+  ctx.drawImage(glowSprite(light.color), light.x * scale - radius, light.y * scale - radius, radius * 2, radius * 2);
+  ctx.globalAlpha = alpha;
 }

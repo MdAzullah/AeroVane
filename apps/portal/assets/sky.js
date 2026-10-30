@@ -206,14 +206,18 @@ class Sky {
     this.height = innerHeight;
     this.canvas.width = Math.round(this.width * dpr);
     this.canvas.height = Math.round(this.height * dpr);
-    if (dpr !== this.dpr) this.sprites.clear();
+    // Aircraft size follows the viewport (full size at 1440 px, 55% on phones),
+    // in 5% steps so a window drag does not rebuild sprites every pixel.
+    const unit = Math.round(Math.min(1, Math.max(0.55, this.width / 1440)) * 20) / 20;
+    if (dpr !== this.dpr || unit !== this.unit) this.sprites.clear();
     this.dpr = dpr;
+    this.unit = unit;
     this.capacity ??= 5;
   }
 
   sprite(type, layerName) {
     const key = `${type}:${layerName}`;
-    if (!this.sprites.has(key)) this.sprites.set(key, createAircraft(type, { scale: LAYERS[layerName].scale, dpr: this.dpr }));
+    if (!this.sprites.has(key)) this.sprites.set(key, createAircraft(type, { scale: LAYERS[layerName].scale * this.unit, dpr: this.dpr }));
     return this.sprites.get(key);
   }
 
