@@ -7,6 +7,7 @@
  *  - motion follows an arc-length table, so speed along a curve is steady;
  *  - heading, bank and pitch are low-pass filtered, never snapped;
  *  - only pre-rendered sprites are drawn per frame (see aircraft.js);
+ *  - two or three aircraft at a time, all above the tool cards;
  *  - if frames run late, fewer aircraft are flown.
  */
 import { AIRCRAFT_TYPES, createAircraft, drawAircraft } from './aircraft.js';
@@ -17,8 +18,9 @@ const LAYERS = {
   near: { scale: 0.92, alpha: 0.78, speed: 74, height: 18, detail: 1 },
 };
 const LAYER_ORDER = ['far', 'mid', 'near'];
-/** Near aircraft keep to the top and bottom of the page, clear of the headline and cards. */
-const LANES = { far: [[0.1, 0.9]], mid: [[0.08, 0.3], [0.7, 0.92]], near: [[0.05, 0.16], [0.86, 0.96]] };
+/** Two or three aircraft at a time (two on phones or when frames run late). */
+const MIN_FLIGHTS = 2;
+const MAX_FLIGHTS = 3;
 const MULTIROTORS = new Set(['quad', 'hexa', 'heli']);
 const SPEED_FACTOR = { quad: 0.8, hexa: 0.72, heli: 0.85, plane: 1.25, vtol: 1.1, wing: 1.35 };
 const MAX_DT = 50;
@@ -27,9 +29,10 @@ const SLOW_FRAME_MS = 20;
 const FAST_FRAME_MS = 12;
 
 const query = new URLSearchParams(location.search);
-let seed = Number(query.get('seed')) || (Date.now() % 2147483647);
-/** Deterministic when ?seed= is given (screenshots, tests). */
+let seed = Number(query.get('seed'));
+/** Truly random for visitors; a repeatable sequence when ?seed= is given (screenshots, tests). */
 function random() {
+  if (!seed) return Math.random();
   seed = (seed * 16807) % 2147483647;
   return (seed - 1) / 2147483646;
 }
@@ -103,30 +106,25 @@ class Flight {
     this.multirotor = MULTIROTORS.has(this.type);
     this.sprite = sky.sprite(this.type, layerName);
 
-    const { width, height } = sky;
-    // Keep separation: start well away from aircraft already near either edge.
+    const { width } = sky;
+    const [top, bottom] = sky.band(this.sprite.size);
+    // Keep separation from aircraft already in the air, then pick everything else at random.
     const occupied = others.map(flight => flight.y ?? flight.path.points[0].y);
-    let y0 = 0;
-    let lane = LANES[layerName][0];
-    // Lanes already used by this layer are skipped first (e.g. near: top vs bottom band).
-    const usedLanes = new Set(others.filter(flight => flight.layerName === layerName).map(flight => flight.lane));
-    const freeLanes = LANES[layerName].filter(candidate => !usedLanes.has(candidate));
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      lane = pick(freeLanes.length ? freeLanes : LANES[layerName]);
-      y0 = height * between(lane[0], lane[1]);
-      if (occupied.every(y => Math.abs(y - y0) > height * 0.14)) break;
+    let y0 = between(top, bottom);
+    for (let attempt = 0; attempt < 12 && !occupied.every(y => Math.abs(y - y0) > (bottom - top) * 0.25); attempt += 1) {
+      y0 = between(top, bottom);
     }
-    this.lane = lane;
-    const y3 = height * between(lane[0], lane[1]);
-    const margin = this.sprite.size * 0.8;
-    const leftToRight = random() < 0.62;
+    const y3 = between(top, bottom);
+    // Start just off-screen so a new aircraft appears quickly.
+    const margin = this.sprite.size * 0.55;
+    const leftToRight = random() < 0.5;
     const [startX, endX] = leftToRight ? [-margin, width + margin] : [width + margin, -margin];
-    // Control points pull the curve into a gentle S or arc; amplitude scales with the page.
-    const bend = height * between(0.04, 0.12) * (random() < 0.5 ? -1 : 1);
+    // All four control points lie inside the band, so the whole curve does too
+    // (a Bézier curve never leaves the hull of its control points).
     this.path = new Path(
       { x: startX, y: y0 },
-      { x: startX + (endX - startX) * between(0.25, 0.4), y: y0 + bend },
-      { x: startX + (endX - startX) * between(0.6, 0.75), y: y3 - bend * between(0.4, 1.2) },
+      { x: startX + (endX - startX) * between(0.15, 0.45), y: between(top, bottom) },
+      { x: startX + (endX - startX) * between(0.55, 0.85), y: between(top, bottom) },
       { x: endX, y: y3 },
     );
     this.cruise = layer.speed * SPEED_FACTOR[this.type] * between(0.85, 1.15) * Math.max(0.75, Math.min(1.35, width / 1440));
@@ -186,7 +184,7 @@ class Sky {
     this.ctx = canvas.getContext('2d');
     this.sprites = new Map();
     this.flights = [];
-    this.nextSpawn = 0;
+    this.nextSpawn = 6000;
     this.last = undefined;
     this.frameMs = 16.7;
     this.slowSince = 0;
@@ -197,7 +195,20 @@ class Sky {
   }
 
   get maxFlights() {
-    return this.width < 760 ? Math.min(3, this.capacity) : this.capacity;
+    return this.width < 760 ? MIN_FLIGHTS : this.capacity;
+  }
+
+  /**
+   * Vertical band the aircraft may use: from near the top of the page to just
+   * above the two tool cards (measured live, so it follows layout and scroll).
+   * `spriteSize` keeps the whole aircraft, not only its centre, clear of the cards.
+   */
+  band(spriteSize) {
+    const cards = document.querySelector('.choices');
+    const cardsTop = cards ? cards.getBoundingClientRect().top : this.height * 0.55;
+    const top = Math.max(12, this.height * 0.03) + spriteSize * 0.25;
+    const bottom = Math.max(top + this.height * 0.12, cardsTop - spriteSize * 0.45);
+    return [top, bottom];
   }
 
   resize() {
@@ -212,7 +223,7 @@ class Sky {
     if (dpr !== this.dpr || unit !== this.unit) this.sprites.clear();
     this.dpr = dpr;
     this.unit = unit;
-    this.capacity ??= 5;
+    this.capacity ??= MAX_FLIGHTS;
   }
 
   sprite(type, layerName) {
@@ -223,14 +234,14 @@ class Sky {
 
   /** Fill the sky at load with flights already under way, so the page never starts empty. */
   populate() {
-    for (let i = 0; i < this.maxFlights; i += 1) this.spawn(between(0.1, 0.8));
+    const count = MIN_FLIGHTS + Math.floor(random() * (this.maxFlights - MIN_FLIGHTS + 1));
+    for (let i = 0; i < count; i += 1) this.spawn(between(0.1, 0.8));
   }
 
   spawn(progress = 0) {
-    const counts = { far: 0, mid: 0, near: 0 };
-    for (const flight of this.flights) counts[flight.layerName] += 1;
-    // At most two near aircraft at once; the rest fill the deeper layers.
-    const layer = counts.near < 1 ? 'near' : counts.mid < 2 ? 'mid' : counts.near < 2 && random() < 0.4 ? 'near' : pick(['far', 'mid']);
+    // Random distance layer, but never two near aircraft at once (they would dominate).
+    const nearInAir = this.flights.some(flight => flight.layerName === 'near');
+    const layer = pick(nearInAir ? ['far', 'mid'] : ['far', 'mid', 'near']);
     this.flights.push(new Flight(this, layer, progress, this.flights));
     this.flights.sort((a, b) => LAYER_ORDER.indexOf(a.layerName) - LAYER_ORDER.indexOf(b.layerName));
   }
@@ -243,9 +254,17 @@ class Sky {
 
     for (const flight of this.flights) flight.update(dt, this.time);
     this.flights = this.flights.filter(flight => !flight.done);
-    if (this.flights.length < this.maxFlights && this.time >= this.nextSpawn) {
+    // An aircraft in the last 10% of its path is leaving: its replacement takes off
+    // now, so two stay on screen. A third joins only now and then, so the count
+    // drifts between two and three. The total in the air never exceeds the maximum.
+    const staying = this.flights.filter(flight => flight.distance < flight.path.length * 0.9).length;
+    const wanted = Math.min(MIN_FLIGHTS, this.maxFlights);
+    if (this.flights.length < this.maxFlights && staying < wanted) {
       this.spawn();
-      this.nextSpawn = this.time + between(900, 3200);
+    } else if (this.flights.length < this.maxFlights && this.time >= this.nextSpawn) {
+      // Only the optional third aircraft waits on this timer; replacements never reset it.
+      this.spawn();
+      this.nextSpawn = this.time + between(15000, 35000);
     }
     while (this.flights.length > this.maxFlights) this.flights.shift();
     this.draw();
@@ -256,7 +275,8 @@ class Sky {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const detail = this.capacity >= 4 ? 1 : 0;
+    // Rotor shimmer and lights go first when the device cannot keep up.
+    const detail = this.capacity >= MAX_FLIGHTS || this.width < 760 ? 1 : 0;
     for (const flight of this.flights) flight.draw(ctx, this.time, detail);
   }
 
@@ -266,11 +286,11 @@ class Sky {
     if (this.frameMs > SLOW_FRAME_MS) {
       this.fastSince = 0;
       this.slowSince += dt;
-      if (this.slowSince > 2000 && this.capacity > 2) { this.capacity -= 1; this.slowSince = 0; }
+      if (this.slowSince > 2000 && this.capacity > MIN_FLIGHTS) { this.capacity -= 1; this.slowSince = 0; }
     } else if (this.frameMs < FAST_FRAME_MS) {
       this.slowSince = 0;
       this.fastSince += dt;
-      if (this.fastSince > 6000 && this.capacity < 5) { this.capacity += 1; this.fastSince = 0; }
+      if (this.fastSince > 6000 && this.capacity < MAX_FLIGHTS) { this.capacity += 1; this.fastSince = 0; }
     } else {
       this.slowSince = 0;
       this.fastSince = 0;
@@ -283,6 +303,8 @@ function start() {
   if (!canvas) return;
   const sky = new Sky(canvas);
   sky.populate();
+  // ?debug exposes the sky to test scripts (count, types, positions); off for visitors.
+  if (query.has('debug')) window.aerovaneSky = sky;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let frameId = 0;
   const loop = now => { sky.frame(now); frameId = requestAnimationFrame(loop); };
