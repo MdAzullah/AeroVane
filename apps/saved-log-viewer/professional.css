@@ -362,5 +362,5 @@ html[data-theme="dark"] .workspace-grid.fullscreen-workspace .sidebar { backgrou
 }
 
 #map.offline-map { background-color: #0b1721; background-image: linear-gradient(rgba(63,174,218,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(63,174,218,.12) 1px,transparent 1px); background-size: 42px 42px; }
-.offline-map-notice { position: absolute; z-index: 5; left: 12px; bottom: 12px; padding: 8px 11px; border: 1px solid rgba(72,199,238,.3); border-radius: 7px; background: rgba(8,19,29,.86); color: #9dc6d6; font: 11px ui-monospace,monospace; backdrop-filter: blur(8px); }
+.offline-map-notice { position: absolute; z-index: 5; left: 12px; top: 12px; padding: 8px 11px; border: 1px solid rgba(72,199,238,.3); border-radius: 7px; background: rgba(8,19,29,.86); color: #9dc6d6; font: 11px ui-monospace,monospace; backdrop-filter: blur(8px); }
 .map-path-notice { position:absolute; z-index:6; left:50%; top:50%; max-width:430px; transform:translate(-50%,-50%); padding:12px 15px; border:1px solid rgba(235,173,67,.45); border-radius:8px; background:rgba(25,22,16,.9); color:#e8c27e; text-align:center; font:12px/1.5 ui-monospace,monospace; backdrop-filter:blur(8px); }

@@ -134,15 +134,10 @@
                                 <label class="map-layer-switcher">
                                     <span>Map</span>
                                     <select id="map-layer-select" aria-label="Map style" onchange="change_map_layer(this.value, this)">
-                                        <option value="street">Road</option>
-                                        <option value="satellite">Satellite hybrid</option>
-                                        <option value="terrain">Terrain</option>
+                                        <option value="road">Road</option>
                                         <option value="dark">Dark</option>
+                                        <option value="satellite">Satellite</option>
                                     </select>
-                                </label>
-                                <label class="fit-btn offline-map-picker" title="Choose a local raster PMTiles basemap">
-                                    Offline PMTiles
-                                    <input id="offline-pmtiles-input" type="file" accept=".pmtiles,application/vnd.pmtiles" onchange="load_offline_pmtiles(this.files && this.files[0])">
                                 </label>
                                 <button class="fit-btn" onclick="fit_flight_path()" title="Center map on flight path">Fit path</button>
                                 <button class="fit-btn" onclick="reset_map_orientation()" title="Reset map bearing and pitch">North up</button>
