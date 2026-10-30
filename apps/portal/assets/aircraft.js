@@ -374,19 +374,21 @@ const LIGHT_COLORS = { red: '255, 70, 70', green: '70, 255, 150', white: '235, 2
 
 /**
  * Draws one aircraft. `heading` in radians (0 = +x), `bank` in radians (a
- * left/right roll: the top-down silhouette narrows across the wings), `height`
+ * left/right roll: the top-down silhouette narrows across the wings), `pitch`
+ * in radians (nose up/down: it shortens along the body), `height`
  * offsets the ground shadow, `time` in ms drives rotors and lights.
  */
-export function drawAircraft(ctx, aircraft, { x, y, heading = 0, bank = 0, height = 18, time = 0, alpha = 1, detail = 1 }) {
+export function drawAircraft(ctx, aircraft, { x, y, heading = 0, bank = 0, pitch = 0, height = 18, time = 0, alpha = 1, detail = 1 }) {
   const { size, scale } = aircraft;
   const half = size / 2;
   const roll = Math.cos(bank);
+  const nose = Math.cos(pitch);
 
   ctx.save();
   ctx.globalAlpha = alpha * 0.8;
   ctx.translate(x + height * 0.55 * scale, y + height * scale);
   ctx.rotate(heading);
-  ctx.scale(1, roll);
+  ctx.scale(nose, roll);
   ctx.drawImage(aircraft.shadow, -half, -half, size, size);
   ctx.restore();
 
@@ -394,7 +396,7 @@ export function drawAircraft(ctx, aircraft, { x, y, heading = 0, bank = 0, heigh
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.rotate(heading);
-  ctx.scale(1, roll);
+  ctx.scale(nose, roll);
   ctx.drawImage(aircraft.body, -half, -half, size, size);
 
   for (const rotor of aircraft.rotors) drawRotor(ctx, rotor, scale, time, detail);
