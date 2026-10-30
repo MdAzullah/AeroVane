@@ -23,6 +23,8 @@ const MIN_FLIGHTS = 2;
 const MAX_FLIGHTS = 3;
 const MULTIROTORS = new Set(['quad', 'hexa', 'heli']);
 const SPEED_FACTOR = { quad: 0.8, hexa: 0.72, heli: 0.85, plane: 1.25, vtol: 1.1, wing: 1.35 };
+/** Overall pace of the sky; one factor so layers and types keep their relative speeds. */
+const SPEED_BOOST = 1.3;
 const MAX_DT = 50;
 const MAX_DPR = 2;
 const SLOW_FRAME_MS = 20;
@@ -127,7 +129,7 @@ class Flight {
       { x: startX + (endX - startX) * between(0.55, 0.85), y: between(top, bottom) },
       { x: endX, y: y3 },
     );
-    this.cruise = layer.speed * SPEED_FACTOR[this.type] * between(0.85, 1.15) * Math.max(0.75, Math.min(1.35, width / 1440));
+    this.cruise = layer.speed * SPEED_BOOST * SPEED_FACTOR[this.type] * between(0.85, 1.15) * Math.max(0.75, Math.min(1.35, width / 1440));
     this.distance = this.path.length * progress;
     this.speed = this.cruise;
     const start = this.path.atDistance(this.distance);
