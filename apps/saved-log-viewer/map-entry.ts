@@ -1,10 +1,20 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { FileSource, PMTiles, Protocol, TileType } from 'pmtiles';
+import {
+  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity, withTerrain,
+  type OfflineManifest,
+} from '../shared/maps/aerovane-map';
+import { attachRegionPicker } from '../shared/maps/region-picker';
 
-const protocol = new Protocol();
-maplibregl.addProtocol('pmtiles', protocol.tile);
-
-const mapApi = { maplibregl, protocol, PMTiles, FileSource, TileType };
-(window as any).AeroVaneMap = mapApi;
-(window as any).AeroVaneMap = mapApi;
+/** The shared AeroVane map setup (apps/shared/maps), exposed to the plain-JS map-gl.js. */
+const mapApi = {
+  maplibregl,
+  styleFor,
+  withTerrain,
+  isChoiceAvailable,
+  loadOfflineManifest,
+  watchConnectivity,
+  registerMapProtocols: (manifest: OfflineManifest | null) => registerMapProtocols(maplibregl, manifest),
+  attachRegionPicker,
+};
+(window as unknown as { AeroVaneMap: typeof mapApi }).AeroVaneMap = mapApi;

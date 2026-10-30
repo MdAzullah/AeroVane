@@ -68,3 +68,6 @@ graphify-out/cache/
 
 # ML build output
 ml/.build/
+
+# Offline map archives (npm run maps:setup / maps:download); never committed
+/maps/

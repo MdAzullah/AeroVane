@@ -420,13 +420,13 @@ document.addEventListener('keydown', function(e) {
     }
 });
 
-// Window resize handler for Plotly and Leaflet
+// Window resize handler for Plotly and the flight map
 window.addEventListener('resize', function() {
     const plot = document.getElementById('plot');
     if (plot && window.Plotly) {
         Plotly.Plots.resize(plot);
     }
-    if (leafletMap?.resize) leafletMap.resize();
+    if (flightMap?.resize) flightMap.resize();
 });
 
 function handle_ondrop(event) {

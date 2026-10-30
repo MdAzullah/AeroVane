@@ -26,9 +26,9 @@ AeroVane integrates and builds upon exceptional open-source projects. We gratefu
 
 ---
 
-### 4. Leaflet & OpenStreetMap / CARTO / OpenTopoMap
-- **License**: Leaflet BSD-2-Clause; map data © OpenStreetMap contributors (ODbL); CARTO and OpenTopoMap tile attribution as displayed in the map.
-- **Component**: Live Viewer flight map and online basemap tiles.
+### 4. MapLibre GL, PMTiles and map data
+- **License**: MapLibre GL JS BSD-3-Clause; PMTiles BSD-3-Clause; @protomaps/basemaps style BSD-3 code / CC0 design; map data © OpenStreetMap contributors (ODbL) via Protomaps (offline) and OpenFreeMap (online, MIT); Noto fonts SIL OFL and map icons MIT (basemaps-assets); terrain © Mapterhorn (per-source licences, https://mapterhorn.com/attribution); satellite imagery © Esri (online only, Esri terms).
+- **Component**: Both viewers' flight maps (`apps/shared/maps`). Full details in [docs/MAPS.md](docs/MAPS.md).
 
 ---
 
