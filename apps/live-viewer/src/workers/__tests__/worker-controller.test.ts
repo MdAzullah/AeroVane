@@ -89,6 +89,14 @@ describe('WorkerController', () => {
   // -----------------------------------------------------------------------
 
   describe('init', () => {
+    it('posts initFailed instead of hanging when the dialect is invalid', async () => {
+      const collector = createEventCollector();
+      const controller = new WorkerController(collector.postEvent);
+      await controller.handleCommand({ type: 'init', dialectJson: '{not json' });
+      expect(collector.ofType('initComplete')).toEqual([]);
+      expect(collector.last('initFailed')?.message).toMatch(/dialect/i);
+    });
+
     it('posts initComplete after loading dialect', async () => {
       const { events, postEvent } = createEventCollector();
       const controller = new WorkerController(postEvent);

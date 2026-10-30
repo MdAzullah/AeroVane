@@ -250,8 +250,15 @@ export class WorkerController {
   private async runCommand(msg: WorkerCommand, generation: number): Promise<void> {
     switch (msg.type) {
       case 'init': {
-        this.registry = new MavlinkMetadataRegistry();
-        this.registry.loadFromJsonString(msg.dialectJson);
+        const registry = new MavlinkMetadataRegistry();
+        try {
+          registry.loadFromJsonString(msg.dialectJson);
+        } catch (err) {
+          // Without this the main thread's init() would wait forever.
+          this.postEvent({ type: 'initFailed', message: `Invalid MAVLink dialect: ${err instanceof Error ? err.message : String(err)}` });
+          return;
+        }
+        this.registry = registry;
         this.frameBuilder = new MavlinkFrameBuilder(this.registry);
         void this.reconnectWithCurrentSource();
         this.postEvent({ type: 'initComplete' });
