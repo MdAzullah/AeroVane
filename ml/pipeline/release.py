@@ -5,7 +5,8 @@ Gate (ml/IMPROVEMENT_PLAN.md):
   model level   false warnings <= 5% of normal flight time, ECE <= 0.05, and
                 rules + ML catches more events than rules alone at no more
                 than 1.5x the rules' false-alert rate
-  per fault     event recall >= 80% and median time to warning <= 5 s
+  per fault     at least 10 test events, event recall >= 80% and median time
+                to warning <= 5 s (fewer events cannot show 80% recall reliably)
 A model is approved only for the fault classes that pass; the app's
 FaultModelDetector stays silent for every other class. Families without a
 classifier cannot be measured for recall and are never approved.
@@ -24,7 +25,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "ml" / "models" / "v2"
 APP = ROOT / "apps" / "live-viewer" / "src" / "analysis" / "models" / "v2"
-GATE = {"recall": 0.80, "false_warning": 0.05, "ece": 0.05, "median_ttw_s": 5.0, "rules_false_alert_factor": 1.5}
+GATE = {"recall": 0.80, "false_warning": 0.05, "ece": 0.05, "median_ttw_s": 5.0, "rules_false_alert_factor": 1.5, "min_events": 10}
 # Classifier class -> event fault names in the evaluation report.
 CLASS_EVENTS = {
     "engine_failure": ["engine_failure"],
@@ -61,10 +62,13 @@ def decide(entry: dict[str, Any]) -> dict[str, Any]:
         ttws = [s["median_ttw_s"] for s in stats if s["detected"]]
         recall = detected / events
         median_ttw = sorted(ttws)[len(ttws) // 2] if ttws else float("inf")
-        passed = recall >= GATE["recall"] and median_ttw <= GATE["median_ttw_s"]
+        enough = events >= GATE["min_events"]
+        passed = enough and recall >= GATE["recall"] and median_ttw <= GATE["median_ttw_s"]
         per_fault[cls] = {"events": events, "detected": detected, "recall": recall, "median_ttw_s": median_ttw, "passed": passed}
         if passed and model_ok:
             approved_faults.append(cls)
+        elif not enough:
+            reasons.append(f"{cls}: only {events} test events, the gate needs {GATE['min_events']}")
         elif not passed:
             reasons.append(f"{cls}: recall {recall:.0%} ({detected}/{events}), median time to warning {median_ttw:.1f} s")
     return {"approved": bool(approved_faults), "approved_faults": approved_faults, "per_fault": per_fault, "reasons": reasons}
