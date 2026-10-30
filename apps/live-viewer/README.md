@@ -2,7 +2,7 @@
 
 Real-time MAVLink telemetry viewer and flight monitor. It is part of the [AeroVane](../../README.md) suite and is served at `/live/`.
 
-Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**, and **Leaflet**, and ships as an installable **PWA**.
+Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**, and **MapLibre GL** (shared keyless online/offline maps, see [docs/MAPS.md](../../docs/MAPS.md)), and ships as an installable **PWA**.
 
 ## Features
 

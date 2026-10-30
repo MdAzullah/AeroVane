@@ -597,58 +597,6 @@ h1 {
     width: 100% !important;
 }
 
-/* Leaflet Dark Customizations */
-.leaflet-popup-content-wrapper {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-    border: 1px solid var(--border-color);
-    border-radius: 8px !important;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
-}
-
-.leaflet-popup-tip {
-    background: #0f172a !important;
-    border: 1px solid var(--border-color);
-}
-
-.leaflet-control-layers {
-    background: rgba(15, 23, 42, 0.92) !important;
-    backdrop-filter: blur(8px);
-    color: #f8fafc !important;
-    border: 1px solid var(--border-color) !important;
-    border-radius: 8px !important;
-    padding: 6px 10px !important;
-    font-size: 12px !important;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4) !important;
-}
-
-.leaflet-control-layers-expanded {
-    background: rgba(15, 23, 42, 0.95) !important;
-    color: #f8fafc !important;
-    padding: 8px 12px !important;
-}
-
-.leaflet-control-layers label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 5px 0;
-    cursor: pointer;
-    color: #cbd5e1;
-    font-size: 12px;
-}
-
-.leaflet-control-layers label:hover {
-    color: var(--accent);
-}
-
-.leaflet-control-scale-line {
-    background: rgba(15, 23, 42, 0.85) !important;
-    color: #f8fafc !important;
-    border-color: var(--accent) !important;
-    font-weight: 600;
-}
-
 /* Spinner */
 .spinner {
     width: 24px;

@@ -85,7 +85,7 @@ test.describe('Offline maps', () => {
       await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Protomaps');
       await expect(page.locator('#map-layer-select option[value="satellite"]')).toHaveJSProperty('disabled', true);
       // map-gl.js declares the map with a top-level `let`: reachable by name, not via window.
-      await expect.poll(() => page.evaluate<boolean>("typeof leafletMap !== 'undefined' && Boolean(leafletMap?.getLayer('flight-route'))")).toBe(true);
+      await expect.poll(() => page.evaluate<boolean>("typeof flightMap !== 'undefined' && Boolean(flightMap?.getLayer('flight-route'))")).toBe(true);
       await page.waitForTimeout(2000);
       expect([...attempts]).toEqual([]);
       expect(errors).toEqual([]);

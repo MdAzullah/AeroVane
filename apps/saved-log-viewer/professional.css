@@ -197,8 +197,6 @@ h1 { color: var(--ink); font-size: 18px; font-weight: 680; }
 .map-header { margin: 0; padding: 13px 15px; border-bottom-color: var(--line); background: var(--surface-subtle); }
 .map-layer-switcher { display: flex; align-items: center; gap: 7px; padding: 3px 4px 3px 9px; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink-muted); font-size: 11px; font-weight: 700; }
 .map-layer-switcher select { min-width: 130px; border: 0; border-radius: 5px; padding: 5px 28px 5px 8px; background: var(--brand-soft); color: var(--brand); font: inherit; cursor: pointer; outline: none; }
-.offline-map-picker { position: relative; overflow: hidden; cursor: pointer; }
-.offline-map-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .map-layer-switcher:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
 #map { height: 540px; border: 0; border-radius: 0; background: #e9eef3; }
 .map-legend { position: absolute; z-index: 2; right: 10px; bottom: 30px; display: flex; flex-wrap: wrap; gap: 8px 12px; max-width: calc(100% - 90px); padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 7px; background: rgba(255,255,255,.92); color: #26374a; box-shadow: 0 4px 18px #07182d2b; backdrop-filter: blur(8px); font-size: 10px; font-weight: 700; pointer-events: none; }
