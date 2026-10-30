@@ -271,7 +271,9 @@
     warningVoltageV: 10.5,
     criticalVoltageV: 9.9,
     rapidDropVPerSecond: 0.15,
-    rapidDropWindowMs: 1e4
+    rapidDropWindowMs: 1e4,
+    rapidDropSmoothingMs: 2e3,
+    rapidDropCurrentRiseA: 3
   };
   var DEFAULT_GPS_DETECTOR_CONFIG = {
     activationDelayMs: 3e3,
@@ -345,13 +347,18 @@
       __publicField(this, "id", "battery");
       __publicField(this, "voltageLatch", new ConditionLatch());
       __publicField(this, "dropLatch", new ConditionLatch());
-      __publicField(this, "voltageHistory", []);
+      /** Raw samples from the last smoothing interval. */
+      __publicField(this, "recent", []);
+      /** Smoothed values over the drop window. */
+      __publicField(this, "smoothed", []);
       __publicField(this, "config");
       this.config = { ...DEFAULT_BATTERY_DETECTOR_CONFIG, ...config };
     }
     evaluate(sample) {
       const voltageV = sample.values["battery.voltage_v"];
-      if (voltageV === void 0) return [];
+      if (voltageV === void 0 || !(voltageV > 0)) return [];
+      const rawCurrentA = sample.values["battery.current_a"];
+      const currentA = rawCurrentA !== void 0 && rawCurrentA >= 0 ? rawCurrentA : void 0;
       const findings = [];
       const voltageState = this.voltageLatch.update(
         voltageV <= this.config.warningVoltageV,
@@ -380,10 +387,12 @@
           suggestedAction: critical ? "Land immediately in the nearest safe area" : "Prepare to land and monitor battery voltage"
         });
       }
-      const dropRate = this.recordAndCalculateDropRate(sample.timestampMs, voltageV);
-      if (dropRate !== void 0) {
+      const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
+      if (drop !== void 0) {
+        const dropRate = drop.rateVPerSecond;
+        const loadSag = drop.currentRiseA !== void 0 && drop.currentRiseA >= this.config.rapidDropCurrentRiseA;
         const dropState = this.dropLatch.update(
-          dropRate >= this.config.rapidDropVPerSecond,
+          dropRate >= this.config.rapidDropVPerSecond && !loadSag,
           sample.timestampMs,
           this.config.activationDelayMs,
           this.config.recoveryDelayMs
@@ -411,20 +420,35 @@
     reset() {
       this.voltageLatch.reset();
       this.dropLatch.reset();
-      this.voltageHistory.length = 0;
+      this.recent.length = 0;
+      this.smoothed.length = 0;
     }
-    recordAndCalculateDropRate(timestampMs, voltageV) {
-      const last = this.voltageHistory.at(-1);
+    /**
+     * Drop rate of the smoothed voltage over the drop window, and how much the
+     * smoothed current rose over the same span (undefined without current data).
+     */
+    recordAndCalculateDrop(timestampMs, voltageV, currentA) {
+      const last = this.recent.at(-1);
       if (last && timestampMs <= last.timestampMs) return void 0;
-      this.voltageHistory.push({ timestampMs, voltageV });
+      this.recent.push({ timestampMs, voltageV, currentA });
+      const smoothingCutoff = timestampMs - this.config.rapidDropSmoothingMs;
+      while (this.recent[0].timestampMs < smoothingCutoff) this.recent.shift();
+      const currents = this.recent.flatMap((point) => point.currentA === void 0 ? [] : [point.currentA]);
+      this.smoothed.push({
+        timestampMs,
+        voltageV: this.recent.reduce((sum, point) => sum + point.voltageV, 0) / this.recent.length,
+        currentA: currents.length ? currents.reduce((sum, value) => sum + value, 0) / currents.length : void 0
+      });
       const cutoff = timestampMs - this.config.rapidDropWindowMs;
-      while (this.voltageHistory.length > 1 && this.voltageHistory[1].timestampMs <= cutoff) {
-        this.voltageHistory.shift();
-      }
-      const first = this.voltageHistory[0];
+      while (this.smoothed.length > 1 && this.smoothed[1].timestampMs <= cutoff) this.smoothed.shift();
+      const first = this.smoothed[0];
+      const now = this.smoothed.at(-1);
       const elapsedSeconds = (timestampMs - first.timestampMs) / 1e3;
-      if (elapsedSeconds <= 0) return void 0;
-      return Math.max(0, (first.voltageV - voltageV) / elapsedSeconds);
+      if (elapsedSeconds * 1e3 < this.config.rapidDropSmoothingMs) return void 0;
+      return {
+        rateVPerSecond: Math.max(0, (first.voltageV - now.voltageV) / elapsedSeconds),
+        currentRiseA: first.currentA !== void 0 && now.currentA !== void 0 ? now.currentA - first.currentA : void 0
+      };
     }
   };
 

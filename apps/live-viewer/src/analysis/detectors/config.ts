@@ -8,6 +8,10 @@ export interface BatteryDetectorConfig extends DetectorTimingConfig {
   criticalVoltageV: number;
   rapidDropVPerSecond: number;
   rapidDropWindowMs: number;
+  /** Voltage (and current) are averaged over this long before the drop rate is taken. */
+  rapidDropSmoothingMs: number;
+  /** A drop while current rose by at least this much is load sag, not a failing battery. */
+  rapidDropCurrentRiseA: number;
 }
 
 export interface GpsDetectorConfig extends DetectorTimingConfig {
@@ -74,6 +78,8 @@ export const DEFAULT_BATTERY_DETECTOR_CONFIG: Readonly<BatteryDetectorConfig> = 
   criticalVoltageV: 9.9,
   rapidDropVPerSecond: 0.15,
   rapidDropWindowMs: 10_000,
+  rapidDropSmoothingMs: 2_000,
+  rapidDropCurrentRiseA: 3,
 };
 
 export const DEFAULT_GPS_DETECTOR_CONFIG: Readonly<GpsDetectorConfig> = {
