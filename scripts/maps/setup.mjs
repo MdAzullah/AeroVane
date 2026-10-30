@@ -3,7 +3,8 @@
  * npm run maps:setup [-- --force] [-- --build 20261029]
  *
  * Downloads the offline world map (Protomaps basemap, zoom 0-6, ~45 MB) into
- * maps/world.pmtiles and records the source build in maps/manifest.json.
+ * maps/world.pmtiles, the label fonts and icon sprites the offline style needs
+ * into maps/assets/, and records the source build in maps/manifest.json.
  * Protomaps keeps daily builds for about two months, so the manifest's build is
  * reused while it exists; otherwise the newest build with the same basemap
  * schema (major version) is taken, so the bundled style keeps working.
@@ -18,6 +19,38 @@ export const BUILD_URL = build => `https://build.protomaps.com/${build}.pmtiles`
 /** The bundled style (@protomaps/basemaps) targets this basemap schema major version. */
 export const SCHEMA_MAJOR = '4';
 const WORLD = { file: 'world.pmtiles', maxzoom: 6 };
+/** Glyphs and sprites of @protomaps/basemaps (fonts: SIL OFL; sprites: MIT). */
+const ASSETS_URL = 'https://protomaps.github.io/basemaps-assets';
+export const FONT_STACKS = ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Italic', 'Noto Sans Devanagari Regular v1'];
+const SPRITES = ['light', 'dark'].flatMap(name => [`${name}.json`, `${name}.png`, `${name}@2x.json`, `${name}@2x.png`]);
+
+/** Downloads fonts and sprites once; files already present are kept. */
+export async function setupAssets({ concurrency = 6 } = {}) {
+  const jobs = [
+    ...FONT_STACKS.flatMap(stack => Array.from({ length: 256 }, (_, i) => `fonts/${stack}/${i * 256}-${i * 256 + 255}.pbf`)),
+    ...SPRITES.map(file => `sprites/v4/${file}`),
+  ];
+  let done = 0;
+  let bytes = 0;
+  const worker = async () => {
+    while (jobs.length) {
+      const path = jobs.shift();
+      const target = join(MAPS_DIR, 'assets', path);
+      if (!(await stat(target).catch(() => null))) {
+        const response = await fetch(`${ASSETS_URL}/${path.split('/').map(encodeURIComponent).join('/')}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status} for ${path}`);
+        const data = Buffer.from(await response.arrayBuffer());
+        await mkdir(join(target, '..'), { recursive: true });
+        await writeFile(target, data);
+        bytes += data.length;
+      }
+      done += 1;
+      if (done % 64 === 0) process.stdout.write(`\rFonts and icons: ${done} files`);
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  process.stdout.write(`\rFonts and icons: ${done} files (${(bytes / 1e6).toFixed(1)} MB new)\n`);
+}
 
 export async function readManifest() {
   try {
@@ -79,6 +112,7 @@ async function main() {
   const buildIndex = args.indexOf('--build');
   const manifest = await readManifest();
   const build = await chooseBuild(buildIndex >= 0 ? args[buildIndex + 1] : null, manifest);
+  await setupAssets();
   const existing = await stat(join(MAPS_DIR, WORLD.file)).catch(() => null);
   if (existing && manifest.world?.build === build && !force) {
     console.log(`World map is up to date (Protomaps build ${build}, ${(existing.size / 1e6).toFixed(1)} MB). Use --force to download again.`);
