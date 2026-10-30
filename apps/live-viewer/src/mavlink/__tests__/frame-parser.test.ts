@@ -242,6 +242,20 @@ describe('MavlinkFrameParser', () => {
     expect(frames.map(f => f.sequence)).toEqual([7, 8]);
   });
 
+  it('stays fast and shallow on a stream of false start bytes', () => {
+    const frames: MavlinkFrame[] = [];
+    parser.onFrame(f => frames.push(f));
+    // Hostile input: every other byte is a start byte announcing a maximum-length frame.
+    const noise = new Uint8Array(200_000);
+    for (let i = 0; i < noise.length; i += 2) { noise[i] = 0xFD; noise[i + 1] = 0xFF; }
+    const started = performance.now();
+    parser.parse(noise);
+    parser.parse(new Uint8Array(400));
+    parser.parse(buildHeartbeat(9));
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(frames.map(f => f.sequence)).toEqual([9]);
+  });
+
   it('unsubscribe stops receiving frames', () => {
     const frames: MavlinkFrame[] = [];
     const unsub = parser.onFrame(f => frames.push(f));

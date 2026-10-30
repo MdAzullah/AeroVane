@@ -61,6 +61,9 @@ export class MavlinkFrameParser {
   private frameLength = 0;
   private signatureIndex = 0;
   private pendingCrc = 0;
+  /** Bytes still to be rescanned after a failed frame (not recursion: see finishFrame). */
+  private rescan = new Uint8Array(0);
+  private rescanIndex = 0;
 
   // Parser state
   private state: ParserState = ParserState.WaitingForStx;
@@ -102,6 +105,8 @@ export class MavlinkFrameParser {
   parse(data: Uint8Array): void {
     for (let i = 0; i < data.length; i++) {
       this.processByte(data[i]);
+      // Rescans are drained here, iteratively; finishFrame only queues them.
+      while (this.rescanIndex < this.rescan.length) this.processByte(this.rescan[this.rescanIndex++]);
     }
   }
 
@@ -109,6 +114,8 @@ export class MavlinkFrameParser {
   reset(): void {
     this.state = ParserState.WaitingForStx;
     this.resetFrame();
+    this.rescan = new Uint8Array(0);
+    this.rescanIndex = 0;
     this._framesReceived = 0;
     this._crcErrors = 0;
     this._unknownMessages = 0;
@@ -229,10 +236,16 @@ export class MavlinkFrameParser {
     this.state = ParserState.WaitingForStx;
     if (this.emitFrame(receivedCrc) !== FrameResult.CrcError) return;
     // The start byte may have been line noise whose "length" swallowed real
-    // frames: rescan everything after it. Each rescan is shorter, so it ends.
-    const replay = this.frameBytes.slice(1, this.frameLength);
+    // frames: rescan everything after it, ahead of bytes still queued. The
+    // rescan start only moves forward and the queue stays under two frames,
+    // so each input byte is re-read at most once per candidate frame (≤ 280).
+    const pending = this.rescan.subarray(this.rescanIndex);
+    const next = new Uint8Array(this.frameLength - 1 + pending.length);
+    next.set(this.frameBytes.subarray(1, this.frameLength));
+    next.set(pending, this.frameLength - 1);
+    this.rescan = next;
+    this.rescanIndex = 0;
     this.frameLength = 0;
-    for (let i = 0; i < replay.length; i++) this.processByte(replay[i]);
   }
 
   private emitFrame(receivedCrc: number): FrameResult {
