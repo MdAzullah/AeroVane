@@ -5,6 +5,7 @@ import { MavlinkFrameBuilder } from '../frame-builder';
 import { MavlinkMessageDecoder, type MavlinkMessage } from '../decoder';
 import type { MavlinkFrame } from '../frame';
 import { loadCommonDialectJson } from '../../test-helpers/load-dialect';
+import { MavlinkCrc } from '../crc';
 
 const commonJson = loadCommonDialectJson();
 
@@ -207,6 +208,38 @@ describe('MavlinkFrameParser', () => {
     expect(frames.length).toBe(1);
     expect(frames[0].sequence).toBe(42);
     expect(frames[0].crcValid).toBe(true);
+  });
+
+  /** A HEARTBEAT with the MAVLink 2 "signed" flag and a 13-byte signature appended. */
+  function signedHeartbeat(seq: number): Uint8Array {
+    const unsigned = buildHeartbeat(seq);
+    const body = unsigned.slice(0, unsigned.length - 2);
+    body[2] |= 0x01; // incompat_flags: MAVLINK_IFLAG_SIGNED
+    const crc = new MavlinkCrc();
+    for (const byte of body.subarray(1)) crc.accumulate(byte);
+    crc.accumulate(registry.getMessageById(0)!.crcExtra);
+    const signature = new Uint8Array(13).fill(0xAB);
+    return new Uint8Array([...body, crc.value & 0xff, crc.value >> 8, ...signature]);
+  }
+
+  it('consumes the signature of signed MAVLink 2 frames', () => {
+    const frames: MavlinkFrame[] = [];
+    parser.onFrame(f => frames.push(f));
+    const signed = signedHeartbeat(1);
+    parser.parse(new Uint8Array([...signed, ...buildHeartbeat(2)]));
+
+    expect(frames.map(f => f.sequence)).toEqual([1, 2]);
+    expect(frames[0].rawPacket).toEqual(signed);
+    expect(parser.crcErrors).toBe(0);
+  });
+
+  it('rescans after a false start byte that announces a long frame', () => {
+    const frames: MavlinkFrame[] = [];
+    parser.onFrame(f => frames.push(f));
+    // Line noise: a stray 0xFD whose "length" swallows the next two real frames.
+    parser.parse(new Uint8Array([0xFD, 0x30, ...buildHeartbeat(7), ...buildHeartbeat(8), ...new Array(40).fill(0)]));
+
+    expect(frames.map(f => f.sequence)).toEqual([7, 8]);
   });
 
   it('unsubscribe stops receiving frames', () => {

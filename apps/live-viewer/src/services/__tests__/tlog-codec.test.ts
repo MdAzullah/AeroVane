@@ -38,6 +38,28 @@ describe('tlog-codec', () => {
     expect(parseTlogBytes(record)[0].timestampUs).toBe(1_531_929_141_805_015);
   });
 
+  it('reads past signed MAVLink 2 packets (13-byte signature)', () => {
+    // v2 header with incompat_flags = 0x01 (signed): len 2, then payload, CRC, signature.
+    const signed = new Uint8Array([0xfd, 0x02, 0x01, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0xaa, 0xbb, 0x11, 0x22, ...new Array(13).fill(0x5a)]);
+    const plain = new Uint8Array([0xfd, 0x01, 0x00, 0x00, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0xcc, 0x33, 0x44]);
+    const file = new Uint8Array([...encodeTlogRecord(1_000_000, signed), ...encodeTlogRecord(2_000_000, plain)]);
+    const parsed = parseTlogBytes(file);
+    expect(parsed.map(record => record.timestampUs)).toEqual([1_000_000, 2_000_000]);
+    expect(Array.from(parsed[0].packet)).toEqual(Array.from(signed));
+  });
+
+  it('skips a corrupt region and keeps reading later records', () => {
+    const packet = new Uint8Array([0xfd, 0x01, 0x00, 0x00, 0x02, 0x01, 0x01, 0x00, 0x00, 0x00, 0xcc, 0x33, 0x44]);
+    const start = 1_531_929_141_805_015;
+    const file = new Uint8Array([
+      ...encodeTlogRecord(start, packet),
+      0x13, 0x37, 0x00, 0x42, 0x99, // a few bytes of garbage
+      ...encodeTlogRecord(start + 100_000, packet),
+      ...encodeTlogRecord(start + 200_000, packet),
+    ]);
+    expect(parseTlogBytes(file).map(record => record.timestampUs)).toEqual([start, start + 100_000, start + 200_000]);
+  });
+
   it('stops on malformed packet header', () => {
     const badPacket = new Uint8Array([0x00, 0x01, 0x02, 0x03]);
     const rec = encodeTlogRecord(123, badPacket);
