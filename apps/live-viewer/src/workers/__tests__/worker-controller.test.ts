@@ -77,8 +77,12 @@ function buildBatteryFaultPackets(dialectJson: string, startMs: number) {
 }
 
 describe('WorkerController', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Spoof connect fetches params.json; with no server, happy-dom would hit localhost:3000.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   // -----------------------------------------------------------------------
   // init
