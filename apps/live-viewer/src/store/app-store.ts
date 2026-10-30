@@ -34,6 +34,7 @@ export interface AppState {
   timeWindow: TimeWindow;
   addPlotCounter: number;
   mapShowPath: boolean;
+  mapTerrain: boolean;
   mapTrailLength: number;
   mapLayer: MapLayerType;
   mapZoom: number;
@@ -93,6 +94,7 @@ export function createInitialAppState(): AppState {
     timeWindow: DEFAULT_TIME_WINDOW,
     addPlotCounter: 0,
     mapShowPath: DEFAULT_SETTINGS.mapShowPath,
+    mapTerrain: DEFAULT_SETTINGS.mapTerrain,
     mapTrailLength: DEFAULT_SETTINGS.mapTrailLength,
     mapLayer: DEFAULT_SETTINGS.mapLayer,
     mapZoom: DEFAULT_SETTINGS.mapZoom,
@@ -266,7 +268,7 @@ export const [appState, setAppState] = createStore<AppState>(createInitialAppSta
 
 type PersistedSettingsState = Pick<
   AppState,
-  'activeTab' | 'theme' | 'uiScale' | 'unitProfile' | 'baudRate' | 'bufferCapacity' | 'mapShowPath' |
+  'activeTab' | 'theme' | 'uiScale' | 'unitProfile' | 'baudRate' | 'bufferCapacity' | 'mapShowPath' | 'mapTerrain' |
   'debugConsoleEnabled' |
   'mapTrailLength' | 'mapLayer' | 'mapZoom' | 'mapCenterLat' | 'mapCenterLon' | 'mapAutoCenter' | 'sidebarCollapsed' |
   'sidebarWidth' | 'autoConnect' | 'autoDetectBaud' | 'lastSuccessfulBaudRate'
@@ -283,6 +285,7 @@ export function applySettingsToAppState(settings: PersistedSettingsState): void 
     setAppState('baudRate', settings.baudRate);
     setAppState('bufferCapacity', settings.bufferCapacity);
     setAppState('mapShowPath', settings.mapShowPath);
+    setAppState('mapTerrain', settings.mapTerrain);
     setAppState('mapTrailLength', settings.mapTrailLength);
     setAppState('mapLayer', settings.mapLayer);
     setAppState('mapZoom', settings.mapZoom);
@@ -311,6 +314,7 @@ export function mergeAppStateIntoSettings(settings: typeof DEFAULT_SETTINGS): ty
     baudRate: appState.baudRate,
     bufferCapacity: appState.bufferCapacity,
     mapShowPath: appState.mapShowPath,
+    mapTerrain: appState.mapTerrain,
     mapTrailLength: appState.mapTrailLength,
     mapLayer: appState.mapLayer,
     mapZoom: appState.mapZoom,

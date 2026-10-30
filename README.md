@@ -37,7 +37,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 | Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. |
 | Browser tabs freeze on large logs | **Two-phase, off-thread parsing.** Charts and map appear within seconds; deep safety analysis continues in a Web Worker. |
 | Heavy desktop GCS installs | **Just Node.js and a browser.** Works on Windows, macOS, and Linux. |
-| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA; the Log Analyzer supports offline `.pmtiles` basemaps. |
+| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA, and both viewers show real maps offline from local PMTiles files: no API keys, online or offline. |
 | Manually hunting for faults | **Built-in detectors.** Rule-based detectors plus small embedded models flag battery, GPS, EKF, vibration, motor, and link issues as *advisories*. |
 
 ---
@@ -53,7 +53,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 - **High-speed plotting** with [uPlot](https://github.com/leeoniya/uPlot): synchronized crosshairs, zoom, and draggable grid layouts.
 - **Parameter manager**: read, search, group, and edit autopilot parameters, with metadata downloaded over MAVLink FTP.
 - **Dynamic dialects**: MAVLink XML dialects are loaded at runtime — no hard-coded message IDs.
-- **Live map** (Leaflet): position, heading, and trajectory.
+- **Live map** ([MapLibre GL](https://maplibre.org/)): position, heading, and trajectory, online and offline ([Maps guide](docs/MAPS.md)).
 - **AI Safety panel**: 13 fault detectors — 11 rule-based (battery, GPS, EKF, attitude, altitude loss, vibration, motor imbalance, temperature, comms loss, sensor staleness, status text) plus two embedded ML models — with optional audible critical alerts.
 - **TLOG recording and replay**, message monitor, debug console, and a log library.
 - **Installable PWA** that keeps working offline.
@@ -67,7 +67,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
   1. **Phase 1 – instant view.** The worker decodes the log and unlocks charts, signal explorer, and map within seconds.
   2. **Phase 2 – background safety analysis.** Deep diagnostics run off the main thread behind a sticky progress banner (*Running safety analysis… X%*), which you can skip at any time.
 - **Synchronized multi-axis charts** ([Plotly.js](https://plotly.com/javascript/)) for attitude, altitude, battery, vibration, motor outputs, and any custom signal.
-- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with street, terrain, dark, and satellite layers plus **offline [PMTiles](https://protomaps.com/docs/pmtiles) basemaps** for air-gapped use.
+- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with Road, Dark and Satellite maps and terrain shading. Works offline from local [PMTiles](https://docs.protomaps.com/pmtiles/) files; download the areas you fly in from the map ([Maps guide](docs/MAPS.md)).
 - **Flight overview**: duration, distance, altitude delta, and velocity statistics.
 - **Safety findings** reuse the Live Viewer's fault-detection engine, so live and post-flight results stay consistent.
 
@@ -154,6 +154,7 @@ cd AeroVane
 npm ci                              # root tooling (map runtime)
 npm --prefix apps/live-viewer ci    # Live Viewer dependencies
 npm run build                       # build everything into dist/
+npm run maps:setup                  # optional: offline world map (~45 MB) into maps/
 
 npm start                           # serves http://127.0.0.1:4173 and opens your browser
 ```

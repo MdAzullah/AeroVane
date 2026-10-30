@@ -5,55 +5,125 @@ let aiFaultMarkers = [];
 let flightBounds = null;
 let droneCursorMarker = null;
 let endpointMarkers = [];
-let selectedMapLayer = 'street';
-let lastOnlineMapLayer = 'street';
+let selectedMapLayer = 'road';
 let tileFailureCount = 0;
-let activeBaseLayers = [];
-let activeBaseSources = [];
-let localPmtilesUrl = null;
-let localPmtilesName = null;
+let mapOnline = typeof navigator === 'undefined' || navigator.onLine;
+let offlineManifest = null;
+let connectivity = null;
+let terrainEnabled = false;
+/** Flight overlays carried over when the basemap style changes (they are not part of it). */
+const OVERLAY_SOURCES = ['flight-route'];
+const MAP_CHOICES = ['road', 'dark', 'satellite'];
 
-const MAPTILER_KEY = typeof window !== 'undefined' ? (window.AEROVANE_MAPTILER_KEY || window.SKYFORGE_MAPTILER_KEY || '') : '';
-const MAP_STYLES = create_map_styles();
-
-function raster_source(tiles, attribution, maxzoom = 20, tileSize = 256) {
-    return { type: 'raster', tiles, tileSize, attribution, maxzoom };
+/** What is actually shown: satellite needs the internet, so offline it falls back to road. */
+function effective_map_layer() {
+    return window.AeroVaneMap?.isChoiceAvailable(selectedMapLayer, mapOnline) === false ? 'road' : selectedMapLayer;
 }
 
-function raster_map(id, tiles, attribution, maxzoom = 20) {
-    return { sources: { [id]: raster_source(tiles, attribution, maxzoom) },
-        layers: [{ id, type: 'raster', source: id, minzoom: 0, maxzoom }] };
+/** The basemap for the current choice and connection, from the shared map module. */
+function map_style() {
+    if (window.AEROVANE_MAP_STYLE_URL || window.SKYFORGE_MAP_STYLE_URL) return window.AEROVANE_MAP_STYLE_URL || window.SKYFORGE_MAP_STYLE_URL;
+    return window.AeroVaneMap.styleFor(selectedMapLayer, { online: mapOnline, manifest: offlineManifest });
 }
 
-function create_map_styles() {
-    const osmAttribution = '© OpenStreetMap contributors © CARTO';
-    const maptilerAttribution = '© MapTiler © OpenStreetMap contributors';
-    const maptiler = style => `https://api.maptiler.com/maps/${style}/256/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
-    const carto = path => ['a', 'b', 'c'].map(host => `https://${host}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}.png`);
-    const topo = ['a', 'b', 'c'].map(host => `https://${host}.tile.opentopomap.org/{z}/{x}/{y}.png`);
-    const street = MAPTILER_KEY
-        ? raster_map('street', [maptiler('streets-v2')], maptilerAttribution, 20)
-        : raster_map('street', carto('rastertiles/voyager'), osmAttribution, 20);
-    const terrain = MAPTILER_KEY
-        ? raster_map('terrain', [maptiler('outdoor-v2')], maptilerAttribution, 20)
-        : raster_map('terrain', topo, '© OpenStreetMap contributors, SRTM | Map style © OpenTopoMap', 17);
-    const dark = MAPTILER_KEY
-        ? raster_map('dark', [maptiler('dataviz-dark')], maptilerAttribution, 20)
-        : raster_map('dark', carto('dark_all'), osmAttribution, 20);
-    const satellite = MAPTILER_KEY ? raster_map('satellite', [maptiler('hybrid')], maptilerAttribution, 20) : {
-        sources: {
-            satellite: raster_source(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], 'Tiles © Esri', 19),
-            'satellite-labels': MAPTILER_KEY
-                ? raster_source([maptiler('streets-v2')], maptilerAttribution, 20)
-                : raster_source(carto('rastertiles/voyager_only_labels'), osmAttribution, 20)
-        },
-        layers: [
-            { id: 'satellite', type: 'raster', source: 'satellite', minzoom: 0, maxzoom: 19 },
-            { id: 'satellite-labels', type: 'raster', source: 'satellite-labels', minzoom: 0, maxzoom: 20, paint: { 'raster-opacity': .92 } }
-        ]
-    };
-    return { street, satellite, terrain, dark,
-        offline: { sources: {}, layers: [{ id: 'offline-background', type: 'background', paint: { 'background-color': '#0b1721' } }] } };
+/** setStyle adds hill shading if enabled and keeps the flight route (copied into the new style). */
+function keep_flight_overlays(previous, next) {
+    if (terrainEnabled) next = window.AeroVaneMap.withTerrain(next, { online: mapOnline, manifest: offlineManifest, dark: effective_map_layer() !== 'road' });
+    if (!previous) return next;
+    const sources = { ...next.sources };
+    OVERLAY_SOURCES.forEach(id => { if (previous.sources?.[id]) sources[id] = previous.sources[id]; });
+    const overlays = (previous.layers || []).filter(layer => OVERLAY_SOURCES.includes(layer.source));
+    return { ...next, sources, layers: [...next.layers, ...overlays] };
+}
+
+function apply_map_style() {
+    update_map_menu();
+    set_map_offline_status(!mapOnline);
+    if (!leafletMap) return;
+    tileFailureCount = 0;
+    leafletMap.setStyle(map_style(), { transformStyle: keep_flight_overlays });
+    leafletMap.once('style.load', update_route_contrast);
+}
+
+function preferred_theme_layer() {
+    try {
+        const saved = localStorage.getItem('aerovane-map-layer');
+        if (MAP_CHOICES.includes(saved)) return saved;
+        if (saved === 'street' || saved === 'terrain') return 'road';
+    } catch (_) { /* Storage can be disabled in privacy mode. */ }
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'road';
+}
+
+/** Satellite needs the internet: greyed out while offline. */
+function update_map_menu() {
+    const selector = document.getElementById('map-layer-select');
+    if (!selector) return;
+    // The menu shows what is on screen; the saved preference returns when online again.
+    selector.value = effective_map_layer();
+    const satellite = selector.querySelector('option[value="satellite"]');
+    if (satellite) {
+        const available = window.AeroVaneMap?.isChoiceAvailable('satellite', mapOnline) ?? mapOnline;
+        satellite.disabled = !available;
+        satellite.textContent = available ? 'Satellite' : 'Satellite (online only)';
+    }
+}
+
+function set_map_offline_status(offline) {
+    const map = document.getElementById('map');
+    if (!map) return;
+    map.classList.toggle('offline-map', offline && !offlineManifest);
+    let notice = document.getElementById('offline-map-notice');
+    if (!offline) { notice?.remove(); return; }
+    if (!notice) { notice = document.createElement('div'); notice.id = 'offline-map-notice'; notice.className = 'offline-map-notice'; map.appendChild(notice); }
+    notice.textContent = offlineManifest
+        ? `Offline map${offlineManifest.regions?.length ? ` · ${offlineManifest.regions.length} downloaded region${offlineManifest.regions.length > 1 ? 's' : ''}` : ' · world overview'}`
+        : 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+}
+
+function toggle_map_terrain(enabled) {
+    terrainEnabled = Boolean(enabled);
+    try { localStorage.setItem('aerovane-map-terrain', terrainEnabled ? '1' : '0'); } catch (_) { /* Optional preference only. */ }
+    apply_map_style();
+}
+
+function change_map_layer(layer, button) {
+    if (!MAP_CHOICES.includes(layer) || selectedMapLayer === layer) return;
+    selectedMapLayer = layer;
+    try { localStorage.setItem('aerovane-map-layer', layer); } catch (_) { /* Optional preference only. */ }
+    apply_map_style();
+    if (button) button.blur();
+}
+
+/** Re-reads maps/manifest.json (after a region download or removal) and redraws. */
+async function reload_offline_maps() {
+    const api = window.AeroVaneMap;
+    offlineManifest = await api.loadOfflineManifest();
+    api.registerMapProtocols(offlineManifest);
+    apply_map_style();
+}
+
+let regionPicker = null;
+/** "Download area": drag a box on the map to save it for offline use (via the local server). */
+function open_region_picker(button) {
+    const api = window.AeroVaneMap;
+    if (!leafletMap || !api?.attachRegionPicker) { set_map_path_notice('Open a log with GPS first, then download its area.'); return; }
+    regionPicker ??= api.attachRegionPicker(leafletMap, { regions: () => offlineManifest?.regions ?? [], onRegionsChanged: reload_offline_maps });
+    regionPicker.start();
+    button?.blur();
+}
+
+/** Loads the offline map manifest and follows the connection; the style switches by itself. */
+async function start_map_services() {
+    const api = window.AeroVaneMap;
+    if (!api) return;
+    offlineManifest = await api.loadOfflineManifest();
+    api.registerMapProtocols(offlineManifest);
+    connectivity = api.watchConnectivity(online => {
+        if (online === mapOnline && leafletMap) return;
+        mapOnline = online;
+        apply_map_style();
+    });
+    apply_map_style();
 }
 
 function coord2dist(a, b) {
@@ -75,71 +145,6 @@ function formatDuration(ms) {
     return hours ? `${hours}h ${minutes}m ${remainder}s` : minutes ? `${minutes}m ${remainder}s` : `${remainder}s`;
 }
 
-function map_style() {
-    if (window.AEROVANE_MAP_STYLE_URL || window.SKYFORGE_MAP_STYLE_URL) return window.AEROVANE_MAP_STYLE_URL || window.SKYFORGE_MAP_STYLE_URL;
-    const profile = base_style_for(selectedMapLayer);
-    return { version: 8, sources: profile.sources, layers: profile.layers };
-}
-
-function base_style_for(layer) {
-    const pmtilesUrl = localPmtilesUrl || (window.AEROVANE_PMTILES_URL || window.SKYFORGE_PMTILES_URL ? `pmtiles://${window.AEROVANE_PMTILES_URL || window.SKYFORGE_PMTILES_URL}` : null);
-    if (layer === 'offline' && pmtilesUrl) {
-        return {
-            sources: { offline: { type: 'raster', url: pmtilesUrl, tileSize: 256, attribution: 'Offline map data' } },
-            layers: [{ id: 'offline', type: 'raster', source: 'offline' }]
-        };
-    }
-    return MAP_STYLES[layer] || MAP_STYLES.offline;
-}
-
-function preferred_theme_layer() {
-    try {
-        const saved = localStorage.getItem('aerovane-map-layer') || localStorage.getItem('aerovane-map-layer');
-        if (saved && MAP_STYLES[saved] && saved !== 'offline') return saved;
-    } catch (_) { /* Storage can be disabled in privacy mode. */ }
-    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'street';
-}
-
-function set_map_offline_status(offline) {
-    const map = document.getElementById('map');
-    if (!map) return;
-    map.classList.toggle('offline-map', offline);
-    let notice = document.getElementById('offline-map-notice');
-    if (offline && !notice) {
-        notice = document.createElement('div'); notice.id = 'offline-map-notice'; notice.className = 'offline-map-notice';
-        notice.textContent = 'Offline map · flight path and coordinates remain available'; map.appendChild(notice);
-    } else if (!offline) notice?.remove();
-}
-
-function change_map_layer(layer, button, force = false) {
-    if (!MAP_STYLES[layer] || (selectedMapLayer === layer && !force)) return;
-    selectedMapLayer = layer;
-    if (layer !== 'offline') {
-        lastOnlineMapLayer = layer;
-        try {
-            localStorage.setItem('aerovane-map-layer', layer);
-            localStorage.setItem('aerovane-map-layer', layer);
-        } catch (_) { /* Optional preference only. */ }
-    }
-    tileFailureCount = 0;
-    const selector = document.getElementById('map-layer-select');
-    if (selector && layer !== 'offline') selector.value = layer;
-    if (!leafletMap) return;
-    set_map_offline_status(layer === 'offline');
-    // Replace only the basemap. setStyle() removes every custom source/layer,
-    // including the flight route, and is therefore intentionally avoided.
-    activeBaseLayers.slice().reverse().forEach(id => { if (leafletMap.getLayer(id)) leafletMap.removeLayer(id); });
-    activeBaseSources.forEach(id => { if (leafletMap.getSource(id)) leafletMap.removeSource(id); });
-    const style = base_style_for(layer);
-    Object.entries(style.sources || {}).forEach(([id, source]) => leafletMap.addSource(id, source));
-    const before = leafletMap.getLayer('flight-route-outline') ? 'flight-route-outline' : undefined;
-    style.layers.forEach(baseLayer => leafletMap.addLayer(baseLayer, before));
-    activeBaseLayers = style.layers.map(item => item.id);
-    activeBaseSources = Object.keys(style.sources || {});
-    update_route_contrast();
-    if (button) button.blur();
-}
-
 function init_or_get_map(centerLat, centerLon, zoom = 15) {
     if (leafletMap) { leafletMap.jumpTo({ center: [centerLon, centerLat], zoom }); return leafletMap; }
     const api = window.AeroVaneMap || window.AeroVaneMap;
@@ -149,17 +154,19 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
     // Laptop trackpads and mouse wheels should zoom immediately while the
     // pointer is over the map; Ctrl/Cmd must not be required.
     leafletMap.scrollZoom.enable();
-    const baseStyle = base_style_for(selectedMapLayer);
-    activeBaseLayers = baseStyle.layers.map(item => item.id);
-    activeBaseSources = Object.keys(baseStyle.sources || {});
+    // Style images (the route arrow) do not survive setStyle; re-add on demand.
+    leafletMap.on('styleimagemissing', event => { if (event.id === 'flight-route-arrow') add_route_arrow_image(leafletMap); });
+    // The constructor cannot transform a style; re-apply so hill shading shows from the start.
+    if (terrainEnabled) leafletMap.once('style.load', apply_map_style);
     leafletMap.addControl(new api.maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     leafletMap.addControl(new api.maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     leafletMap.on('error', event => {
-        if (selectedMapLayer === 'offline') return;
+        if (!mapOnline) return;
         const message = String(event?.error?.message || '');
-        if (!/tile|image|network|fetch|403|401/i.test(message)) return;
+        if (!/tile|image|network|fetch|403|401|style/i.test(message)) return;
+        // Several failed tiles: probe the map service now rather than wait 30 s.
         tileFailureCount += 1;
-        if (tileFailureCount >= 4) change_map_layer('offline');
+        if (tileFailureCount >= 4) { tileFailureCount = 0; connectivity?.recheck(); }
     });
     leafletMap.on('data', event => { if (event.dataType === 'source' && event.isSourceLoaded) tileFailureCount = 0; });
     return leafletMap;
@@ -285,19 +292,18 @@ function restore_flight_overlays() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    window.addEventListener('offline', () => change_map_layer('offline'));
-    window.addEventListener('online', () => change_map_layer(lastOnlineMapLayer || preferred_theme_layer()));
-    selectedMapLayer = typeof navigator === 'undefined' || navigator.onLine ? preferred_theme_layer() : 'offline';
-    if (selectedMapLayer !== 'offline') lastOnlineMapLayer = selectedMapLayer;
+    selectedMapLayer = preferred_theme_layer();
+    try { terrainEnabled = localStorage.getItem('aerovane-map-terrain') === '1'; } catch (_) { /* default off */ }
     document.addEventListener('DOMContentLoaded', () => {
-        const selector = document.getElementById('map-layer-select');
-        if (selector && selectedMapLayer !== 'offline') selector.value = selectedMapLayer;
-        set_map_offline_status(selectedMapLayer === 'offline');
+        const toggle = document.getElementById('map-terrain-toggle');
+        if (toggle) toggle.checked = terrainEnabled;
+        void start_map_services();
     });
 }
 
 function route_outline_color() {
-    return selectedMapLayer === 'satellite' || selectedMapLayer === 'dark' || selectedMapLayer === 'offline' ? '#f8fafc' : '#07182d';
+    const shown = effective_map_layer();
+    return shown === 'satellite' || shown === 'dark' ? '#f8fafc' : '#07182d';
 }
 
 function update_route_contrast() {
@@ -373,30 +379,6 @@ function focus_graph_from_map(lngLat) {
 }
 function escape_map_html(value) { return String(value).replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]); }
 function toggle_map_fullscreen() { const card = document.querySelector('.map-card'); if (!card) return; const active = card.classList.toggle('fullscreen-active'); document.getElementById('map-fullscreen-btn').textContent = active ? 'Exit fullscreen' : 'Fullscreen'; setTimeout(() => { leafletMap?.resize(); fit_flight_path(); }, 150); }
-
-async function load_offline_pmtiles(file) {
-    if (!file) return;
-    const api = window.AeroVaneMap;
-    if (!api?.PMTiles || !api?.FileSource || !api?.protocol) { set_map_path_notice('Offline map runtime is unavailable. Reload the Log Analyser and try again.'); return; }
-    try {
-        const archive = new api.PMTiles(new api.FileSource(file));
-        const header = await archive.getHeader();
-        if (header.tileType === api.TileType.Mvt || header.tileType === api.TileType.Mlt) {
-            throw new Error('This vector PMTiles archive needs a matching MapLibre style. Choose a raster PNG, JPEG, WebP, or AVIF PMTiles file.');
-        }
-        if (![api.TileType.Png, api.TileType.Jpeg, api.TileType.Webp, api.TileType.Avif].includes(header.tileType)) {
-            throw new Error('The selected file is not a supported raster PMTiles archive.');
-        }
-        api.protocol.add(archive);
-        localPmtilesUrl = `pmtiles://${archive.source.getKey()}`;
-        localPmtilesName = file.name;
-        change_map_layer('offline', undefined, true);
-        set_map_offline_status(false);
-        set_map_path_notice(`Offline basemap loaded: ${localPmtilesName}`);
-    } catch (error) {
-        set_map_path_notice(`Offline map could not be loaded: ${error.message || error}`);
-    }
-}
 
 function get_overview(gps, bootTime) {
     const set = (id, value) => { const element = document.getElementById(id); if (element) element.textContent = value; };

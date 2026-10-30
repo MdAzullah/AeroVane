@@ -16,6 +16,8 @@ await cp(resolve(root, 'apps/saved-log-viewer'), resolve(output, 'logs'), {
   filter: source => !source.includes('/tests') && !source.endsWith('.ts') && !source.endsWith('/README.md'),
 });
 await copyFile(resolve(root, 'docs/USER_GUIDE.md'), resolve(output, 'USER_GUIDE.md'));
+// USER_GUIDE.md links to the maps guide.
+await copyFile(resolve(root, 'docs/MAPS.md'), resolve(output, 'MAPS.md'));
 
 console.log(`AeroVane production package created at ${output}`);
 

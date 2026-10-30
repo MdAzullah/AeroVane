@@ -65,3 +65,6 @@ docs/planning/
 
 # Knowledge graph cache
 graphify-out/cache/
+
+# Offline map archives (npm run maps:setup / maps:download); never committed
+/maps/
