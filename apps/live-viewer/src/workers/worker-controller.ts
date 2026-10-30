@@ -110,6 +110,15 @@ const LOG_FLUSH_BYTES = 256 * 1024;
 const LOG_GRACE_PERIOD_MS = 30_000;
 const DEFAULT_VEHICLE_SYSTEM_ID = 1;
 const DEFAULT_VEHICLE_COMPONENT_ID = 1;
+/** Commands that create or tear down the data source run strictly one after another. */
+const LIFECYCLE_COMMANDS: ReadonlySet<WorkerCommand['type']> = new Set([
+  'init', 'connect', 'disconnect', 'suspendLiveForLog', 'resumeSuspendedLive', 'unloadLog',
+  'loadLog', 'connectSerial', 'startAutoConnect', 'stopAutoConnect', 'portsChanged',
+]);
+/** Commands that replace the current source: late callbacks of an older one must stay silent. */
+const SUPERSEDING_COMMANDS: ReadonlySet<WorkerCommand['type']> = new Set([
+  'connect', 'disconnect', 'unloadLog', 'loadLog', 'connectSerial',
+]);
 
 // ---------------------------------------------------------------------------
 // Pure utility
@@ -143,6 +152,9 @@ export class WorkerController {
   private metadataDownloader: MetadataFtpDownloader | null = null;
   private sendSequence = 0;
   private activeVehicle: VehicleIdentity | null = null;
+  private lifecycleQueue: Promise<void> = Promise.resolve();
+  private lifecycleGeneration = 0;
+  private serialConnectAbort: AbortController | null = null;
 
   // Sub-states
   private readonly pipeline: PipelineState = {
@@ -212,7 +224,29 @@ export class WorkerController {
   // Public API
   // -------------------------------------------------------------------------
 
-  async handleCommand(msg: WorkerCommand): Promise<void> {
+  /**
+   * The worker posts commands without waiting for the previous one. Lifecycle
+   * commands are queued so that, e.g., connect then disconnect always ends
+   * disconnected; a superseding command first cancels an in-flight serial probe
+   * so it does not have to wait for it. Data commands (bytes, params) run at once.
+   */
+  handleCommand(msg: WorkerCommand): Promise<void> {
+    if (!LIFECYCLE_COMMANDS.has(msg.type)) return this.runCommand(msg, this.lifecycleGeneration);
+    if (SUPERSEDING_COMMANDS.has(msg.type)) {
+      this.lifecycleGeneration += 1;
+      this.serialConnectAbort?.abort();
+    }
+    const generation = this.lifecycleGeneration;
+    const run = this.lifecycleQueue.then(() => this.runCommand(msg, generation));
+    this.lifecycleQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private isCurrent(generation: number): boolean {
+    return generation === this.lifecycleGeneration;
+  }
+
+  private async runCommand(msg: WorkerCommand, generation: number): Promise<void> {
     switch (msg.type) {
       case 'init': {
         this.registry = new MavlinkMetadataRegistry();
@@ -259,9 +293,12 @@ export class WorkerController {
 
         this.postEvent({ type: 'statusChange', status: 'connecting' });
         this.pipeline.service!.connect().then(() => {
+          if (!this.isCurrent(generation)) return;
           this.throughputMonitor.start(source);
           this.postEvent({ type: 'statusChange', status: 'connected' });
         }).catch((err: Error) => {
+          // A later command already replaced this source; do not tear down its successor.
+          if (!this.isCurrent(generation)) return;
           void this.cleanupService();
           this.postEvent({ type: 'error', message: err.message });
           this.postEvent({ type: 'statusChange', status: 'error' });
@@ -445,48 +482,7 @@ export class WorkerController {
         await this.resetForSerialConnect();
 
         const { baudRate: serialBaudRate, autoDetectBaud, portIdentity, lastBaudRate: serialLastBaud } = msg;
-
-        navigator.serial.getPorts().then(async (ports) => {
-          const port = findPortByIdentity(ports, portIdentity);
-          if (!port) {
-            this.postEvent({ type: 'statusChange', status: 'disconnected' });
-            return;
-          }
-
-          if (autoDetectBaud) {
-            const probeService = new SerialProbeService(this.registry!);
-            this.serial.probeService = probeService;
-
-            this.postEvent({ type: 'statusChange', status: 'probing' });
-
-            try {
-              const result = await probeService.probeSinglePort(port, {
-                autoBaud: true,
-                manualBaudRate: serialBaudRate,
-                lastBaudRate: serialLastBaud,
-                onStatus: (s) => this.postEvent({ type: 'probeStatus', status: s }),
-              }, new AbortController().signal);
-
-              if (result) {
-                await this.completeSerialConnect(result.port, result.baudRate, { clearProbeStatus: true });
-              } else {
-                this.postEvent({ type: 'probeStatus', status: null });
-                this.postEvent({ type: 'statusChange', status: 'disconnected' });
-              }
-            } catch (err) {
-              await this.failSerialConnect('disconnected', err);
-            }
-          } else {
-            try {
-              await this.completeSerialConnect(port, serialBaudRate);
-            } catch (err) {
-              await this.failSerialConnect('error', err);
-            }
-          }
-        }).catch((err) => {
-          this.postEvent({ type: 'error', message: err instanceof Error ? err.message : String(err) });
-          this.postEvent({ type: 'statusChange', status: 'error' });
-        });
+        await this.connectSerialPort(serialBaudRate, autoDetectBaud, portIdentity, serialLastBaud, generation);
         break;
       }
 
@@ -687,6 +683,66 @@ export class WorkerController {
     if (this.analysisWatchdogTimer !== null) {
       clearInterval(this.analysisWatchdogTimer);
       this.analysisWatchdogTimer = null;
+    }
+  }
+
+  /** Awaited inside the lifecycle queue; a superseding command aborts it. */
+  private async connectSerialPort(
+    serialBaudRate: BaudRate,
+    autoDetectBaud: boolean,
+    portIdentity: SerialPortIdentity | null,
+    serialLastBaud: BaudRate | null,
+    generation: number,
+  ): Promise<void> {
+    const abort = new AbortController();
+    this.serialConnectAbort = abort;
+    // A command that arrived while this one was still queued could not abort it yet.
+    if (!this.isCurrent(generation)) abort.abort();
+    try {
+      const port = findPortByIdentity(await navigator.serial.getPorts(), portIdentity);
+      if (abort.signal.aborted || !this.isCurrent(generation)) return;
+      if (!port) {
+        this.postEvent({ type: 'statusChange', status: 'disconnected' });
+        return;
+      }
+
+      if (autoDetectBaud) {
+        const probeService = new SerialProbeService(this.registry!);
+        this.serial.probeService = probeService;
+
+        this.postEvent({ type: 'statusChange', status: 'probing' });
+
+        try {
+          const result = await probeService.probeSinglePort(port, {
+            autoBaud: true,
+            manualBaudRate: serialBaudRate,
+            lastBaudRate: serialLastBaud,
+            onStatus: (s) => this.postEvent({ type: 'probeStatus', status: s }),
+          }, abort.signal);
+
+          if (abort.signal.aborted || !this.isCurrent(generation)) {
+            this.postEvent({ type: 'probeStatus', status: null });
+          } else if (result) {
+            await this.completeSerialConnect(result.port, result.baudRate, { clearProbeStatus: true });
+          } else {
+            this.postEvent({ type: 'probeStatus', status: null });
+            this.postEvent({ type: 'statusChange', status: 'disconnected' });
+          }
+        } catch (err) {
+          if (!abort.signal.aborted) await this.failSerialConnect('disconnected', err);
+        }
+      } else {
+        try {
+          await this.completeSerialConnect(port, serialBaudRate);
+        } catch (err) {
+          if (!abort.signal.aborted) await this.failSerialConnect('error', err);
+        }
+      }
+    } catch (err) {
+      this.postEvent({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+      this.postEvent({ type: 'statusChange', status: 'error' });
+    } finally {
+      if (this.serialConnectAbort === abort) this.serialConnectAbort = null;
     }
   }
 

@@ -219,6 +219,25 @@ describe('WorkerController', () => {
       expect(statuses).toContain('disconnected');
     });
 
+    it('ends disconnected when disconnect is sent right after connect', async () => {
+      const collector = createEventCollector();
+      const controller = new WorkerController(collector.postEvent);
+      await controller.handleCommand({ type: 'init', dialectJson: commonJson });
+      collector.clear();
+
+      // The UI does not await: both commands arrive back to back.
+      const connecting = controller.handleCommand({ type: 'connect', config: { type: 'spoof' } });
+      const disconnecting = controller.handleCommand({ type: 'disconnect' });
+      await vi.advanceTimersByTimeAsync(1000);
+      await Promise.all([connecting, disconnecting]);
+
+      expect(collector.last('statusChange')?.status).toBe('disconnected');
+      collector.clear();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(collector.ofType('statusChange')).toEqual([]);
+      expect(collector.ofType('stats').filter(e => Object.keys(e.stats).length > 0)).toEqual([]);
+    });
+
     it('stops data flow after disconnect', async () => {
       const collector = createEventCollector();
       const controller = new WorkerController(collector.postEvent);

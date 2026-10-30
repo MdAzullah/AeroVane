@@ -298,6 +298,29 @@ describe('WorkerController serial handlers', () => {
     });
   });
 
+  describe('connectSerial then disconnect', () => {
+    it('cancels the probe and stays disconnected', async () => {
+      const collector = createEventCollector();
+      const controller = await initController(collector.postEvent);
+      collector.clear();
+
+      const connecting = controller.handleCommand({
+        type: 'connectSerial', baudRate: 115200, autoDetectBaud: true, portIdentity: null, lastBaudRate: null,
+      });
+      const disconnecting = controller.handleCommand({ type: 'disconnect' });
+      await vi.advanceTimersByTimeAsync(0);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const source = (globalThis as any).__mockSerialSource as MockSerial | null;
+      if (source) source.pushData(heartbeat);
+      await vi.advanceTimersByTimeAsync(200);
+      await Promise.all([connecting, disconnecting]);
+
+      const statuses = collector.ofType('statusChange').map(e => e.status);
+      expect(statuses).not.toContain('connected');
+      expect(statuses.at(-1)).toBe('disconnected');
+    });
+  });
+
   // -----------------------------------------------------------------------
   // startAutoConnect / stopAutoConnect
   // -----------------------------------------------------------------------
