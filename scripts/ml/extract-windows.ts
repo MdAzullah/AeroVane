@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { extname, join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { Window } from 'happy-dom';
-import { createDefaultFaultDetectors, FaultDetectionEngine, MavlinkTelemetryNormalizer } from '../../apps/live-viewer/src/analysis';
+import { createDefaultFaultDetectors, FaultDetectionEngine, FaultModelDetector, MavlinkTelemetryNormalizer } from '../../apps/live-viewer/src/analysis';
 import type { TelemetrySample } from '../../apps/live-viewer/src/analysis';
 import { FEATURE_NAMES, WindowFeatureExtractor, type FeatureWindow } from '../../apps/live-viewer/src/analysis/ml/window-features';
 import { MavlinkFrameParser, MavlinkMessageDecoder, MavlinkMetadataRegistry, parseFromFileMap } from '../../apps/live-viewer/src/mavlink';
@@ -84,7 +84,7 @@ function extract(id: string, path: string, outDir: string, rulesOnly = false): s
   const reader = READERS[extname(path).toLowerCase()];
   if (!reader) throw new Error(`unsupported file type: ${path}`);
   const extractor = new WindowFeatureExtractor();
-  const rules = new FaultDetectionEngine(createDefaultFaultDetectors().filter(detector => !/ml|anomaly|basic-sensor/.test(detector.id)));
+  const rules = new FaultDetectionEngine(createDefaultFaultDetectors().filter(detector => !(detector instanceof FaultModelDetector)));
   const windows: FeatureWindow[] = [];
   const findings: string[] = [];
   rules.onFaultEvent(event => {

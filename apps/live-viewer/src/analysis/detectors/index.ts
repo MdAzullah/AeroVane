@@ -9,8 +9,6 @@ export { SensorStalenessFaultDetector } from './sensor-staleness-detector';
 export { MotorImbalanceFaultDetector } from './motor-imbalance-detector';
 export { TemperatureFaultDetector } from './temperature-detector';
 export { StatusTextFaultDetector } from './status-text-detector';
-export { RealAnomalyDetector } from './real-anomaly-detector';
-export { BasicSensorFaultDetector } from './basic-sensor-detector';
 export {
   DEFAULT_BATTERY_DETECTOR_CONFIG,
   DEFAULT_GPS_DETECTOR_CONFIG,

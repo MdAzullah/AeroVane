@@ -3,15 +3,16 @@
 AeroVane ML is an advisory anomaly-warning system. It does not diagnose a
 root cause, control a vehicle, change parameters, or trigger a failsafe.
 
-The Live Viewer currently embeds two portable models from this workspace:
+The apps ship only the v2 per-family fault models built by `pipeline/`
+(see [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md)), and only for fault classes
+that pass the release gate in `pipeline/release.py`. So far no class has
+passed, so no model alerts.
 
-| Model | Kind | Trained on | Report |
-|---|---|---|---|
-| `aerovane-real-anomaly-2.0.0` | Binary decision tree | Reviewed UAV-SEAD flights | [`experiments/UAV_SEAD_EXPERIMENT_2_REPORT.md`](experiments/UAV_SEAD_EXPERIMENT_2_REPORT.md) |
-| `aerovane-basic-sensor-1.0.0` | Multiclass dense network | Simulated sensor data only | [`experiments/BASIC_SIMULATED_SENSOR_CLASSIFIER_1_REPORT.md`](experiments/BASIC_SIMULATED_SENSOR_CLASSIFIER_1_REPORT.md) |
-
-The earlier `aerovane-anomaly-1.0.0` synthetic prototype was retired on
-2026-10-29 (see [DATASET.md](DATASET.md)).
+Retired models (their reports stay in `experiments/` and the code in git
+history): `aerovane-anomaly-1.0.0` (synthetic prototype, 2026-10-29),
+`aerovane-real-anomaly-2.0.0` (UAV-SEAD decision tree, 10.8% false warnings
+on normal flight) and `aerovane-basic-sensor-1.0.0` (dense network trained on
+simulated data only), both retired on 2026-10-30.
 
 ## Running tests
 
@@ -21,7 +22,7 @@ python3 -m pip install -r requirements.txt
 python3 -m pytest -q
 ```
 
-`pytest.ini` puts `ingestion/`, `preprocessing/`, and `governance/` on the import
+`pytest.ini` puts `ingestion/` and `governance/` on the import
 path, so the whole suite runs from `ml/`. If an unrelated globally installed
 pytest plugin (for example from ROS) breaks collection, run with
 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`.
@@ -62,13 +63,11 @@ be evaluated only once.
 
 ## Portable model contract
 
-`schemas/portable-tree-model.schema.json` defines the versioned browser-neutral
-decision-tree format. `model_contract.py` and
-`apps/live-viewer/src/analysis/portable-tree-model.ts` implement matching fail-closed
-reference scorers. `export_portable_model.py` converts an accepted local
-joblib pipeline without rerunning evaluation and binds the JSON to the accepted
-report and experiment configuration hashes. Export does not authorize viewer
-integration or operational release.
+`pipeline/portable_export.py` writes a trained v2 model as JSON that the
+browser scores with `apps/live-viewer/src/analysis/ml/`; a parity fixture
+(`pipeline/export_parity_fixture.py`) checks that both give the same scores.
+Export does not authorize release: `pipeline/release.py` decides which fault
+classes may alert.
 
 The project remains commercially usable. Data restricted to non-commercial
 use is excluded from training unless the rights holder grants compatible

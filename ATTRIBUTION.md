@@ -73,7 +73,7 @@ AeroVane integrates and builds upon exceptional open-source projects. We gratefu
 ### 10. UAV-SEAD flight anomaly dataset
 - **Dataset**: [https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset](https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset)
 - **License**: Creative Commons Attribution 4.0 International (CC BY 4.0), as declared on the dataset card (see `ml/LICENSE_AUDIT.md`)
-- **Use**: Reviewed flight windows used to train and evaluate the embedded `aerovane-real-anomaly-2.0.0` model.
+- **Use**: Labelled flights for the v2 fault models (`ml/pipeline`); earlier used for the retired `aerovane-real-anomaly-2.0.0` model.
 
 ---
 

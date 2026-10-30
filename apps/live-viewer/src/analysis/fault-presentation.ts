@@ -103,16 +103,6 @@ const GUIDES: Record<string, FaultGuide> = {
     now: ['Watch for drift or height changes', 'Switch to a non-GPS mode if the aircraft wanders'], fix: [AI_CHECK, 'Check GPS, compass, barometer and any vision or position sensor'] },
   ML_MECHANICAL_ANOMALY: { title: 'Possible mechanical fault', what: 'Motion and motor outputs look like a damaged propeller, loose part or failing motor.',
     now: ['Fly gently and land soon'], fix: [AI_CHECK, 'Check propellers, motors and frame for damage or looseness'] },
-  ML_GPS_SENSOR_PATTERN: { title: 'Possible GPS fault', what: 'The AI sees a pattern similar to a GPS fault.',
-    now: ['Check GPS fix and satellite count', 'Avoid GPS modes if they look wrong'], fix: [AI_CHECK, 'Check the GPS antenna and cable'] },
-  ML_ACCELEROMETER_PATTERN: { title: 'Possible accelerometer fault', what: 'The AI sees a pattern similar to an accelerometer fault.',
-    now: ['Fly gently and watch for drift', 'Land if control feels wrong'], fix: [AI_CHECK, 'Check vibration and recalibrate the accelerometer'] },
-  ML_GYROSCOPE_PATTERN: { title: 'Possible gyroscope fault', what: 'The AI sees a pattern similar to a gyroscope fault.',
-    now: ['Fly gently', 'Land if the aircraft wobbles or spins'], fix: [AI_CHECK, 'Check the IMU and its mounting'] },
-  ML_COMPASS_PATTERN: { title: 'Possible compass fault', what: 'The AI sees a pattern similar to a compass fault.',
-    now: ['Watch for heading drift or circling', 'Switch to a non-GPS mode if it happens'], fix: [AI_CHECK, 'Recalibrate the compass away from metal'] },
-  ML_BAROMETER_PATTERN: { title: 'Possible barometer fault', what: 'The AI sees a pattern similar to a barometer fault.',
-    now: ['Watch altitude closely', 'Use manual throttle if height holds poorly'], fix: [AI_CHECK, 'Shield the barometer from wind and light'] },
 };
 
 const SIGNALS: Record<string, string> = {

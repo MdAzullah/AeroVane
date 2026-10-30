@@ -3,7 +3,6 @@ import {
   AltitudeLossFaultDetector,
   AttitudeFaultDetector,
   BatteryFaultDetector,
-  BasicSensorFaultDetector,
   CommunicationFaultDetector,
   EkfFaultDetector,
   GpsFaultDetector,
@@ -11,7 +10,6 @@ import {
   SensorStalenessFaultDetector,
   StatusTextFaultDetector,
   TemperatureFaultDetector,
-  RealAnomalyDetector,
   VibrationFaultDetector,
 } from './detectors';
 import { FaultModelDetector } from './ml/fault-model-detector';
@@ -31,9 +29,7 @@ export function createDefaultFaultDetectors(): FaultDetector[] {
     new MotorImbalanceFaultDetector(),
     new TemperatureFaultDetector(),
     new StatusTextFaultDetector(),
-    new RealAnomalyDetector(),
     // v2 per-family models; only fault classes that passed the release gate alert.
     new FaultModelDetector(APPROVED_FAULT_MODELS),
-    new BasicSensorFaultDetector(),
   ];
 }
