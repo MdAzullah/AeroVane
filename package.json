@@ -19,6 +19,10 @@
     "test:saved": "node --test apps/saved-log-viewer/tests/*.test.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
     "maps:setup": "node scripts/maps/setup.mjs",
+    "maps:download": "node scripts/maps/cli.mjs download",
+    "maps:list": "node scripts/maps/cli.mjs list",
+    "maps:remove": "node scripts/maps/cli.mjs remove",
+    "maps:update": "node scripts/maps/cli.mjs update",
     "test": "npm run test:saved && npm run test:scripts && npm --prefix apps/live-viewer test",
     "typecheck": "npm --prefix apps/live-viewer run typecheck",
     "verify": "npm run build:saved-ai && npm run build:saved-map && npm run test:saved && npm --prefix apps/live-viewer run verify"

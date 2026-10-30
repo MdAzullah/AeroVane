@@ -86,3 +86,33 @@ test('the maps route cannot escape its folder', async t => {
   assert.ok([403, 404].includes(response.status), `status ${response.status}`);
   assert.notEqual(await response.text(), 'outside both roots');
 });
+
+test('map API refuses calls from other web sites and non-JSON posts', async t => {
+  const { base } = await startServer(t);
+  const foreign = await fetch(`${base}/api/maps/estimate`, {
+    method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(foreign.status, 403);
+  const form = await fetch(`${base}/api/maps/estimate`, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'bbox=1',
+  });
+  assert.equal(form.status, 415);
+  const noOriginPost = await fetch(`${base}/api/maps/regions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(noOriginPost.status, 403);
+  const foreignGet = await fetch(`${base}/api/maps/jobs/nope`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(foreignGet.status, 403);
+  // Same-origin GETs carry no Origin header; job polling must still work.
+  const sameOriginGet = await fetch(`${base}/api/maps/jobs/nope`);
+  assert.equal(sameOriginGet.status, 404);
+});
+
+test('map API validates input before touching the network', async t => {
+  const { base } = await startServer(t);
+  const response = await fetch(`${base}/api/maps/estimate`, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify({ bbox: [10, 10, 5, 5] }),
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /west\/south must be less/);
+  const unknownJob = await fetch(`${base}/api/maps/jobs/does-not-exist`, { headers: { Origin: base } });
+  assert.equal(unknownJob.status, 404);
+});

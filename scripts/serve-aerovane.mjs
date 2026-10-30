@@ -33,12 +33,89 @@ const mimeTypes = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
+/**
+ * Offline region downloads for the map pickers (/api/maps/...). The server
+ * only listens on 127.0.0.1, but any web page could still post to it, so every
+ * call must come from this server's own pages (Origin) and send JSON (which a
+ * foreign page cannot do without a CORS preflight this server never answers).
+ */
+const jobs = new Map();
+const MAX_BODY = 16 * 1024;
+
+function sendJson(response, status, value) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(value));
+}
+
+function readJson(request) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    request.on('data', chunk => {
+      body += chunk;
+      if (body.length > MAX_BODY) { reject(Object.assign(new Error('request too large'), { status: 413 })); request.destroy(); }
+    });
+    request.on('end', () => {
+      try { resolve(body ? JSON.parse(body) : {}); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); }
+    });
+    request.on('error', reject);
+  });
+}
+
+async function handleMapsApi(request, response, pathname) {
+  const allowed = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+  // Browsers label every POST/DELETE with Origin; same-origin GETs carry none.
+  // A GET only reads job status, and without CORS headers a foreign page cannot read it.
+  const origin = request.headers.origin;
+  const changesState = request.method !== 'GET' && request.method !== 'HEAD';
+  if (changesState ? !allowed.includes(origin) : origin !== undefined && !allowed.includes(origin)) {
+    return sendJson(response, 403, { error: 'forbidden origin' });
+  }
+  if (request.method === 'POST' && !String(request.headers['content-type'] || '').startsWith('application/json')) {
+    return sendJson(response, 415, { error: 'JSON required' });
+  }
+  const regions = await import('./maps/regions.mjs');
+  try {
+    if (request.method === 'POST' && pathname === '/api/maps/estimate') {
+      const { bbox, maxzoom } = await readJson(request);
+      regions.validateBbox(bbox);
+      return sendJson(response, 200, await regions.estimateRegion({ bbox, maxzoom }));
+    }
+    if (request.method === 'POST' && pathname === '/api/maps/regions') {
+      const { name, bbox, maxzoom } = await readJson(request);
+      regions.validateBbox(bbox);
+      const id = Math.random().toString(36).slice(2, 10);
+      const job = { id, state: 'running', fetched: 0, total: 0 };
+      jobs.set(id, job);
+      regions.downloadRegion({ name, bbox, maxzoom, onProgress: ({ fetched, total }) => Object.assign(job, { fetched, total }) })
+        .then(region => Object.assign(job, { state: 'done', region }))
+        .catch(error => Object.assign(job, { state: 'error', error: error.message }));
+      return sendJson(response, 202, job);
+    }
+    const jobMatch = /^\/api\/maps\/jobs\/([a-z0-9]+)$/.exec(pathname);
+    if (request.method === 'GET' && jobMatch) {
+      const job = jobs.get(jobMatch[1]);
+      return job ? sendJson(response, 200, job) : sendJson(response, 404, { error: 'no such job' });
+    }
+    const regionMatch = /^\/api\/maps\/regions\/([a-z0-9-]+)$/.exec(pathname);
+    if (request.method === 'DELETE' && regionMatch) {
+      return sendJson(response, 200, await regions.removeRegion(regionMatch[1]));
+    }
+    return sendJson(response, 404, { error: 'not found' });
+  } catch (error) {
+    return sendJson(response, error.status || 400, { error: error.message });
+  }
+}
+
 const server = createServer((request, response) => {
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname);
   } catch {
     response.writeHead(400).end('Bad request');
+    return;
+  }
+
+  if (pathname.startsWith('/api/maps/')) {
+    handleMapsApi(request, response, pathname).catch(error => sendJson(response, 500, { error: error.message }));
     return;
   }
 

@@ -4,6 +4,7 @@ import {
   isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity,
   type OfflineManifest,
 } from '../shared/maps/aerovane-map';
+import { attachRegionPicker } from '../shared/maps/region-picker';
 
 /** The shared AeroVane map setup (apps/shared/maps), exposed to the plain-JS map-gl.js. */
 const mapApi = {
@@ -13,5 +14,6 @@ const mapApi = {
   loadOfflineManifest,
   watchConnectivity,
   registerMapProtocols: (manifest: OfflineManifest | null) => registerMapProtocols(maplibregl, manifest),
+  attachRegionPicker,
 };
 (window as unknown as { AeroVaneMap: typeof mapApi }).AeroVaneMap = mapApi;

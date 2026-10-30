@@ -6,6 +6,7 @@ import {
   isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
+import { attachRegionPicker } from '../../../shared/maps/region-picker';
 import { convertDisplayValue, formatDisplayValue, getDisplayUnit, useWorkerBridge } from '../services';
 import type { MapLayerType } from '../services';
 import { appState, setAppState } from '../store';
@@ -95,6 +96,7 @@ export default function MapView() {
   let manifest: OfflineManifest | null = null;
   let connectivity: ReturnType<typeof watchConnectivity> | undefined;
   let tileFailureCount = 0;
+  let regionPicker: ReturnType<typeof attachRegionPicker> | undefined;
   const [online, setOnline] = createSignal(navigator.onLine);
   const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
 
@@ -227,6 +229,20 @@ export default function MapView() {
       ensureOverlays();
       if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
     });
+  }
+
+  /** After a region download or removal: re-read the manifest and redraw. */
+  async function reloadOfflineMaps() {
+    manifest = await loadOfflineManifest();
+    setOfflineMaps(manifest);
+    registerMapProtocols(maplibregl, manifest);
+    applyStyle();
+  }
+
+  function openRegionPicker() {
+    if (!map) return;
+    regionPicker ??= attachRegionPicker(map, { regions: () => manifest?.regions ?? [], onRegionsChanged: reloadOfflineMaps });
+    regionPicker.start();
   }
 
   // --- Log mode ---------------------------------------------------------------
@@ -422,6 +438,7 @@ export default function MapView() {
     if (rafId !== undefined) cancelAnimationFrame(rafId);
     unsubUpdate?.();
     connectivity?.stop();
+    regionPicker?.close();
     map?.remove();
   });
 
@@ -516,6 +533,15 @@ export default function MapView() {
             >
               <CrosshairIcon />
             </button>
+            <button
+              class="console-button rounded p-1.5 interactive-hover"
+              style={{ color: 'var(--text-secondary)' }}
+              onClick={openRegionPicker}
+              title="Download an area for offline use"
+              data-testid="map-download-area"
+            >
+              <DownloadIcon />
+            </button>
           </div>
         </div>
 
@@ -548,6 +574,16 @@ function CrosshairIcon() {
       <line x1="12" y1="18" x2="12" y2="22" />
       <line x1="2" y1="12" x2="6" y2="12" />
       <line x1="18" y1="12" x2="22" y2="12" />
+    </svg>
+  );
+}
+
+function DownloadIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v12" />
+      <polyline points="7 10 12 15 17 10" />
+      <path d="M5 21h14" />
     </svg>
   );
 }

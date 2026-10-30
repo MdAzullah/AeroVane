@@ -86,6 +86,24 @@ function change_map_layer(layer, button) {
     if (button) button.blur();
 }
 
+/** Re-reads maps/manifest.json (after a region download or removal) and redraws. */
+async function reload_offline_maps() {
+    const api = window.AeroVaneMap;
+    offlineManifest = await api.loadOfflineManifest();
+    api.registerMapProtocols(offlineManifest);
+    apply_map_style();
+}
+
+let regionPicker = null;
+/** "Download area": drag a box on the map to save it for offline use (via the local server). */
+function open_region_picker(button) {
+    const api = window.AeroVaneMap;
+    if (!leafletMap || !api?.attachRegionPicker) { set_map_path_notice('Open a log with GPS first, then download its area.'); return; }
+    regionPicker ??= api.attachRegionPicker(leafletMap, { regions: () => offlineManifest?.regions ?? [], onRegionsChanged: reload_offline_maps });
+    regionPicker.start();
+    button?.blur();
+}
+
 /** Loads the offline map manifest and follows the connection; the style switches by itself. */
 async function start_map_services() {
     const api = window.AeroVaneMap;
