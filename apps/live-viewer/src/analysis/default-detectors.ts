@@ -14,6 +14,8 @@ import {
   RealAnomalyDetector,
   VibrationFaultDetector,
 } from './detectors';
+import { FaultModelDetector } from './ml/fault-model-detector';
+import { APPROVED_FAULT_MODELS } from './models/v2/approved';
 
 /** Fresh detector instances for one independent live or saved-log session. */
 export function createDefaultFaultDetectors(): FaultDetector[] {
@@ -30,6 +32,8 @@ export function createDefaultFaultDetectors(): FaultDetector[] {
     new TemperatureFaultDetector(),
     new StatusTextFaultDetector(),
     new RealAnomalyDetector(),
+    // v2 per-family models; only fault classes that passed the release gate alert.
+    new FaultModelDetector(APPROVED_FAULT_MODELS),
     new BasicSensorFaultDetector(),
   ];
 }

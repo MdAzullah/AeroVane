@@ -227,6 +227,9 @@
     };
   }
 
+  // apps/live-viewer/src/analysis/telemetry-normalizer.ts
+  var DEG_TO_RAD = Math.PI / 180;
+
   // apps/live-viewer/src/analysis/detectors/condition-latch.ts
   var ConditionLatch = class {
     constructor() {
@@ -720,7 +723,7 @@
       const flags = sample.values["ekf.flags"];
       const variances = Object.entries(sample.values).filter(([key]) => key.startsWith("ekf.") && key.endsWith("_variance"));
       if (flags === void 0 && variances.length === 0) return [];
-      const maximum = variances.reduce((max, [, value]) => Math.max(max, value), 0);
+      const maximum = variances.reduce((max2, [, value]) => Math.max(max2, value), 0);
       const errorFlags = flags === void 0 ? 0 : Math.trunc(flags) & ERROR_FLAGS;
       const bad = errorFlags !== 0 || maximum >= this.config.warningVariance;
       const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
@@ -812,16 +815,16 @@
     evaluate(sample) {
       const rpms = Object.entries(sample.values).filter(([key]) => /^esc\.\d+\.rpm$/.test(key)).map(([, value]) => Math.abs(value));
       if (rpms.length < 2) return [];
-      const mean = rpms.reduce((sum, value) => sum + value, 0) / rpms.length;
-      const deviation = mean > 0 ? Math.max(...rpms.map((value) => Math.abs(value - mean))) / mean : 0;
-      const bad = mean >= this.config.minimumMeanRpm && deviation >= this.config.warningDeviationRatio;
+      const mean2 = rpms.reduce((sum, value) => sum + value, 0) / rpms.length;
+      const deviation = mean2 > 0 ? Math.max(...rpms.map((value) => Math.abs(value - mean2))) / mean2 : 0;
+      const bad = mean2 >= this.config.minimumMeanRpm && deviation >= this.config.warningDeviationRatio;
       const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) return [{ status: "cleared", key: "rpm" }];
       if (!state.active) return [];
       const critical = deviation >= this.config.criticalDeviationRatio;
       return [{ status: "active", key: "rpm", faultType: critical ? "MOTOR_IMBALANCE_CRITICAL" : "MOTOR_ESC_IMBALANCE", severity: critical ? "critical" : "warning", confidence: 0.88, message: critical ? "Motor RPM imbalance is critical" : "Motor or ESC RPM imbalance detected", evidence: [
         { signal: "motor.maximum_rpm_deviation_ratio", value: deviation, unit: "ratio", threshold: critical ? this.config.criticalDeviationRatio : this.config.warningDeviationRatio, description: "Maximum motor RPM deviation from the group mean exceeds the limit" },
-        { signal: "motor.mean_rpm", value: mean, unit: "rpm", threshold: this.config.minimumMeanRpm, description: "Mean RPM is high enough for imbalance monitoring" }
+        { signal: "motor.mean_rpm", value: mean2, unit: "rpm", threshold: this.config.minimumMeanRpm, description: "Mean RPM is high enough for imbalance monitoring" }
       ], suggestedAction: "Land safely and inspect motors, propellers, ESCs, and wiring" }];
     }
     reset() {
@@ -843,7 +846,7 @@
       this.check(findings, sample, "battery", sample.values["battery.temperature_c"], "battery.temperature_c");
       const escEntries = Object.entries(sample.values).filter(([key]) => /^esc\.\d+\.temperature_c$/.test(key));
       if (escEntries.length > 0) {
-        const hottest = escEntries.reduce((max, entry) => entry[1] > max[1] ? entry : max);
+        const hottest = escEntries.reduce((max2, entry) => entry[1] > max2[1] ? entry : max2);
         this.check(findings, sample, "esc", hottest[1], hottest[0]);
       }
       return findings;
@@ -1230,12 +1233,478 @@
       if (!match) return null;
       const values = buckets.get(match[1]);
       if (!values?.length) return null;
-      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-      if (match[2] === "mean") return mean;
-      if (match[2] === "std") return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+      const mean2 = values.reduce((sum, value) => sum + value, 0) / values.length;
+      if (match[2] === "mean") return mean2;
+      if (match[2] === "std") return Math.sqrt(values.reduce((sum, value) => sum + (value - mean2) ** 2, 0) / values.length);
       return match[2] === "min" ? Math.min(...values) : Math.max(...values);
     });
   }
+
+  // apps/live-viewer/src/analysis/ml/window-features.ts
+  var GRID_MS = 200;
+  var WINDOW_MS3 = 5e3;
+  var STRIDE_MS3 = 2500;
+  var STALE_MS = 1e3;
+  var GRID_POINTS = WINDOW_MS3 / GRID_MS;
+  var MIN_COVERAGE = 0.4;
+  var FEATURE_NAMES = [
+    "battery_voltage_slope_pct_s",
+    "battery_sag_ratio",
+    "battery_current_slope_pct_s",
+    "accel_mag_mean",
+    "accel_mag_std",
+    "gyro_mag_mean",
+    "gyro_mag_std",
+    "gyro_mag_max",
+    "roll_abs_max",
+    "pitch_abs_max",
+    "roll_std",
+    "pitch_std",
+    "roll_error_abs_mean",
+    "pitch_error_abs_mean",
+    "attitude_error_abs_max",
+    "climb_rate_mean",
+    "climb_rate_std",
+    "airspeed_mean",
+    "airspeed_slope",
+    "ground_speed_mean",
+    "throttle_mean",
+    "vibration_max",
+    "ekf_ratio_max",
+    "gps_satellites_min",
+    "gps_hdop_max",
+    "actuator_spread_mean",
+    "actuator_max_mean",
+    "actuator_saturation_frac",
+    "actuator_std_max"
+  ];
+  var EKF_RATIO_SIGNALS = [
+    "ekf.velocity_variance",
+    "ekf.position_variance",
+    "ekf.height_variance",
+    "ekf.compass_variance",
+    "ekf.pos_horiz_variance",
+    "ekf.pos_vert_variance",
+    "ekf.velocity_test_ratio",
+    "ekf.position_test_ratio",
+    "ekf.height_test_ratio",
+    "ekf.magnetometer_test_ratio"
+  ];
+  var ACTUATOR_SIGNALS = Array.from({ length: 16 }, (_, index) => `actuator.output_${index + 1}_us`);
+  var PWM_MIN = 800;
+  var PWM_MAX = 2200;
+  var SATURATION_LOW = 1050;
+  var SATURATION_HIGH = 1950;
+  var WindowFeatureExtractor = class {
+    constructor() {
+      __publicField(this, "latest", /* @__PURE__ */ new Map());
+      __publicField(this, "grid", []);
+      __publicField(this, "nextGridMs");
+      __publicField(this, "nextWindowEndMs");
+      __publicField(this, "phase", "unknown");
+      __publicField(this, "family", "unknown");
+    }
+    /** Feeds one sample; returns every window that the sample completed. */
+    push(sample) {
+      if (!Number.isFinite(sample.timestampMs)) return [];
+      const windows = [];
+      if (this.nextGridMs !== void 0 && sample.timestampMs - this.nextGridMs > WINDOW_MS3) {
+        this.grid.length = 0;
+        this.latest.clear();
+        this.nextGridMs = void 0;
+        this.nextWindowEndMs = void 0;
+      }
+      this.nextGridMs ?? (this.nextGridMs = sample.timestampMs);
+      this.nextWindowEndMs ?? (this.nextWindowEndMs = sample.timestampMs + WINDOW_MS3);
+      while (this.nextGridMs < sample.timestampMs) {
+        this.grid.push(this.snapshot(this.nextGridMs));
+        if (this.grid.length > GRID_POINTS) this.grid.shift();
+        this.nextGridMs += GRID_MS;
+        if (this.nextGridMs >= this.nextWindowEndMs && this.grid.length === GRID_POINTS) {
+          windows.push({ endMs: this.nextWindowEndMs, phase: this.phase, family: this.family, features: computeFeatures(this.grid) });
+          this.nextWindowEndMs += STRIDE_MS3;
+        }
+      }
+      for (const [signal, value] of Object.entries(sample.values)) {
+        if (Number.isFinite(value)) this.latest.set(signal, { value, timestampMs: sample.timestampMs });
+      }
+      if (sample.flightPhase) this.phase = sample.flightPhase;
+      if (sample.vehicle?.family) this.family = sample.vehicle.family;
+      return windows;
+    }
+    reset() {
+      this.latest.clear();
+      this.grid.length = 0;
+      this.nextGridMs = void 0;
+      this.nextWindowEndMs = void 0;
+      this.phase = "unknown";
+      this.family = "unknown";
+    }
+    value(signal, atMs) {
+      const entry = this.latest.get(signal);
+      return entry && atMs - entry.timestampMs <= STALE_MS ? entry.value : void 0;
+    }
+    snapshot(atMs) {
+      const get = (signal) => this.value(signal, atMs);
+      const roll = get("attitude.roll_rad");
+      const pitch = get("attitude.pitch_rad");
+      const targetRoll = get("attitude.target_roll_rad");
+      const targetPitch = get("attitude.target_pitch_rad");
+      const down = get("velocity.down_mps");
+      const north = get("velocity.north_mps");
+      const east = get("velocity.east_mps");
+      const ekf = EKF_RATIO_SIGNALS.map(get).filter(isNumber);
+      const vibration = ["x", "y", "z"].map((axis) => get(`vibration.${axis}_mps2`)).filter(isNumber);
+      const actuators = ACTUATOR_SIGNALS.map(get).map((pulse) => isNumber(pulse) && pulse >= PWM_MIN && pulse <= PWM_MAX ? pulse : void 0);
+      return {
+        voltage: get("battery.voltage_v"),
+        current: get("battery.current_a"),
+        accel: magnitude2(get("imu.xacc_mps2"), get("imu.yacc_mps2"), get("imu.zacc_mps2")),
+        gyro: magnitude2(get("imu.xgyro_radps"), get("imu.ygyro_radps"), get("imu.zgyro_radps")) ?? magnitude2(get("attitude.rollspeed_rad_per_s"), get("attitude.pitchspeed_rad_per_s"), get("attitude.yawspeed_rad_per_s")),
+        roll,
+        pitch,
+        rollError: roll !== void 0 && targetRoll !== void 0 ? wrapAngle(roll - targetRoll) : void 0,
+        pitchError: pitch !== void 0 && targetPitch !== void 0 ? wrapAngle(pitch - targetPitch) : void 0,
+        climb: get("velocity.climb_mps") ?? (down !== void 0 ? -down : void 0),
+        airspeed: get("speed.air_mps"),
+        groundSpeed: get("speed.ground_mps") ?? get("gps.ground_speed_mps") ?? magnitude2(north, east),
+        throttle: get("throttle.pct"),
+        vibration: vibration.length ? Math.max(...vibration) : void 0,
+        ekf: ekf.length ? Math.max(...ekf) : void 0,
+        satellites: get("gps.satellites"),
+        hdop: get("gps.hdop"),
+        actuators: actuators.some(isNumber) ? actuators : void 0
+      };
+    }
+  };
+  function computeFeatures(grid) {
+    const series = (key) => grid.map((point) => point?.[key]);
+    const voltage = series("voltage");
+    const current = series("current");
+    const accel = series("accel");
+    const gyro = series("gyro");
+    const roll = series("roll");
+    const pitch = series("pitch");
+    const rollError = series("rollError");
+    const pitchError = series("pitchError");
+    const climb = series("climb");
+    const airspeed = series("airspeed");
+    const actuators = grid.map((point) => point?.actuators);
+    const active = actuators.map((outputs) => outputs?.filter(isNumber));
+    const spreads = active.map((outputs) => outputs ? Math.max(...outputs) - Math.min(...outputs) : void 0);
+    const maxima = active.map((outputs) => outputs ? Math.max(...outputs) : void 0);
+    const saturation = active.map((outputs) => outputs ? outputs.filter((pulse) => pulse <= SATURATION_LOW || pulse >= SATURATION_HIGH).length / outputs.length : void 0);
+    const absolute = (values) => values.map((value) => value === void 0 ? void 0 : Math.abs(value));
+    const voltageMean = stat(voltage, mean);
+    const currentMean = stat(current, mean);
+    const rollErrorMax = stat(absolute(rollError), max);
+    const pitchErrorMax = stat(absolute(pitchError), max);
+    const features = {
+      battery_voltage_slope_pct_s: ratio(stat(voltage, slope), voltageMean, 100),
+      battery_sag_ratio: voltageMean !== null && voltageMean > 0 ? (voltageMean - stat(voltage, min)) / voltageMean : null,
+      // Offset keeps the ratio finite when an aircraft idles near zero amps.
+      battery_current_slope_pct_s: ratio(stat(current, slope), currentMean === null ? null : Math.abs(currentMean) + 1, 100),
+      accel_mag_mean: stat(accel, mean),
+      accel_mag_std: stat(accel, std),
+      gyro_mag_mean: stat(gyro, mean),
+      gyro_mag_std: stat(gyro, std),
+      gyro_mag_max: stat(gyro, max),
+      roll_abs_max: stat(absolute(roll), max),
+      pitch_abs_max: stat(absolute(pitch), max),
+      roll_std: stat(roll, std),
+      pitch_std: stat(pitch, std),
+      roll_error_abs_mean: stat(absolute(rollError), mean),
+      pitch_error_abs_mean: stat(absolute(pitchError), mean),
+      attitude_error_abs_max: rollErrorMax === null && pitchErrorMax === null ? null : Math.max(rollErrorMax ?? 0, pitchErrorMax ?? 0),
+      climb_rate_mean: stat(climb, mean),
+      climb_rate_std: stat(climb, std),
+      airspeed_mean: stat(airspeed, mean),
+      airspeed_slope: stat(airspeed, slope),
+      ground_speed_mean: stat(series("groundSpeed"), mean),
+      throttle_mean: stat(series("throttle"), mean),
+      vibration_max: stat(series("vibration"), max),
+      ekf_ratio_max: stat(series("ekf"), max),
+      gps_satellites_min: stat(series("satellites"), min),
+      gps_hdop_max: stat(series("hdop"), max),
+      actuator_spread_mean: stat(spreads, mean),
+      actuator_max_mean: stat(maxima, mean),
+      actuator_saturation_frac: stat(saturation, mean),
+      actuator_std_max: channelStdMax(actuators)
+    };
+    return FEATURE_NAMES.map((name) => features[name]);
+  }
+  function stat(values, reducer) {
+    const present = [];
+    const indices = [];
+    values.forEach((value, index) => {
+      if (value !== void 0) {
+        present.push(value);
+        indices.push(index);
+      }
+    });
+    if (present.length < Math.max(2, values.length * MIN_COVERAGE)) return null;
+    const result = reducer(present, indices);
+    return Number.isFinite(result) ? result : null;
+  }
+  var mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  var min = (values) => Math.min(...values);
+  var max = (values) => Math.max(...values);
+  var std = (values) => {
+    const average = mean(values, []);
+    return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length);
+  };
+  var slope = (values, indices) => {
+    const seconds = indices.map((index) => index * GRID_MS / 1e3);
+    const meanT = mean(seconds, []);
+    const meanV = mean(values, []);
+    let covariance = 0;
+    let variance = 0;
+    seconds.forEach((t, index) => {
+      covariance += (t - meanT) * (values[index] - meanV);
+      variance += (t - meanT) ** 2;
+    });
+    return variance > 0 ? covariance / variance : 0;
+  };
+  function channelStdMax(actuators) {
+    const width = Math.max(0, ...actuators.map((outputs) => outputs?.length ?? 0));
+    let best = null;
+    for (let channel = 0; channel < width; channel += 1) {
+      const value = stat(actuators.map((outputs) => outputs?.[channel]), std);
+      if (value !== null) best = Math.max(best ?? 0, value);
+    }
+    return best;
+  }
+  function ratio(numerator, denominator, scale) {
+    return numerator === null || denominator === null || denominator === 0 ? null : numerator / denominator * scale;
+  }
+  function magnitude2(...parts) {
+    return parts.every(isNumber) ? Math.hypot(...parts) : void 0;
+  }
+  function wrapAngle(radians) {
+    return Math.atan2(Math.sin(radians), Math.cos(radians));
+  }
+  function isNumber(value) {
+    return value !== void 0 && Number.isFinite(value);
+  }
+
+  // apps/live-viewer/src/analysis/ml/portable-ensemble.ts
+  function validatePortableFaultModel(value) {
+    if (!value || typeof value !== "object") return null;
+    const model = value;
+    if (model.schema_version !== "2.0.0" || model.model_kind !== "aerovane-fault-model" || model.advisory_only !== true) return null;
+    if (model.features?.length !== FEATURE_NAMES.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
+    if (!Number.isInteger(model.persistence_windows) || model.persistence_windows < 1) return null;
+    if (model.explanation?.median?.length !== FEATURE_NAMES.length || model.explanation?.scale?.length !== FEATURE_NAMES.length) return null;
+    const normal = model.normal_model;
+    if (normal?.kind !== "isolation-forest" || !normal.trees?.length || normal.imputation?.length !== normal.feature_indices?.length) return null;
+    if (!normal.trees.every(validTree) || !Number.isFinite(normal.threshold) || !(normal.normaliser > 0)) return null;
+    if (model.classifier) {
+      const classifier = model.classifier;
+      if (classifier.kind !== "gradient-boosted-trees" || !classifier.classes.includes("normal")) return null;
+      if (classifier.trees.length !== classifier.baseline.length || !classifier.trees.every((trees) => trees.every(validTree))) return null;
+      if (!model.calibration || model.calibration.x.length !== model.calibration.y.length || model.calibration.x.length === 0) return null;
+      if (!Number.isFinite(model.decision_threshold)) return null;
+    }
+    return model;
+  }
+  function validTree(tree) {
+    const count = tree.feature?.length;
+    if (!count || ![tree.threshold, tree.left, tree.right, tree.value].every((array) => array?.length === count)) return false;
+    for (let node = 0; node < count; node += 1) {
+      if (tree.feature[node] === -1) continue;
+      if (!(tree.feature[node] >= 0 && tree.feature[node] < FEATURE_NAMES.length)) return false;
+      if (!(tree.left[node] > node && tree.left[node] < count && tree.right[node] > node && tree.right[node] < count)) return false;
+    }
+    return true;
+  }
+  function walk(tree, x) {
+    let node = 0;
+    while (tree.feature[node] !== -1) {
+      const value = x[tree.feature[node]];
+      const goLeft = value === null || value === void 0 || !Number.isFinite(value) ? tree.missing_left?.[node] ?? true : value <= tree.threshold[node];
+      node = goLeft ? tree.left[node] : tree.right[node];
+    }
+    return tree.value[node];
+  }
+  function isolationScore(model, features) {
+    const x = new Array(FEATURE_NAMES.length).fill(null);
+    model.feature_indices.forEach((index, position) => {
+      const value = features[index];
+      x[index] = value === null || !Number.isFinite(value) ? model.imputation[position] : value;
+    });
+    const total = model.trees.reduce((sum, tree) => sum + walk(tree, x), 0);
+    return 2 ** (-(total / model.trees.length) / model.normaliser);
+  }
+  function boostedProbabilities(model, features) {
+    const used = new Set(model.feature_indices);
+    const x = features.map((value, index) => used.has(index) ? value : null);
+    const raw = model.baseline.map((base, output) => model.trees[output].reduce((sum, tree) => sum + walk(tree, x), base));
+    if (model.link === "sigmoid") {
+      const p = 1 / (1 + Math.exp(-raw[0]));
+      return [1 - p, p];
+    }
+    const peak = Math.max(...raw);
+    const exp = raw.map((value) => Math.exp(value - peak));
+    const total = exp.reduce((sum, value) => sum + value, 0);
+    return exp.map((value) => value / total);
+  }
+  function applyIsotonic(calibration, score) {
+    const { x, y } = calibration;
+    if (score <= x[0]) return y[0];
+    if (score >= x[x.length - 1]) return y[y.length - 1];
+    let high = 1;
+    while (x[high] < score) high += 1;
+    const low = high - 1;
+    if (x[high] === x[low]) return y[high];
+    return y[low] + (y[high] - y[low]) * (score - x[low]) / (x[high] - x[low]);
+  }
+
+  // apps/live-viewer/src/analysis/ml/fault-model-detector.ts
+  var FAULT_TYPES = {
+    engine_failure: "ML_ENGINE_FAILURE",
+    control_surface_failure: "ML_CONTROL_SURFACE_FAILURE",
+    navigation_state_estimation: "ML_NAVIGATION_ANOMALY",
+    vibration_mechanical: "ML_MECHANICAL_ANOMALY"
+  };
+  var FAULT_NAMES = {
+    engine_failure: "engine or motor failure",
+    control_surface_failure: "control-surface failure",
+    navigation_state_estimation: "navigation or estimator fault",
+    vibration_mechanical: "mechanical fault"
+  };
+  var FEATURE_LABELS = {
+    battery_voltage_slope_pct_s: { label: "Battery voltage trend", unit: "%/s" },
+    battery_sag_ratio: { label: "Battery voltage sag", unit: "ratio" },
+    battery_current_slope_pct_s: { label: "Battery current trend", unit: "%/s" },
+    accel_mag_mean: { label: "Acceleration", unit: "m/s\xB2" },
+    accel_mag_std: { label: "Acceleration variation", unit: "m/s\xB2" },
+    gyro_mag_mean: { label: "Rotation rate", unit: "rad/s" },
+    gyro_mag_std: { label: "Rotation-rate variation", unit: "rad/s" },
+    gyro_mag_max: { label: "Peak rotation rate", unit: "rad/s" },
+    roll_abs_max: { label: "Peak roll", unit: "rad" },
+    pitch_abs_max: { label: "Peak pitch", unit: "rad" },
+    roll_std: { label: "Roll variation", unit: "rad" },
+    pitch_std: { label: "Pitch variation", unit: "rad" },
+    roll_error_abs_mean: { label: "Roll error", unit: "rad" },
+    pitch_error_abs_mean: { label: "Pitch error", unit: "rad" },
+    attitude_error_abs_max: { label: "Peak attitude error", unit: "rad" },
+    climb_rate_mean: { label: "Climb rate", unit: "m/s" },
+    climb_rate_std: { label: "Climb-rate variation", unit: "m/s" },
+    airspeed_mean: { label: "Airspeed", unit: "m/s" },
+    airspeed_slope: { label: "Airspeed trend", unit: "m/s\xB2" },
+    ground_speed_mean: { label: "Ground speed", unit: "m/s" },
+    throttle_mean: { label: "Throttle", unit: "%" },
+    vibration_max: { label: "Peak vibration", unit: "m/s\xB2" },
+    ekf_ratio_max: { label: "EKF innovation ratio", unit: "ratio" },
+    gps_satellites_min: { label: "Satellites", unit: "count" },
+    gps_hdop_max: { label: "GPS HDOP", unit: "ratio" },
+    actuator_spread_mean: { label: "Output spread", unit: "us" },
+    actuator_max_mean: { label: "Highest output", unit: "us" },
+    actuator_saturation_frac: { label: "Outputs at their limit", unit: "ratio" },
+    actuator_std_max: { label: "Output activity", unit: "us" }
+  };
+  var FaultModelDetector = class {
+    constructor(artifacts) {
+      __publicField(this, "id", "ml-fault-model");
+      __publicField(this, "models", /* @__PURE__ */ new Map());
+      __publicField(this, "extractor", new WindowFeatureExtractor());
+      __publicField(this, "run", 0);
+      __publicField(this, "lastWindowEndMs");
+      __publicField(this, "activeKey");
+      for (const artifact of artifacts) {
+        const model = validatePortableFaultModel(artifact);
+        if (model?.release?.approved) this.models.set(model.family, model);
+      }
+    }
+    get families() {
+      return [...this.models.keys()];
+    }
+    evaluate(sample) {
+      if (this.models.size === 0) return [];
+      const findings = [];
+      for (const window2 of this.extractor.push(sample)) {
+        const model = this.models.get(window2.family);
+        const score = model && window2.phase === "flying" ? this.score(model, window2.features) : void 0;
+        const approved = score !== void 0 && model.release.approved_faults.includes(score.fault);
+        const above = approved && score.probability >= this.threshold(model, score);
+        const consecutive = this.lastWindowEndMs !== void 0 && window2.endMs - this.lastWindowEndMs === STRIDE_MS3;
+        this.lastWindowEndMs = window2.endMs;
+        this.run = above ? consecutive ? this.run + 1 : 1 : 0;
+        if (above && this.run >= model.persistence_windows) {
+          const key = `ml-${score.fault}`;
+          if (this.activeKey && this.activeKey !== key) findings.push({ status: "cleared", key: this.activeKey });
+          this.activeKey = key;
+          findings.push(this.finding(model, window2, score));
+        } else if (!above && this.activeKey) {
+          findings.push({ status: "cleared", key: this.activeKey });
+          this.activeKey = void 0;
+        }
+      }
+      return findings;
+    }
+    reset() {
+      this.extractor.reset();
+      this.run = 0;
+      this.lastWindowEndMs = void 0;
+      this.activeKey = void 0;
+    }
+    threshold(model, score) {
+      return score.source === "classifier" ? model.decision_threshold : model.normal_model.threshold;
+    }
+    score(model, features) {
+      if (!model.classifier || !model.calibration) {
+        return { probability: isolationScore(model.normal_model, features), fault: "unusual_behaviour", source: "normal_model" };
+      }
+      const probabilities = boostedProbabilities(model.classifier, features);
+      const classes = model.classifier.classes;
+      const normalIndex = classes.indexOf("normal");
+      let best = -1;
+      probabilities.forEach((p, index) => {
+        if (index !== normalIndex && (best < 0 || p > probabilities[best])) best = index;
+      });
+      return { probability: applyIsotonic(model.calibration, 1 - probabilities[normalIndex]), fault: classes[best], source: "classifier" };
+    }
+    finding(model, window2, score) {
+      const drivers = explain(model, window2.features);
+      const name = FAULT_NAMES[score.fault] ?? "unusual flight behaviour";
+      const calibrated = score.source === "classifier";
+      const evidence = [
+        calibrated ? { signal: "ml.fault_probability", value: score.probability, unit: "probability", threshold: model.decision_threshold, description: "Calibrated probability of a fault in the last 5 s" } : { signal: "ml.anomaly_probability", value: score.probability, unit: "probability", threshold: model.normal_model.threshold, description: "Isolation-forest score (not a calibrated probability)" },
+        ...drivers.map(({ name: feature, value, typical }) => ({
+          signal: `ml.feature.${feature}`,
+          value,
+          unit: FEATURE_LABELS[feature].unit,
+          description: `${FEATURE_LABELS[feature].label}; typical in normal flight \u2248 ${formatNumber(typical)}`
+        }))
+      ];
+      const because = drivers.map((driver) => FEATURE_LABELS[driver.name].label.toLowerCase()).join(", ");
+      return {
+        status: "active",
+        key: `ml-${score.fault}`,
+        faultType: FAULT_TYPES[score.fault] ?? "ML_FLIGHT_ANOMALY",
+        severity: score.probability >= 0.9 ? "warning" : "caution",
+        confidence: calibrated ? score.probability : 0.5,
+        message: `Advisory: likely ${name}${because ? ` (unusual ${because})` : ""} [${model.version}]`,
+        evidence,
+        suggestedAction: "Cross-check with the rule-based findings and the graphs; land safely for inspection if it persists"
+      };
+    }
+  };
+  function explain(model, features) {
+    const used = new Set(model.classifier?.feature_indices ?? model.normal_model.feature_indices);
+    return FEATURE_NAMES.flatMap((name, index) => {
+      const value = features[index];
+      if (!used.has(index) || value === null || !Number.isFinite(value)) return [];
+      const typical = model.explanation.median[index];
+      return [{ name, value, typical, z: Math.abs(value - typical) / model.explanation.scale[index] }];
+    }).sort((a, b) => b.z - a.z).slice(0, 3);
+  }
+  function formatNumber(value) {
+    return String(Number(value.toPrecision(3)));
+  }
+
+  // apps/live-viewer/src/analysis/models/v2/approved.ts
+  var APPROVED_FAULT_MODELS = [];
 
   // apps/live-viewer/src/analysis/default-detectors.ts
   function createDefaultFaultDetectors() {
@@ -1252,6 +1721,8 @@
       new TemperatureFaultDetector(),
       new StatusTextFaultDetector(),
       new RealAnomalyDetector(),
+      // v2 per-family models; only fault classes that passed the release gate alert.
+      new FaultModelDetector(APPROVED_FAULT_MODELS),
       new BasicSensorFaultDetector()
     ];
   }
@@ -1445,6 +1916,30 @@
       now: ["Watch the aircraft closely", "Land if other warnings appear"],
       fix: [AI_CHECK]
     },
+    ML_ENGINE_FAILURE: {
+      title: "Possible engine failure",
+      what: "The AI sees airspeed, climb and control behaviour like a lost engine or motor.",
+      now: ["Keep the nose down enough to hold airspeed", "Pick a landing spot within gliding distance"],
+      fix: [AI_CHECK, "Check the motor, ESC, propeller and power wiring"]
+    },
+    ML_CONTROL_SURFACE_FAILURE: {
+      title: "Possible control-surface failure",
+      what: "The aircraft is not responding to aileron, elevator or rudder commands as expected.",
+      now: ["Avoid sharp turns and large inputs", "Fly gently and land soon"],
+      fix: [AI_CHECK, "Check servos, linkages, hinges and servo power"]
+    },
+    ML_NAVIGATION_ANOMALY: {
+      title: "Possible navigation fault",
+      what: "Position or height estimates behave like a GPS, barometer or estimator fault.",
+      now: ["Watch for drift or height changes", "Switch to a non-GPS mode if the aircraft wanders"],
+      fix: [AI_CHECK, "Check GPS, compass, barometer and any vision or position sensor"]
+    },
+    ML_MECHANICAL_ANOMALY: {
+      title: "Possible mechanical fault",
+      what: "Motion and motor outputs look like a damaged propeller, loose part or failing motor.",
+      now: ["Fly gently and land soon"],
+      fix: [AI_CHECK, "Check propellers, motors and frame for damage or looseness"]
+    },
     ML_GPS_SENSOR_PATTERN: {
       title: "Possible GPS fault",
       what: "The AI sees a pattern similar to a GPS fault.",
@@ -1501,7 +1996,9 @@
     "flight.system_status": "System status",
     "status.severity": "Message severity",
     "ml.anomaly_probability": "AI anomaly score",
-    "ml.simulated_pattern_probability": "AI pattern match"
+    "ml.simulated_pattern_probability": "AI pattern match",
+    "ml.fault_probability": "AI fault probability",
+    ...Object.fromEntries(Object.entries(FEATURE_LABELS).map(([name, { label }]) => [`ml.feature.${name}`, label]))
   };
   var URGENCY = {
     "in-flight": {
@@ -1584,6 +2081,10 @@
     BARO: ["position.altitude_m", "barometer.pressure_pa", "barometer.temperature_c", "velocity.climb_mps"],
     MAG: ["magnetometer.x_milligauss", "magnetometer.y_milligauss", "magnetometer.z_milligauss"],
     RSSI: ["radio.rssi", "radio.link_quality"],
+    RCOU: [],
+    ARSP: ["speed.air_mps"],
+    XKF1: ["velocity.north_mps", "velocity.east_mps", "velocity.down_mps"],
+    NKF1: ["velocity.north_mps", "velocity.east_mps", "velocity.down_mps"],
     IMU: ["imu.xacc_mps2", "imu.yacc_mps2", "imu.zacc_mps2", "imu.xgyro_radps", "imu.ygyro_radps", "imu.zgyro_radps", "imu.temperature_c"],
     EKF: ["ekf.velocity_variance", "ekf.position_variance", "ekf.height_variance", "ekf.compass_variance", "ekf.flags"],
     XKF4: ["ekf.velocity_variance", "ekf.position_variance", "ekf.height_variance", "ekf.compass_variance", "ekf.flags"],
@@ -1591,11 +2092,19 @@
     MSG: ["status.severity", "status.text"],
     ERR: ["status.severity", "status.text"]
   };
+  var degreesToRadians = (degrees) => degrees === void 0 ? void 0 : degrees * Math.PI / 180;
+  var MAV_AUTOPILOT_ARDUPILOTMEGA = 3;
+  var BUILD_MAV_TYPES = { 1: 10, 2: 2, 3: 1, 4: 2, 7: 12 };
+  var FIRMWARE_MAV_TYPES = [[/^ArduPlane\b/i, 1], [/^ArduCopter\b/i, 2], [/^ArduRover\b/i, 10], [/^ArduSub\b/i, 12]];
+  var MAV_TYPE_FAMILIES = { 1: "fixed_wing", 2: "multicopter", 10: "ground_rover", 12: "submersible", 20: "vtol_hybrid" };
   var DataFlashTelemetryAdapter = class {
     constructor() {
       __publicField(this, "phase", "unknown");
       __publicField(this, "escRpm", /* @__PURE__ */ new Map());
       __publicField(this, "frame", {});
+      __publicField(this, "firmwareMavType");
+      __publicField(this, "quadPlane", false);
+      __publicField(this, "identity");
     }
     normalize(record) {
       const values = {};
@@ -1612,6 +2121,7 @@
           else if (key === "FRAME_TYPE") this.frame.frameType = parameterValue;
           else if (key === "Q_FRAME_CLASS") this.frame.vtolFrameClass = parameterValue;
           else if (key === "Q_FRAME_TYPE") this.frame.vtolFrameType = parameterValue;
+          else if (key === "Q_ENABLE") this.quadPlane = parameterValue === 1;
         }
       } else if (name === "BAT" || name === "CURR") {
         put2(values, units, "battery.voltage_v", numberValue(record, "Volt", "Voltage"), "V");
@@ -1650,6 +2160,8 @@
         const climb = numberValue(record, "CRt", "ClimbRate");
         put2(values, units, "velocity.climb_mps", climb !== void 0 && Math.abs(climb) > 30 ? climb / 100 : climb, "m/s");
         if ((throttle ?? 0) > 0.2) this.phase = "flying";
+        put2(values, units, "attitude.target_roll_rad", degreesToRadians(numberValue(record, "NavRoll")), "rad");
+        put2(values, units, "attitude.target_pitch_rad", degreesToRadians(numberValue(record, "NavPitch")), "rad");
       } else if (name === "BARO") {
         put2(values, units, "position.altitude_m", numberValue(record, "Alt"), "m");
         put2(values, units, "barometer.pressure_pa", numberValue(record, "Press"), "Pa");
@@ -1663,6 +2175,20 @@
       } else if (name === "RSSI") {
         put2(values, units, "radio.rssi", numberValue(record, "RXRSSI"), "dBm");
         put2(values, units, "radio.link_quality", numberValue(record, "RXLQ"), "%");
+      } else if (name === "RCOU") {
+        for (let channel = 1; channel <= 16; channel += 1) {
+          const pulse = numberValue(record, `C${channel}`);
+          if (pulse !== void 0 && pulse > 0) put2(values, units, `actuator.output_${channel}_us`, pulse, "us");
+        }
+      } else if (name === "ARSP") {
+        if (instance === 0) put2(values, units, "speed.air_mps", numberValue(record, "Airspeed"), "m/s");
+      } else if (name === "XKF1" || name === "NKF1") {
+        if (instance === 0) {
+          put2(values, units, "velocity.north_mps", numberValue(record, "VN"), "m/s");
+          put2(values, units, "velocity.east_mps", numberValue(record, "VE"), "m/s");
+          put2(values, units, "velocity.down_mps", numberValue(record, "VD"), "m/s");
+        }
+      } else if (name === "IMU" && instance > 0) {
       } else if (name === "IMU") {
         put2(values, units, "imu.xacc_mps2", numberValue(record, "AccX"), "m/s\xB2");
         put2(values, units, "imu.yacc_mps2", numberValue(record, "AccY"), "m/s\xB2");
@@ -1682,9 +2208,15 @@
         put2(values, units, "ekf.height_variance", numberValue(record, "SH", "HgtVar"), "variance");
         put2(values, units, "ekf.compass_variance", numberValue(record, "SM", "MagVar"), "variance");
         put2(values, units, "ekf.flags", numberValue(record, "FS", "Flags"), "bitmask");
+      } else if (name === "VER") {
+        const build = numberValue(record, "BU");
+        if (build !== void 0 && BUILD_MAV_TYPES[build] !== void 0) this.firmwareMavType = BUILD_MAV_TYPES[build];
       } else if (name === "MSG") {
         const message = record.values.Message ?? record.values.Msg;
-        if (typeof message === "string") textValues["status.text"] = message;
+        if (typeof message === "string") {
+          textValues["status.text"] = message;
+          this.firmwareMavType ?? (this.firmwareMavType = FIRMWARE_MAV_TYPES.find(([pattern]) => pattern.test(message.trim()))?.[1]);
+        }
         values["status.severity"] = 4;
         units["status.severity"] = "enum";
       } else if (name === "ERR") {
@@ -1712,8 +2244,17 @@
         availability,
         ...Object.keys(qualityFlags).length > 0 ? { qualityFlags } : {},
         ...Object.keys(this.frame).length > 0 ? { frame: { ...this.frame } } : {},
+        ...this.vehicle() ? { vehicle: this.vehicle() } : {},
         flightPhase: this.phase
       };
+    }
+    vehicle() {
+      if (this.firmwareMavType === void 0) return void 0;
+      const mavType = this.firmwareMavType === 1 && this.quadPlane ? 20 : this.firmwareMavType;
+      if (this.identity?.mavType !== mavType) {
+        this.identity = Object.freeze({ systemId: 1, componentId: 1, mavType, autopilot: MAV_AUTOPILOT_ARDUPILOTMEGA, family: MAV_TYPE_FAMILIES[mavType] ?? "unknown" });
+      }
+      return this.identity;
     }
   };
   function normalizeDataFlashRecords(records) {

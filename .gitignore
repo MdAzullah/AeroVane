@@ -65,3 +65,6 @@ docs/planning/
 
 # Knowledge graph cache
 graphify-out/cache/
+
+# ML build output
+ml/.build/

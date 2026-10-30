@@ -35,7 +35,13 @@ class PilotAuthorizationTests(unittest.TestCase):
     def test_incomplete_quarantined_source_fails_prechecks(self):
         authorization = copy.deepcopy(self.authorization)
         authorization["source_id"] = "alfa"
-        errors = validate_authorization(authorization, self.registry)
+        # Build the incomplete state here rather than relying on the live registry,
+        # whose checks change as sources are reviewed.
+        registry = copy.deepcopy(self.registry)
+        source = next(item for item in registry["sources"] if item["id"] == "alfa")
+        source["decision"] = "quarantined"
+        source["checks"].update({"license": False, "provenance": False, "privacy": False})
+        errors = validate_authorization(authorization, registry)
         self.assertTrue(any("license" in error for error in errors))
         self.assertTrue(any("provenance" in error for error in errors))
         self.assertTrue(any("privacy" in error for error in errors))

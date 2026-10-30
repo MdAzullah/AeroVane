@@ -1,0 +1,369 @@
+{
+ "split": "test",
+ "gate": {
+  "recall": 0.8,
+  "false_warning": 0.05,
+  "ece": 0.05,
+  "median_ttw_s": 5.0
+ },
+ "families": {
+  "multicopter": {
+   "normal_model": {
+    "false_warning": 0.004760161113145368,
+    "false_alerts_per_hour": 1.581838154522153,
+    "normal_hours": 1.8965277777777778,
+    "false_warning_by_source": {
+     "px4-review": 0.005227181342983514,
+     "uav-sead": 0.0
+    },
+    "faults": {
+     "altitude": {
+      "events": 14,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.21531701192718142
+      ],
+      "median_ttw_s": NaN
+     },
+     "external_position": {
+      "events": 14,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.21531701192718142
+      ],
+      "median_ttw_s": NaN
+     },
+     "mechanical": {
+      "events": 3,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.5615060804490177
+      ],
+      "median_ttw_s": NaN
+     }
+    }
+   },
+   "rules": {
+    "false_alerts_per_hour": 7.381911387770048,
+    "faults": {
+     "altitude": {
+      "events": 14,
+      "detected": 1,
+      "recall": 0.07142857142857142,
+      "recall_95ci": [
+       0.012721886112291636,
+       0.3146926955395781
+      ],
+      "median_ttw_s": 1.9519590000000027
+     },
+     "external_position": {
+      "events": 14,
+      "detected": 3,
+      "recall": 0.21428571428571427,
+      "recall_95ci": [
+       0.0757124833691637,
+       0.4758972377320828
+      ],
+      "median_ttw_s": 0.3786770000000033
+     },
+     "mechanical": {
+      "events": 3,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.5615060804490177
+      ],
+      "median_ttw_s": NaN
+     }
+    }
+   },
+   "classifier": {
+    "false_warning": 0.0,
+    "false_alerts_per_hour": 0.0,
+    "normal_hours": 1.8965277777777778,
+    "false_warning_by_source": {
+     "px4-review": 0.0,
+     "uav-sead": 0.0
+    },
+    "faults": {
+     "altitude": {
+      "events": 14,
+      "detected": 2,
+      "recall": 0.14285714285714285,
+      "recall_95ci": [
+       0.040093073737921175,
+       0.39941907763863693
+      ],
+      "median_ttw_s": 2.9948580000000073
+     },
+     "external_position": {
+      "events": 14,
+      "detected": 4,
+      "recall": 0.2857142857142857,
+      "recall_95ci": [
+       0.11721187910109099,
+       0.5464954117248438
+      ],
+      "median_ttw_s": 10.758213500000027
+     },
+     "mechanical": {
+      "events": 3,
+      "detected": 2,
+      "recall": 0.6666666666666666,
+      "recall_95ci": [
+       0.2076549551264879,
+       0.9385096847238394
+      ],
+      "median_ttw_s": 2.1502195000000066
+     }
+    },
+    "ece": 0.02009846410040394
+   },
+   "classifier_any_fault": {
+    "false_warning": 0.0,
+    "false_alerts_per_hour": 0.0,
+    "normal_hours": 1.8965277777777778,
+    "false_warning_by_source": {
+     "px4-review": 0.0,
+     "uav-sead": 0.0
+    },
+    "faults": {
+     "altitude": {
+      "events": 14,
+      "detected": 2,
+      "recall": 0.14285714285714285,
+      "recall_95ci": [
+       0.040093073737921175,
+       0.39941907763863693
+      ],
+      "median_ttw_s": 2.9948580000000073
+     },
+     "external_position": {
+      "events": 14,
+      "detected": 4,
+      "recall": 0.2857142857142857,
+      "recall_95ci": [
+       0.11721187910109099,
+       0.5464954117248438
+      ],
+      "median_ttw_s": 10.758213500000027
+     },
+     "mechanical": {
+      "events": 3,
+      "detected": 3,
+      "recall": 1.0,
+      "recall_95ci": [
+       0.43849391955098227,
+       1.0
+      ],
+      "median_ttw_s": 1.69775
+     }
+    }
+   },
+   "rules_plus_ml": {
+    "false_alerts_per_hour": 7.381911387770048,
+    "faults": {
+     "altitude": {
+      "events": 14,
+      "detected": 3,
+      "recall": 0.21428571428571427,
+      "recall_95ci": [
+       0.0757124833691637,
+       0.4758972377320828
+      ],
+      "median_ttw_s": 2.033274000000005
+     },
+     "external_position": {
+      "events": 14,
+      "detected": 6,
+      "recall": 0.42857142857142855,
+      "recall_95ci": [
+       0.21380509930400526,
+       0.6740973309713064
+      ],
+      "median_ttw_s": 6.181757500000007
+     },
+     "mechanical": {
+      "events": 3,
+      "detected": 2,
+      "recall": 0.6666666666666666,
+      "recall_95ci": [
+       0.2076549551264879,
+       0.9385096847238394
+      ],
+      "median_ttw_s": 2.1502195000000066
+     }
+    }
+   }
+  },
+  "fixed_wing": {
+   "normal_model": {
+    "false_warning": 0.08530452598249208,
+    "false_alerts_per_hour": 36.47606630657478,
+    "normal_hours": 3.7284722222222224,
+    "false_warning_by_source": {
+     "alfa": 0.04081632653061224,
+     "px4-review": 0.08655687476062811
+    },
+    "faults": {
+     "control_surface_failure": {
+      "events": 2,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.6576280471103807
+      ],
+      "median_ttw_s": NaN
+     },
+     "engine_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 3.856013916015625
+     }
+    }
+   },
+   "rules": {
+    "false_alerts_per_hour": 6.705159247532128,
+    "faults": {
+     "control_surface_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 29.251231201171876
+     },
+     "engine_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 13.5006708984375
+     }
+    }
+   },
+   "classifier": {
+    "false_warning": 0.00037250884708511827,
+    "false_alerts_per_hour": 0.5364127398025703,
+    "normal_hours": 3.7284722222222224,
+    "false_warning_by_source": {
+     "alfa": 0.0,
+     "px4-review": 0.00038299502106472615
+    },
+    "faults": {
+     "control_surface_failure": {
+      "events": 2,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.6576280471103807
+      ],
+      "median_ttw_s": NaN
+     },
+     "engine_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 6.356013916015625
+     }
+    },
+    "ece": 0.007295850009859886
+   },
+   "classifier_any_fault": {
+    "false_warning": 0.00037250884708511827,
+    "false_alerts_per_hour": 0.5364127398025703,
+    "normal_hours": 3.7284722222222224,
+    "false_warning_by_source": {
+     "alfa": 0.0,
+     "px4-review": 0.00038299502106472615
+    },
+    "faults": {
+     "control_surface_failure": {
+      "events": 2,
+      "detected": 0,
+      "recall": 0.0,
+      "recall_95ci": [
+       0.0,
+       0.6576280471103807
+      ],
+      "median_ttw_s": NaN
+     },
+     "engine_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 6.356013916015625
+     }
+    }
+   },
+   "rules_plus_ml": {
+    "false_alerts_per_hour": 7.241571987334699,
+    "faults": {
+     "control_surface_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 29.651662109375
+     },
+     "engine_failure": {
+      "events": 2,
+      "detected": 1,
+      "recall": 0.5,
+      "recall_95ci": [
+       0.09452865480086614,
+       0.9054713451991339
+      ],
+      "median_ttw_s": 6.356013916015625
+     }
+    }
+   }
+  },
+  "vtol_hybrid": {
+   "normal_model": {
+    "false_warning": 0.016903914590747332,
+    "false_alerts_per_hour": 15.373665480427047,
+    "normal_hours": 0.7805555555555556,
+    "false_warning_by_source": {
+     "pinpoint": 0.0,
+     "px4-review": 0.028744326777609682
+    },
+    "faults": {}
+   },
+   "rules": {
+    "false_alerts_per_hour": 11.530249110320284,
+    "faults": {}
+   }
+  }
+ }
+}
