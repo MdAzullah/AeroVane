@@ -17,7 +17,9 @@
     "serve": "node scripts/serve-aerovane.mjs",
     "install:local": "bash scripts/install-local-service.sh",
     "test:saved": "node --test apps/saved-log-viewer/tests/*.test.mjs",
-    "test": "npm run test:saved && npm --prefix apps/live-viewer test",
+    "test:scripts": "node --test scripts/tests/*.test.mjs",
+    "maps:setup": "node scripts/maps/setup.mjs",
+    "test": "npm run test:saved && npm run test:scripts && npm --prefix apps/live-viewer test",
     "typecheck": "npm --prefix apps/live-viewer run typecheck",
     "verify": "npm run build:saved-ai && npm run build:saved-map && npm run test:saved && npm --prefix apps/live-viewer run verify"
   },
