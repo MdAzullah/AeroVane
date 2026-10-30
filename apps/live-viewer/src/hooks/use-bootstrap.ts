@@ -87,7 +87,7 @@ export function useBootstrap(): BootstrapResult {
             logDebugWarn('bootstrap', 'No cached dialect available; falling back to bundled dialect', {
               dialectUrl: settings.dialectUrl,
             });
-            dialectName = 'common';
+            dialectName = 'ardupilotmega';
             json = await loadBundledDialect();
           }
         }
@@ -98,7 +98,7 @@ export function useBootstrap(): BootstrapResult {
           json = cached.json;
           dialectName = cached.name;
         } else {
-          dialectName = 'common';
+          dialectName = 'ardupilotmega';
           json = await loadBundledDialect();
         }
       }
