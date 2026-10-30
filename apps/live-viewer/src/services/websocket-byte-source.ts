@@ -13,6 +13,13 @@
 
 import type { ByteCallback, IByteSource } from './byte-source';
 
+/**
+ * A URL that has never accepted a connection gives up after this many attempts
+ * (about 7 s), so a typo or a stopped bridge shows an error. Once connected,
+ * drops are retried indefinitely.
+ */
+const MAX_INITIAL_ATTEMPTS = 3;
+
 export class WebSocketByteSource implements IByteSource {
   private socket: WebSocket | null = null;
   private readonly callbacks = new Set<ByteCallback>();
@@ -24,6 +31,7 @@ export class WebSocketByteSource implements IByteSource {
   private retryCount = 0;
   private generation = 0;
   private lastPacketAt: number | null = null;
+  private everConnected = false;
   private readonly onLifecycle?: (event: WebSocketLifecycleEvent) => void;
 
   constructor(url: string, onLifecycle?: (event: WebSocketLifecycleEvent) => void) {
@@ -67,6 +75,7 @@ export class WebSocketByteSource implements IByteSource {
     socket.onopen = () => {
       if (generation !== this.generation || socket !== this.socket) return;
       this._isConnected = true;
+      this.everConnected = true;
       this.onLifecycle?.({ state: 'connected', retryCount: this.retryCount, lastPacketAt: this.lastPacketAt });
       resolve?.();
       this.clearStableTimer();
@@ -91,6 +100,12 @@ export class WebSocketByteSource implements IByteSource {
       this.clearStableTimer();
       if (this.manuallyDisconnected) return;
       this.retryCount += 1;
+      if (!this.everConnected && this.retryCount >= MAX_INITIAL_ATTEMPTS) {
+        const reason = `Could not reach ${this.url} (is the bridge running?)`;
+        this.onLifecycle?.({ state: 'failed', retryCount: this.retryCount, closeCode: event.code, reason, lastPacketAt: this.lastPacketAt });
+        reject?.(new Error(reason));
+        return;
+      }
       const delayMs = Math.min(10_000, 1_000 * (2 ** Math.min(this.retryCount - 1, 4)));
       this.onLifecycle?.({ state: 'reconnecting', retryCount: this.retryCount, delayMs, closeCode: event.code, reason: event.reason || 'Socket closed', lastPacketAt: this.lastPacketAt });
       this.retryTimer = setTimeout(() => {

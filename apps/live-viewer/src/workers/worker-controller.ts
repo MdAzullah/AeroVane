@@ -1036,7 +1036,10 @@ export class WorkerController {
       componentId: GCS_COMPONENT_ID,
       sequence: this.sendSequence++ & 0xFF,
     });
-    void source.write(frame);
+    // Sends fail while a link reconnects; PARAM/FTP retry on their own timers.
+    source.write(frame).catch(error => {
+      console.warn(`[worker] ${messageName} not sent:`, error instanceof Error ? error.message : error);
+    });
   }
 
   private getVehicleTarget(): { systemId: number; componentId: number } {
