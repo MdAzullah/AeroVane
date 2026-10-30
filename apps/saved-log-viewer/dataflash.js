@@ -20,6 +20,7 @@ const typelen = {
     'i': 4,  // int32_t
     'I': 4,  // uint32_t
     'f': 4,  // float
+    'g': 2,  // float16 (newer ArduPilot)
     'd': 8,  // double
     'n': 4,  // char[4]
     'N': 16, // char[16]
@@ -36,6 +37,16 @@ const typelen = {
     'A': 64  // uint16_t[32]
 };
 
+/** IEEE 754 half precision; without it every later field offset was 2 bytes off. */
+function float16(bits) {
+    const sign = bits & 0x8000 ? -1 : 1;
+    const exponent = (bits >> 10) & 0x1f;
+    const fraction = bits & 0x3ff;
+    if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024);
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
+}
+
 const readfunc = {
     'b': (dv, off) => dv.getInt8(off),
     'B': (dv, off) => dv.getUint8(off),
@@ -44,6 +55,7 @@ const readfunc = {
     'i': (dv, off) => dv.getInt32(off, true),
     'I': (dv, off) => dv.getUint32(off, true),
     'f': (dv, off) => dv.getFloat32(off, true),
+    'g': (dv, off) => float16(dv.getUint16(off, true)),
     'd': (dv, off) => dv.getFloat64(off, true),
     'L': (dv, off) => dv.getInt32(off, true) / 10000000.0,
     'c': (dv, off) => dv.getInt16(off, true) / 100.0,
@@ -154,7 +166,10 @@ class logfile {
                     if (idx + 89 <= len) {
                         try {
                             const msgt = new msgformat(dv, idx + 3);
-                            if (msgt.name) {
+                            const known = this.msgtypes[msgt.type];
+                            // A repeated identical FMT (concatenated logs) must not drop records already indexed.
+                            const repeat = known && known.name === msgt.name && known.fields === msgt.fields && known.columns === msgt.columns;
+                            if (msgt.name && !repeat) {
                                 this.msgtypes[msgt.type] = msgt;
                                 this.msgtype_name_hash[msgt.name] = msgt.type;
                             }
