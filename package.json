@@ -19,7 +19,8 @@
     "ml:build-extract": "NODE_PATH=apps/live-viewer/node_modules npm --prefix apps/live-viewer exec -- esbuild scripts/ml/extract-windows.ts --bundle --platform=node --format=cjs --external:happy-dom --outfile=ml/.build/extract-windows.cjs --log-level=warning",
     "ml:extract": "npm run -s ml:build-extract && NODE_PATH=apps/live-viewer/node_modules node ml/.build/extract-windows.cjs",
     "test:saved": "node --test apps/saved-log-viewer/tests/*.test.mjs",
-    "test": "npm run test:saved && npm --prefix apps/live-viewer test",
+    "test:scripts": "node --test scripts/tests/*.test.mjs",
+    "test": "npm run test:saved && npm run test:scripts && npm --prefix apps/live-viewer test",
     "typecheck": "npm --prefix apps/live-viewer run typecheck",
     "verify": "npm run build:saved-ai && npm run build:saved-map && npm run test:saved && npm --prefix apps/live-viewer run verify"
   },

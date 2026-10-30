@@ -34,7 +34,23 @@ Generate fake telemetry for UI testing and verification:
 npm run bridge -- fakesource:// wsserver://127.0.0.1:9988
 ```
 
-### 4. Command-line Options
+### 4. Who may connect
+
+The WebSocket server only accepts browser pages served from `localhost`,
+`127.0.0.1` or `[::1]` (any port), plus non-browser tools that send no
+`Origin` header. Any other web page open in your browser is refused, so it
+cannot send commands to the vehicle. To open AeroVane from another device
+(for example a tablet on your LAN), allow its address explicitly and listen
+on all interfaces on purpose:
+
+```bash
+npm run bridge -- udpserver://0.0.0.0:14550 wsserver://0.0.0.0:9988 --allow-origin http://192.168.1.20:4173
+```
+
+An empty host (`wsserver://:9988`) means `127.0.0.1`. Frames over 64 KB close
+the connection.
+
+### 5. Command-line Options
 To view all available arguments and endpoint formats:
 ```bash
 npm run bridge -- --help
