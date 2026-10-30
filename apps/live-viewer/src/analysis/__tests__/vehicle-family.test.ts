@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeMavTypeToVehicleFamily } from '../vehicle-family';
+import { isAutopilotHeartbeat, routeMavTypeToVehicleFamily } from '../vehicle-family';
 
 describe('routeMavTypeToVehicleFamily', () => {
   it.each([
@@ -17,4 +17,14 @@ describe('routeMavTypeToVehicleFamily', () => {
     'abstains for unknown or non-vehicle type %s',
     mavType => expect(routeMavTypeToVehicleFamily(mavType)).toBe('unknown'),
   );
+});
+
+describe('isAutopilotHeartbeat', () => {
+  it('accepts flight controllers and rejects components and ground stations', () => {
+    expect(isAutopilotHeartbeat({ type: 2, autopilot: 3 })).toBe(true);
+    expect(isAutopilotHeartbeat({ type: 1, autopilot: 12 })).toBe(true);
+    expect(isAutopilotHeartbeat({ type: 26, autopilot: 8 })).toBe(false);
+    expect(isAutopilotHeartbeat({ type: 18, autopilot: 8 })).toBe(false);
+    expect(isAutopilotHeartbeat({ type: 6, autopilot: 0 })).toBe(false);
+  });
 });

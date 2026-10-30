@@ -53,6 +53,7 @@ import {
   FaultDetectionEngine,
   MavlinkTelemetryNormalizer,
 } from '../analysis';
+import { isAutopilotHeartbeat } from '../analysis/vehicle-family';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -587,7 +588,8 @@ export class WorkerController {
     });
 
     this.pipeline.vehicleTrackUnsub = this.pipeline.service.onMessage(msg => {
-      if (msg.name === 'HEARTBEAT') {
+      // Only a flight controller becomes the PARAM/FTP target, never a gimbal or GCS.
+      if (msg.name === 'HEARTBEAT' && isAutopilotHeartbeat(msg.values)) {
         this.activeVehicle = {
           systemId: msg.systemId,
           componentId: msg.componentId,

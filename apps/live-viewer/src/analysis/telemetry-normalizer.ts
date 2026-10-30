@@ -1,6 +1,6 @@
 import type { MavlinkMessage } from '../mavlink/decoder';
 import type { FlightPhase, TelemetrySample, TelemetrySource, VehicleIdentity } from './types';
-import { routeMavTypeToVehicleFamily } from './vehicle-family';
+import { isAutopilotHeartbeat, routeMavTypeToVehicleFamily } from './vehicle-family';
 
 const MAV_MODE_FLAG_SAFETY_ARMED = 128;
 const MAV_AUTOPILOT_ARDUPILOTMEGA = 3;
@@ -59,6 +59,7 @@ export class MavlinkTelemetryNormalizer {
 
     switch (message.name) {
       case 'HEARTBEAT':
+        if (!isAutopilotHeartbeat(message.values)) return null;
         this.readHeartbeat(message, values, units);
         break;
       case 'AUTOPILOT_VERSION':

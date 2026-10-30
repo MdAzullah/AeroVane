@@ -161,6 +161,17 @@ describe('MavlinkTelemetryNormalizer', () => {
     expect(sample!.availability!['battery.voltage_v']).toBe(false);
   });
 
+  it('ignores heartbeats from gimbals, cameras and ground stations', () => {
+    const normalizer = new MavlinkTelemetryNormalizer();
+    normalizer.normalize(message('HEARTBEAT', { type: 2, autopilot: 3, base_mode: 128, custom_mode: 0, system_status: 4, mavlink_version: 3 }), 1_000);
+    expect(normalizer.getFlightPhase()).toBe('armed');
+    // A gimbal on the same system reports itself unarmed with MAV_AUTOPILOT_INVALID.
+    expect(normalizer.normalize(message('HEARTBEAT', { type: 26, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }), 1_100)).toBeNull();
+    // A GCS heartbeat (MAV_TYPE_GCS) must not change the vehicle either.
+    expect(normalizer.normalize(message('HEARTBEAT', { type: 6, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }, 255), 1_200)).toBeNull();
+    expect(normalizer.getFlightPhase()).toBe('armed');
+  });
+
   it('ignores unsupported messages', () => {
     const normalizer = new MavlinkTelemetryNormalizer();
     expect(normalizer.normalize(message('COMMAND_ACK', { command: 1 }), 1)).toBeNull();
