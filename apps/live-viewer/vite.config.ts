@@ -27,11 +27,6 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: 'aerovane-map-satellite', expiration: { maxEntries: 800, maxAgeSeconds: 2592000 } },
           },
-          {
-            urlPattern: /^https:\/\/(?:[^/]+\.)?basemaps\.cartocdn\.com\//,
-            handler: 'CacheFirst',
-            options: { cacheName: 'aerovane-map-labels', expiration: { maxEntries: 400, maxAgeSeconds: 2592000 } },
-          },
         ],
       },
       manifest: {

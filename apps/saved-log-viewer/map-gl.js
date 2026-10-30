@@ -14,6 +14,8 @@ let localPmtilesUrl = null;
 let localPmtilesName = null;
 
 const MAPTILER_KEY = typeof window !== 'undefined' ? (window.AEROVANE_MAPTILER_KEY || window.SKYFORGE_MAPTILER_KEY || '') : '';
+/** Layers draw up to this zoom; past a source's maxzoom MapLibre stretches its last tiles. */
+const MAX_VIEW_ZOOM = 24;
 const MAP_STYLES = create_map_styles();
 
 function raster_source(tiles, attribution, maxzoom = 20, tileSize = 256) {
@@ -22,34 +24,47 @@ function raster_source(tiles, attribution, maxzoom = 20, tileSize = 256) {
 
 function raster_map(id, tiles, attribution, maxzoom = 20) {
     return { sources: { [id]: raster_source(tiles, attribution, maxzoom) },
-        layers: [{ id, type: 'raster', source: id, minzoom: 0, maxzoom }] };
+        layers: [{ id, type: 'raster', source: id, minzoom: 0, maxzoom: MAX_VIEW_ZOOM }] };
+}
+
+/**
+ * Dark basemap from the light OSM raster: brightness-min above brightness-max
+ * inverts the tiles and a 180° hue turn restores water/park colours.
+ */
+function dark_map(tiles, attribution) {
+    const map = raster_map('dark', tiles, attribution, 19);
+    map.layers[0].paint = { 'raster-brightness-min': 0.92, 'raster-brightness-max': 0.08, 'raster-hue-rotate': 180, 'raster-saturation': -0.35, 'raster-contrast': 0.08 };
+    return map;
 }
 
 function create_map_styles() {
-    const osmAttribution = '© OpenStreetMap contributors © CARTO';
+    // CARTO basemaps now require an API key (tiles render "API KEY REQUIRED");
+    // keyless OpenStreetMap standard tiles and Esri labels replace them.
+    const osmAttribution = '© OpenStreetMap contributors';
     const maptilerAttribution = '© MapTiler © OpenStreetMap contributors';
     const maptiler = style => `https://api.maptiler.com/maps/${style}/256/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
-    const carto = path => ['a', 'b', 'c'].map(host => `https://${host}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}.png`);
+    const osm = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
+    const esriLabels = ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'];
     const topo = ['a', 'b', 'c'].map(host => `https://${host}.tile.opentopomap.org/{z}/{x}/{y}.png`);
     const street = MAPTILER_KEY
         ? raster_map('street', [maptiler('streets-v2')], maptilerAttribution, 20)
-        : raster_map('street', carto('rastertiles/voyager'), osmAttribution, 20);
+        : raster_map('street', osm, osmAttribution, 19);
     const terrain = MAPTILER_KEY
         ? raster_map('terrain', [maptiler('outdoor-v2')], maptilerAttribution, 20)
         : raster_map('terrain', topo, '© OpenStreetMap contributors, SRTM | Map style © OpenTopoMap', 17);
     const dark = MAPTILER_KEY
         ? raster_map('dark', [maptiler('dataviz-dark')], maptilerAttribution, 20)
-        : raster_map('dark', carto('dark_all'), osmAttribution, 20);
+        : dark_map(osm, osmAttribution);
     const satellite = MAPTILER_KEY ? raster_map('satellite', [maptiler('hybrid')], maptilerAttribution, 20) : {
         sources: {
             satellite: raster_source(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], 'Tiles © Esri', 19),
             'satellite-labels': MAPTILER_KEY
                 ? raster_source([maptiler('streets-v2')], maptilerAttribution, 20)
-                : raster_source(carto('rastertiles/voyager_only_labels'), osmAttribution, 20)
+                : raster_source(esriLabels, 'Labels © Esri', 19)
         },
         layers: [
-            { id: 'satellite', type: 'raster', source: 'satellite', minzoom: 0, maxzoom: 19 },
-            { id: 'satellite-labels', type: 'raster', source: 'satellite-labels', minzoom: 0, maxzoom: 20, paint: { 'raster-opacity': .92 } }
+            { id: 'satellite', type: 'raster', source: 'satellite', minzoom: 0, maxzoom: MAX_VIEW_ZOOM },
+            { id: 'satellite-labels', type: 'raster', source: 'satellite-labels', minzoom: 0, maxzoom: MAX_VIEW_ZOOM, paint: { 'raster-opacity': .92 } }
         ]
     };
     return { street, satellite, terrain, dark,

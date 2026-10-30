@@ -67,8 +67,8 @@ Even for very large flight logs (e.g. 500MB+ binaries with millions of telemetry
 3. **Phase 2: Asynchronous Background Safety Analysis** — Safety record extraction and AI rule/ML evaluation run in the background worker. A compact status banner (`🔍 Running safety analysis... X%`) appears unobtrusively at the top of the screen with a live progress bar and an optional "Skip" button. You can freely explore graphs and the map while this runs. Once finished, the safety report seamlessly populates in the **Findings** tab.
 
 ### Offline Maps & PMTiles Support
-- Online map layers (Carto Dark, Satellite, Street) load when connected to the internet.
-- For air-gapped or remote field operations with no internet connectivity, click **Offline PMTiles** on the map toolbar to select a local `.pmtiles` vector/raster basemap. Flight trajectory, takeoff, landing, and fault markers will display over the local basemap offline.
+- Online map layers (Road, Satellite hybrid, Terrain, Dark) load without any API key when connected to the internet: OpenStreetMap, Esri World Imagery and OpenTopoMap.
+- For air-gapped or remote field operations with no internet connectivity, click **Offline PMTiles** on the map toolbar to select a local **raster** `.pmtiles` basemap (PNG, JPEG, WebP or AVIF tiles; vector PMTiles are not supported yet). Flight trajectory, takeoff, landing, and fault markers will display over the local basemap offline.
 
 ## Live Viewer with the built-in simulator
 
