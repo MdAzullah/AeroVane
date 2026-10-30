@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ONLINE_STYLES, isChoiceAvailable, offlineStyle, regionsForTile, styleFor, withTerrain,
+  ONLINE_STYLES, cleanMapJson, isChoiceAvailable, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
   type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -61,8 +61,8 @@ describe('offlineStyle', () => {
 
 describe('styleFor', () => {
   it('uses OpenFreeMap online, Protomaps offline, and falls back to road for satellite offline', () => {
-    expect(styleFor('road', { online: true, manifest: WORLD_ONLY, origin: ORIGIN })).toBe(ONLINE_STYLES.road);
-    expect(styleFor('dark', { online: true, manifest: null, origin: ORIGIN })).toBe(ONLINE_STYLES.dark);
+    expect(styleFor('road', { online: true, manifest: WORLD_ONLY, origin: ORIGIN })).toBe('aerovane-safe://tiles.openfreemap.org/styles/positron');
+    expect(styleFor('dark', { online: true, manifest: null, origin: ORIGIN })).toBe(safeUrl(ONLINE_STYLES.dark));
     const offlineSatellite = styleFor('satellite', { online: false, manifest: WORLD_ONLY, origin: ORIGIN });
     expect(typeof offlineSatellite).toBe('object');
     expect((offlineSatellite as { sprite: string }).sprite).toMatch(/light$/);
@@ -97,5 +97,45 @@ describe('withTerrain', () => {
   it('offline without terrain data leaves the style unchanged', () => {
     const base = offlineStyle('light', WITH_BERLIN, ORIGIN);
     expect(withTerrain(base, { online: false, manifest: WITH_BERLIN, dark: false, origin: ORIGIN })).toBe(base);
+  });
+});
+
+describe('third-party attribution (MapLibre 5 sanitizer bypass, GHSA-jrc7-96c5-q579)', () => {
+  const OPENFREEMAP = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+
+  it('keeps the text and plain https links', () => {
+    const clean = safeAttribution(OPENFREEMAP);
+    expect(clean).toContain('<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>');
+    expect(clean).toContain('© OpenMapTiles');
+    expect(clean).toContain('Data from');
+  });
+
+  it('drops every attribute and element that could run script', () => {
+    for (const attack of [
+      '<details open onload="1" ontoggle="alert(1)">x</details>',
+      '<img src=x onerror=alert(1)>',
+      '<a href="javascript:alert(1)">click</a>',
+      '<a href="https://ok.example" onclick="alert(1)">ok</a>',
+      '<svg><script>alert(1)</script></svg>',
+      '<a href="https://x.example/&quot; onmouseover=&quot;alert(1)">x</a>',
+    ]) {
+      const clean = safeAttribution(attack);
+      expect(clean).not.toMatch(/<(?!a href="https?:\/\/[^"]*" target="_blank" rel="noopener">|\/a>)/);
+      expect(clean).not.toMatch(/\son\w+=/i);
+      expect(clean).not.toContain('javascript:');
+    }
+  });
+
+  it('cleans a style or TileJSON and routes its TileJSON through the safe protocol', () => {
+    const style = cleanMapJson({
+      attribution: '<b onclick="x">Top</b>',
+      sources: {
+        openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '<img src=x onerror=alert(1)>OSM' },
+        shaded: { type: 'raster', tiles: ['https://tiles.openfreemap.org/ne/{z}/{x}/{y}.png'] },
+      },
+    }) as { attribution: string; sources: Record<string, { url?: string; attribution?: string; tiles?: string[] }> };
+    expect(style.attribution).toBe('Top');
+    expect(style.sources.openmaptiles).toMatchObject({ url: 'aerovane-safe://tiles.openfreemap.org/planet', attribution: 'OSM' });
+    expect(style.sources.shaded.tiles).toEqual(['https://tiles.openfreemap.org/ne/{z}/{x}/{y}.png']);
   });
 });

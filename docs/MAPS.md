@@ -85,6 +85,12 @@ build with the same basemap schema (v4), which the bundled style supports.
   elsewhere detail tiles are empty and the world shows through.
 - **Style switches** (`setStyle` with `transformStyle`) carry the flight path,
   markers and hill shading over, so changing map or connection never loses them.
+- **Online styles** load through an `aerovane-safe://` protocol that fetches the
+  real `https://` style and TileJSON and reduces their attribution to text and
+  plain links. MapLibre GL 5's attribution sanitizer can be bypassed
+  ([GHSA-jrc7-96c5-q579](https://github.com/advisories/GHSA-jrc7-96c5-q579), fixed
+  only in 6.4.1), so third-party attribution HTML never reaches it unchecked.
+  Remove this once MapLibre is upgraded to 6.4.1 or later.
 - **Local API** (`/api/maps/estimate`, `/regions`, `/jobs/:id`): changes only
   from this server's own pages (Origin check) with JSON bodies.
 - **Tests:** `npm run test:scripts` (extractor, server, setup);

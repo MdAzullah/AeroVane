@@ -310,6 +310,8 @@ export default function MapView() {
   onMount(() => {
     if (!containerRef) return;
 
+    // The first style may already be online (aerovane-safe://); regions follow once the manifest loads.
+    registerMapProtocols(maplibregl, null);
     map = new maplibregl.Map({
       container: containerRef,
       style: styleFor(shownLayer(), { online: online(), manifest: null }),

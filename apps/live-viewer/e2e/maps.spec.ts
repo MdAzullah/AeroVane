@@ -98,6 +98,8 @@ test.describe('Offline maps', () => {
     await page.route(url => !isLocal(url), route => (unplugged ? route.abort('internetdisconnected') : route.continue()));
     await openLiveMap(page);
     await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('OpenFreeMap', { timeout: 15_000 });
+    // Online attribution went through aerovane-safe:// (only cleaned links carry rel=noopener).
+    await expect(page.locator('.maplibregl-ctrl-attrib a[href="https://openfreemap.org"]')).toHaveAttribute('rel', 'noopener');
     unplugged = true;
     await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); dispatchEvent(new Event('offline')); });
     await expect(page.getByTestId('map-offline-notice')).toBeVisible();

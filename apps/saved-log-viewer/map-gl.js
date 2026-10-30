@@ -149,6 +149,7 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
     if (flightMap) { flightMap.jumpTo({ center: [centerLon, centerLat], zoom }); return flightMap; }
     const api = window.AeroVaneMap || window.AeroVaneMap;
     if (!api) throw new Error('MapLibre runtime did not load.');
+    api.registerMapProtocols(offlineManifest ?? null); // the first style may already be online (aerovane-safe://)
     flightMap = new api.maplibregl.Map({ container: 'map', style: map_style(), center: [centerLon, centerLat], zoom,
         attributionControl: true, cooperativeGestures: false });
     // Laptop trackpads and mouse wheels should zoom immediately while the

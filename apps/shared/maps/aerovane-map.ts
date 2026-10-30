@@ -55,6 +55,13 @@ export const ATTRIBUTION = {
   esri: 'Imagery © Esri — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
 } as const;
 const REGION_PROTOCOL = 'aerovane-regions';
+/**
+ * Third-party styles and TileJSON (OpenFreeMap) load through this protocol so
+ * their attribution HTML is cleaned before MapLibre renders it: MapLibre GL 5's
+ * attribution sanitizer can be bypassed (GHSA-jrc7-96c5-q579, fixed in 6.4.1).
+ */
+const SAFE_PROTOCOL = 'aerovane-safe';
+export const safeUrl = (url: string) => url.replace(/^https:\/\//, `${SAFE_PROTOCOL}://`);
 /** Layers draw up to this zoom; vector tiles stay sharp when overzoomed. */
 const MAX_VIEW_ZOOM = 22;
 
@@ -83,6 +90,41 @@ export function regionsForTile(regions: readonly OfflineRegion[], z: number, x: 
     .sort((a, b) => b.maxzoom - a.maxzoom);
 }
 
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+
+/** Attribution HTML reduced to text and plain http(s) links; everything else is escaped. */
+export function safeAttribution(html: string): string {
+  if (typeof DOMParser === 'undefined') return escapeHtml(html.replace(/<[^>]*>/g, ''));
+  // DOMParser documents are inert: nothing in them loads or runs.
+  const body = new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html').body;
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent ?? '');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const element = node as Element;
+    if (['SCRIPT', 'STYLE', 'TEMPLATE'].includes(element.tagName)) return '';
+    const inner = Array.from(element.childNodes, walk).join('');
+    const href = element.tagName === 'A' ? element.getAttribute('href') ?? '' : '';
+    return /^https?:\/\/[^\s"'<>]+$/i.test(href) ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>` : inner;
+  };
+  return walk(body);
+}
+
+/** Cleans the attribution in a style or TileJSON and routes its TileJSON sources through aerovane-safe://. */
+export function cleanMapJson(json: unknown): unknown {
+  if (!json || typeof json !== 'object') return json;
+  const clean = (item: Record<string, unknown>) => {
+    if (typeof item.attribution === 'string') item.attribution = safeAttribution(item.attribution);
+  };
+  const map = json as Record<string, unknown>;
+  clean(map);
+  for (const source of Object.values((map.sources ?? {}) as Record<string, Record<string, unknown>>)) {
+    if (!source || typeof source !== 'object') continue;
+    clean(source);
+    if (typeof source.url === 'string') source.url = safeUrl(source.url);
+  }
+  return json;
+}
+
 interface MapLibreLike {
   addProtocol(name: string, handler: (params: { url: string }, abort: AbortController) => Promise<{ data: unknown }>): void;
   removeProtocol?(name: string): void;
@@ -91,8 +133,9 @@ interface MapLibreLike {
 let registered: { regions: OfflineRegion[]; archives: Map<string, PMTiles> } | undefined;
 
 /**
- * Registers pmtiles:// (the world archive) and aerovane-regions:// (downloaded
- * regions). Call again after the manifest changes (a new region was downloaded).
+ * Registers pmtiles:// (the world archive), aerovane-regions:// (downloaded
+ * regions) and aerovane-safe:// (online styles). Call before creating the map,
+ * and again after the manifest changes (a new region was downloaded).
  */
 export function registerMapProtocols(maplibre: MapLibreLike, manifest: OfflineManifest | null, origin = location.origin): void {
   if (!registered) {
@@ -113,6 +156,11 @@ export function registerMapProtocols(maplibre: MapLibreLike, manifest: OfflineMa
       }
       // No region covers this tile: an empty tile lets the world layer show through.
       return { data: new Uint8Array() };
+    });
+    maplibre.addProtocol(SAFE_PROTOCOL, async (params, abort) => {
+      const response = await fetch(params.url.replace(`${SAFE_PROTOCOL}://`, 'https://'), { signal: abort.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
+      return { data: cleanMapJson(await response.json()) };
     });
     registered = { regions: [], archives: new Map() };
   }
@@ -182,7 +230,7 @@ export function emptyStyle(dark: boolean): StyleSpecification {
  * style URL; MapLibre fetches it (fonts, sprites and tiles included).
  */
 export function styleFor(choice: MapChoice, { online, manifest, origin = location.origin }: { online: boolean; manifest: OfflineManifest | null; origin?: string }): StyleSpecification | string {
-  if (online) return choice === 'satellite' ? satelliteStyle() : ONLINE_STYLES[choice];
+  if (online) return choice === 'satellite' ? satelliteStyle() : safeUrl(ONLINE_STYLES[choice]);
   const flavor = choice === 'dark' ? 'dark' : 'light';
   return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === 'dark');
 }
