@@ -74,3 +74,25 @@ AeroVane integrates and builds upon exceptional open-source projects. We gratefu
 - **Dataset**: [https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset](https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset)
 - **License**: Creative Commons Attribution 4.0 International (CC BY 4.0), as declared on the dataset card (see `ml/LICENSE_AUDIT.md`)
 - **Use**: Reviewed flight windows used to train and evaluate the embedded `aerovane-real-anomaly-2.0.0` model.
+
+---
+
+### 11. PX4 Flight Review public logs
+- **Source**: [https://review.px4.io](https://review.px4.io/browse), published by the PX4 community (Dronecode Foundation)
+- **License**: "CC-BY PX4", as stated in the PX4 documentation on [statistical flight-log analysis](https://docs.px4.io/main/en/dev_log/flight_log_analysis_statistical), which permits public logs for statistical analysis and machine learning. Written confirmation of the exact CC-BY version was requested from the PX4 maintainers.
+- **Use**: 429 public flight logs used as normal-flight data for the v2 fault models (`ml/pipeline`). Flight data © PX4 Flight Review contributors.
+
+---
+
+### 12. ALFA (AirLab Failure and Anomaly) dataset
+- **Creators**: Azarakhsh Keipour, Mohammadreza Mousaei and Sebastian Scherer (Carnegie Mellon University AirLab)
+- **Dataset**: [https://doi.org/10.1184/R1/12707963](https://doi.org/10.1184/R1/12707963)
+- **License**: Creative Commons Attribution 4.0 International (CC BY 4.0), per the KiltHub record
+- **Use**: 20 labelled fixed-wing flights (engine and control-surface failures) for the v2 fault models.
+
+---
+
+### 13. PinPoint VTOL flight logs
+- **Dataset**: [https://zenodo.org/records/22671839](https://zenodo.org/records/22671839)
+- **License**: Creative Commons Attribution 4.0 International (CC BY 4.0)
+- **Use**: 2 real VTOL flights used for parser tests and as normal-flight data.
