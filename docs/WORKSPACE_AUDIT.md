@@ -87,5 +87,5 @@ build plugin); repo root 1 critical (maplibre-gl, mitigated as S3).
   has no labelled battery faults (synthetic tests cover detection).
 - PX4 logs can interleave an empty second battery (0 V, -1 A); the live
   normalizer does not pick one battery instance.
-- Startup GitHub dialect fetch, online Dark map contrast, untracked `ml/.build/`
+- Startup GitHub dialect fetch, untracked `ml/.build/`
   and the test region in `maps/`: separate decisions.

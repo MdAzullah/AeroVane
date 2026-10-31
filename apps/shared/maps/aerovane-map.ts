@@ -2,9 +2,11 @@
  * One map setup for both AeroVane viewers (MapLibre GL).
  *
  *            online                         offline
- *  road      OpenFreeMap "positron"         Protomaps light  (world + regions)
- *  dark      OpenFreeMap "dark"             Protomaps dark   (world + regions)
- *  satellite Esri World Imagery + labels    not available -> road
+ *  map       OpenFreeMap "liberty"          Protomaps        (world + regions)
+ *  satellite Esri World Imagery + labels    not available -> map
+ *
+ * Both "map" styles use one Google-like palette (GOOGLE_COLORS), so the map
+ * looks the same online and offline.
  *
  * Offline data lives in the local server's /maps/ folder (npm run maps:setup,
  * npm run maps:download): world.pmtiles (zoom 0-6) plus region archives (zoom
@@ -18,11 +20,11 @@
  * layers hide the coarse world; elsewhere detail tiles are empty and the world
  * shows through.
  */
-import { layers, namedFlavor } from '@protomaps/basemaps';
+import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { PMTiles, Protocol } from 'pmtiles';
 
-export type MapChoice = 'road' | 'dark' | 'satellite';
+export type MapChoice = 'map' | 'satellite';
 
 export interface OfflineRegion {
   id: string;
@@ -42,10 +44,17 @@ export interface OfflineManifest {
   regions: OfflineRegion[];
 }
 
-export const ONLINE_STYLES: Record<Exclude<MapChoice, 'satellite'>, string> = {
-  road: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
+export const ONLINE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+
+/** Google-like colours, shared by the online and offline map. */
+export const GOOGLE_COLORS = {
+  land: '#f1f3f4', urban: '#e8eaed', park: '#c5e8c5', wood: '#b7dfb0', grass: '#cfeccb', farmland: '#e4f1d9',
+  water: '#9fd3f5', sand: '#f6efd9', hospital: '#f9e1e1', school: '#f2eedc', industrial: '#ebe8e3',
+  aerodrome: '#e2e5ea', runway: '#cfd3d9', building: '#e2e0dc', buildingOutline: '#d3d0cb',
+  minor: '#ffffff', minorCasing: '#dadce0', major: '#ffffff', majorCasing: '#c7cbd1', trunk: '#fde9a8',
+  highway: '#fcd770', highwayCasing: '#e9b44c', rail: '#bcc0c6', boundary: '#9aa0a6',
+  roadLabel: '#5f6368', placeLabel: '#202124', waterLabel: '#3b78b5', halo: '#ffffff',
+} as const;
 const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const ESRI_LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const TERRAIN_ONLINE = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -160,15 +169,85 @@ export function registerMapProtocols(maplibre: MapLibreLike, manifest: OfflineMa
     maplibre.addProtocol(SAFE_PROTOCOL, async (params, abort) => {
       const response = await fetch(params.url.replace(`${SAFE_PROTOCOL}://`, 'https://'), { signal: abort.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
-      return { data: cleanMapJson(await response.json()) };
+      return { data: googleLook(cleanMapJson(await response.json()) as Parameters<typeof googleLook>[0]) };
     });
     registered = { regions: [], archives: new Map() };
   }
   registered.regions = manifest?.regions ?? [];
 }
 
-function protomapsLayers(source: string, flavor: 'light' | 'dark'): LayerSpecification[] {
-  return layers(source, namedFlavor(flavor), { lang: 'en' }).map(layer => ({
+const C = GOOGLE_COLORS;
+const LIGHT = namedFlavor('light');
+/** The Protomaps "light" flavour recoloured with GOOGLE_COLORS. */
+const GOOGLE_FLAVOR: Flavor = {
+  ...LIGHT,
+  background: C.land, earth: C.land, park_a: C.park, park_b: C.park, hospital: C.hospital, industrial: C.industrial,
+  school: C.school, wood_a: C.wood, wood_b: C.wood, pedestrian: '#eef0f2', scrub_a: C.grass, scrub_b: C.grass,
+  sand: C.sand, beach: C.sand, aerodrome: C.aerodrome, runway: C.runway, water: C.water, zoo: C.park,
+  military: C.industrial, buildings: C.building,
+  minor_service_casing: C.minorCasing, minor_casing: C.minorCasing, link_casing: C.majorCasing,
+  major_casing_early: C.majorCasing, major_casing_late: C.majorCasing,
+  highway_casing_early: C.highwayCasing, highway_casing_late: C.highwayCasing,
+  other: C.minor, minor_service: C.minor, minor_a: C.minor, minor_b: C.minor, link: C.major, major: C.trunk, highway: C.highway,
+  bridges_other_casing: C.minorCasing, bridges_minor_casing: C.minorCasing, bridges_link_casing: C.majorCasing,
+  bridges_major_casing: C.majorCasing, bridges_highway_casing: C.highwayCasing,
+  bridges_other: C.minor, bridges_minor: C.minor, bridges_link: C.major, bridges_major: C.trunk, bridges_highway: C.highway,
+  railway: C.rail, boundaries: C.boundary,
+  roads_label_minor: C.roadLabel, roads_label_minor_halo: C.halo, roads_label_major: C.roadLabel, roads_label_major_halo: C.halo,
+  ocean_label: C.waterLabel, city_label: C.placeLabel, city_label_halo: C.halo, subplace_label: C.roadLabel,
+  subplace_label_halo: C.halo, state_label: C.boundary, state_label_halo: C.halo, country_label: C.roadLabel,
+  address_label: C.roadLabel, address_label_halo: C.halo,
+  landcover: { ...LIGHT.landcover!, forest: C.wood, grassland: C.grass, farmland: C.farmland, scrub: C.grass, urban_area: C.urban, barren: C.sand },
+};
+
+/** OpenFreeMap "liberty" layer ids -> paint changes for the GOOGLE_COLORS look (first match for the layer's type wins). */
+const ONLINE_RECOLOR: Array<[RegExp, Record<string, string>]> = [
+  [/^background$/, { 'background-color': C.land }],
+  [/^park$/, { 'fill-color': C.park, 'fill-outline-color': C.park }],
+  [/^park_outline$/, { 'line-color': C.park }],
+  [/^landuse_residential$/, { 'fill-color': C.urban }],
+  [/^landcover_wood$/, { 'fill-color': C.wood }],
+  [/^(landcover_grass|landuse_pitch|landuse_track|landuse_cemetery)$/, { 'fill-color': C.grass }],
+  [/^landuse_hospital$/, { 'fill-color': C.hospital }],
+  [/^landuse_school$/, { 'fill-color': C.school }],
+  [/^landcover_sand$/, { 'fill-color': C.sand }],
+  [/^water$/, { 'fill-color': C.water }],
+  [/^waterway_/, { 'line-color': C.water }],
+  [/^aeroway_fill$/, { 'fill-color': C.aerodrome }],
+  [/^aeroway_(runway|taxiway)$/, { 'line-color': C.runway }],
+  [/motorway.*casing$/, { 'line-color': C.highwayCasing }],
+  [/(link|trunk_primary|secondary_tertiary)_casing$/, { 'line-color': C.majorCasing }],
+  [/(street|minor|service_track)_casing$/, { 'line-color': C.minorCasing }],
+  [/^(road|bridge|tunnel)_motorway(_link)?$/, { 'line-color': C.highway }],
+  [/^(road|bridge|tunnel)_trunk_primary$/, { 'line-color': C.trunk }],
+  [/^(road|bridge|tunnel)_(secondary_tertiary|link|minor|street|service_track)$/, { 'line-color': C.major }],
+  [/_rail(_hatching)?$/, { 'line-color': C.rail }],
+  [/^building$/, { 'fill-color': C.building, 'fill-outline-color': C.buildingOutline }],
+  [/^boundary_/, { 'line-color': C.boundary }],
+  [/^highway-name-/, { 'text-color': C.roadLabel, 'text-halo-color': C.halo }],
+  [/^water_name_|^waterway_line_label$/, { 'text-color': C.waterLabel }],
+  [/^label_/, { 'text-color': C.placeLabel, 'text-halo-color': C.halo }],
+];
+
+/**
+ * Gives an OpenFreeMap style the GOOGLE_COLORS look. 3D buildings are dropped:
+ * a flat map like Google's, and less work for the GPU.
+ */
+export function googleLook(style: { layers?: Array<{ id: string; type?: string; paint?: Record<string, unknown> }> }) {
+  if (!Array.isArray(style.layers)) return style;
+  style.layers = style.layers.filter(layer => layer.id !== 'building-3d');
+  for (const layer of style.layers) {
+    // Only properties of the layer's own type: a wrong one makes MapLibre reject the whole style.
+    const prefix = layer.type === 'symbol' ? 'text-' : `${layer.type}-`;
+    const valid = (patch: Record<string, string>) => Object.entries(patch).filter(([property]) => property.startsWith(prefix));
+    const rule = ONLINE_RECOLOR.find(([pattern, patch]) => pattern.test(layer.id) && valid(patch).length);
+    if (rule) layer.paint = { ...layer.paint, ...Object.fromEntries(valid(rule[1])) };
+  }
+  return style;
+}
+
+function protomapsLayers(source: string): LayerSpecification[] {
+  return layers(source, GOOGLE_FLAVOR, { lang: 'en' }).map(layer => ({
     ...layer,
     id: `${source}-${layer.id}`,
     maxzoom: MAX_VIEW_ZOOM,
@@ -176,13 +255,13 @@ function protomapsLayers(source: string, flavor: 'light' | 'dark'): LayerSpecifi
 }
 
 /** The offline vector style: world archive, plus downloaded regions drawn on top. */
-export function offlineStyle(flavor: 'light' | 'dark', manifest: OfflineManifest, origin = location.origin): StyleSpecification {
+export function offlineStyle(manifest: OfflineManifest, origin = location.origin): StyleSpecification {
   const regions = manifest.regions ?? [];
   const detailMax = Math.max(0, ...regions.map(region => region.maxzoom));
   const style: StyleSpecification = {
     version: 8,
     glyphs: `${origin}/maps/assets/fonts/{fontstack}/{range}.pbf`,
-    sprite: `${origin}/maps/assets/sprites/v4/${flavor}`,
+    sprite: `${origin}/maps/assets/sprites/v4/light`,
     sources: {
       world: {
         type: 'vector',
@@ -190,7 +269,7 @@ export function offlineStyle(flavor: 'light' | 'dark', manifest: OfflineManifest
         attribution: ATTRIBUTION.protomaps,
       },
     },
-    layers: protomapsLayers('world', flavor),
+    layers: protomapsLayers('world'),
   };
   if (regions.length) {
     style.sources.detail = {
@@ -201,7 +280,7 @@ export function offlineStyle(flavor: 'light' | 'dark', manifest: OfflineManifest
       attribution: ATTRIBUTION.protomaps,
     };
     // Detail starts above the world's own zoom range, so it never duplicates world tiles.
-    style.layers.push(...protomapsLayers('detail', flavor).filter(layer => layer.type !== 'background'));
+    style.layers.push(...protomapsLayers('detail').filter(layer => layer.type !== 'background'));
   }
   return style;
 }
@@ -221,18 +300,17 @@ export function satelliteStyle(): StyleSpecification {
 }
 
 /** Fallback when no offline map is installed and the network is down. */
-export function emptyStyle(dark: boolean): StyleSpecification {
-  return { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': dark ? '#0b1721' : '#e9edf0' } }] };
+export function emptyStyle(): StyleSpecification {
+  return { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': GOOGLE_COLORS.land } }] };
 }
 
 /**
- * The style for a choice and situation. Online road/dark return an OpenFreeMap
- * style URL; MapLibre fetches it (fonts, sprites and tiles included).
+ * The style for a choice and situation. Online "map" returns the OpenFreeMap
+ * style URL (via aerovane-safe://); MapLibre fetches it (fonts, sprites and tiles included).
  */
 export function styleFor(choice: MapChoice, { online, manifest, origin = location.origin }: { online: boolean; manifest: OfflineManifest | null; origin?: string }): StyleSpecification | string {
-  if (online) return choice === 'satellite' ? satelliteStyle() : safeUrl(ONLINE_STYLES[choice]);
-  const flavor = choice === 'dark' ? 'dark' : 'light';
-  return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === 'dark');
+  if (online) return choice === 'satellite' ? satelliteStyle() : safeUrl(ONLINE_STYLE);
+  return manifest ? offlineStyle(manifest, origin) : emptyStyle();
 }
 
 /**
@@ -273,6 +351,18 @@ export function withTerrain(style: StyleSpecification, { online, manifest, dark,
   };
 }
 
+/** Tile caches of earlier versions: CARTO (now answers "API key required") and Esri (no offline use allowed). */
+const RETIRED_CACHES = ['aerovane-map-labels', 'aerovane-map-satellite'];
+export async function removeRetiredMapCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  await Promise.all(RETIRED_CACHES.map(name => caches.delete(name).catch(() => false)));
+}
+
+/** Old saved choices ('road', 'dark', 'street', 'hybrid', ...) mapped to today's. */
+export function migrateMapChoice(value: unknown): MapChoice {
+  return value === 'satellite' || value === 'hybrid' ? 'satellite' : 'map';
+}
+
 /** Whether a choice can be shown right now (satellite needs the internet). */
 export function isChoiceAvailable(choice: MapChoice, online: boolean): boolean {
   return choice !== 'satellite' || online;
@@ -282,7 +372,7 @@ export function isChoiceAvailable(choice: MapChoice, online: boolean): boolean {
  * Online means the map service answers, not just navigator.onLine (which stays
  * true on Wi-Fi without internet). Probes at most every 30 s.
  */
-export function watchConnectivity(onChange: (online: boolean) => void, { probeUrl = ONLINE_STYLES.road, intervalMs = 30_000 } = {}): { stop: () => void; recheck: () => void } {
+export function watchConnectivity(onChange: (online: boolean) => void, { probeUrl = ONLINE_STYLE, intervalMs = 30_000 } = {}): { stop: () => void; recheck: () => void } {
   let current: boolean | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;

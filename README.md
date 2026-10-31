@@ -67,7 +67,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
   1. **Phase 1 – instant view.** The worker decodes the log and unlocks charts, signal explorer, and map within seconds.
   2. **Phase 2 – background safety analysis.** Deep diagnostics run off the main thread behind a sticky progress banner (*Running safety analysis… X%*), which you can skip at any time.
 - **Synchronized multi-axis charts** ([Plotly.js](https://plotly.com/javascript/)) for attitude, altitude, battery, vibration, motor outputs, and any custom signal.
-- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with Road, Dark and Satellite maps and terrain shading. Works offline from local [PMTiles](https://docs.protomaps.com/pmtiles/) files; download the areas you fly in from the map ([Maps guide](docs/MAPS.md)).
+- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with a Google-style street map and Satellite, plus terrain shading. Works offline from local [PMTiles](https://docs.protomaps.com/pmtiles/) files; download the areas you fly in from the map ([Maps guide](docs/MAPS.md)).
 - **Flight overview**: duration, distance, altitude delta, and velocity statistics.
 - **Safety findings** reuse the Live Viewer's fault-detection engine, so live and post-flight results stay consistent.
 

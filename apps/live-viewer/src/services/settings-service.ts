@@ -5,6 +5,7 @@
  * Grid layout positions remain in a separate key owned by TelemetryView.
  */
 
+import { migrateMapChoice, type MapChoice } from '../../../shared/maps/aerovane-map';
 import { get, set, del } from 'idb-keyval';
 import type { BaudRate } from './webserial-byte-source';
 import { DEFAULT_BAUD_RATE } from './webserial-byte-source';
@@ -15,13 +16,10 @@ const LEGACY_SETTINGS_KEY = 'aerovane-settings-v1';
 const PRE_LEGACY_SETTINGS_KEY = 'mavdeck-settings-v1';
 
 /** Same choices as the Log Analyser (apps/shared/maps). Offline maps follow the connection by themselves. */
-export type MapLayerType = 'road' | 'dark' | 'satellite';
+export type MapLayerType = MapChoice;
 
-/** Settings saved before 2026-10-30 used Leaflet layer names. */
-export function migrateMapLayer(value: unknown): MapLayerType {
-  if (value === 'road' || value === 'dark' || value === 'satellite') return value;
-  return value === 'hybrid' ? 'satellite' : 'road';
-}
+/** Older settings used 'road', 'dark' or Leaflet layer names. */
+export const migrateMapLayer = migrateMapChoice;
 
 export interface AeroVaneSettings {
   activeTab: string;
@@ -69,7 +67,7 @@ export const DEFAULT_SETTINGS: AeroVaneSettings = {
   mapShowPath: true,
   mapTerrain: false,
   mapTrailLength: 500,
-  mapLayer: 'road',
+  mapLayer: 'map',
   mapZoom: 15,
   mapCenterLat: 34.0522,
   mapCenterLon: -118.2437,

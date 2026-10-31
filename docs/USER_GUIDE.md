@@ -67,7 +67,7 @@ Even for very large flight logs (e.g. 500MB+ binaries with millions of telemetry
 3. **Phase 2: Asynchronous Background Safety Analysis** — Safety record extraction and AI rule/ML evaluation run in the background worker. A compact status banner (`🔍 Running safety analysis... X%`) appears unobtrusively at the top of the screen with a live progress bar and an optional "Skip" button. You can freely explore graphs and the map while this runs. Once finished, the safety report seamlessly populates in the **Findings** tab.
 
 ### Maps online and offline
-- Maps need no account or API key. Online they come from OpenFreeMap (Road, Dark) and Esri (Satellite); offline from map files on this computer. The viewers switch by themselves when the connection drops or returns, keeping the flight path and markers.
+- Maps need no account or API key. Online they come from OpenFreeMap (Map) and Esri (Satellite); offline from map files on this computer. The viewers switch by themselves when the connection drops or returns, keeping the flight path and markers.
 - Run `npm run maps:setup` once to install the offline world map (≈ 45 MB).
 - For street-level detail where you fly, press **Download area**, drag a box over the area, check the size and press **Download** (or `npm run maps:download`). Tick **Include terrain** for hill shading offline.
 - Satellite imagery is online only. Details, commands and licences: **[Maps guide](MAPS.md)**.

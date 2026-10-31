@@ -6,14 +6,22 @@ API key**, works **online and offline**, and switches between the two on its own
 
 | Map | Online | Offline |
 |---|---|---|
-| **Road** | OpenFreeMap "Positron" | Protomaps light: world map + your downloaded areas |
-| **Dark** | OpenFreeMap "Dark" | Protomaps dark: world map + your downloaded areas |
-| **Satellite** | Esri World Imagery + labels | not available (greyed out; Road is shown) |
+| **Map** | OpenFreeMap "Liberty" | Protomaps: world map + your downloaded areas |
+| **Satellite** | Esri World Imagery + labels | not available (greyed out; Map is shown) |
 | **Terrain** (switch) | Mapterhorn hill shading everywhere | in areas downloaded with terrain |
 
 "Online" means the map service actually answers, not just that the computer is
 on a network: the viewers probe it every 30 s, and at once after a run of
 failed tiles, so a Wi-Fi network without internet still counts as offline.
+Until the first answer the downloaded map is shown, so it appears at once.
+
+**Map** has a Google-Maps-like look (grey land, white streets, yellow main
+roads and highways, green parks, blue water), the same online and offline: one
+palette, `GOOGLE_COLORS` in `apps/shared/maps/aerovane-map.ts`, colours both
+styles. Google's own map cannot be used: it needs an API key and billing, and
+its terms forbid offline use. There is no satellite imagery that is both free
+and allowed offline at drone detail (free Sentinel-2 is 10 m per pixel), so
+Satellite stays online only.
 
 ## One-time setup
 
@@ -104,10 +112,10 @@ All sources below are used without an API key. Attribution is shown on the map.
 
 | Source | Used for | Licence / terms |
 |---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All road/dark map data | ODbL; attribution required |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All street map data | ODbL; attribution required |
 | [Protomaps](https://protomaps.com) basemap builds | Offline map tiles | ODbL produced work; [`@protomaps/basemaps`](https://github.com/protomaps/basemaps) style: BSD-3 code, CC0 design |
 | Protomaps [basemaps-assets](https://github.com/protomaps/basemaps-assets) | Offline fonts, icons | Noto fonts: SIL OFL; icons: MIT |
-| [OpenFreeMap](https://openfreemap.org/tos/) | Online road/dark maps | Free, no key, no request limit, commercial use allowed; attribution required. Only tiles you viewed are cached; offline areas come from Protomaps instead. |
+| [OpenFreeMap](https://openfreemap.org/tos/) | Online street map | Free, no key, no request limit, commercial use allowed; attribution required. Only tiles you viewed are cached; offline areas come from Protomaps instead. |
 | [Mapterhorn](https://mapterhorn.com/attribution) | Terrain (hill shading) | Per-source licences (CC BY, CC0, OGL, public domain, Copernicus); attribution page linked on the map |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellite (online only) | Esri Master License Agreement. Not cached or stored offline. **Before commercial use, check Esri's terms**: keyless use outside Esri products may require an ArcGIS subscription. |
 

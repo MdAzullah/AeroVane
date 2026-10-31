@@ -308,11 +308,11 @@
             const e2 = t2 * t2, n2 = e2 * t2;
             return 4 * (t2 < 0.5 ? n2 : 3 * (t2 - e2) + n2 - 0.75);
           }
-          function C3(t2, e2, n2, r3) {
+          function C4(t2, e2, n2, r3) {
             const i3 = new a(t2, e2, n2, r3);
             return (t3) => i3.solve(t3);
           }
-          const V2 = C3(0.25, 0.1, 0.25, 1);
+          const V2 = C4(0.25, 0.1, 0.25, 1);
           function L2(t2, e2, n2) {
             return Math.min(n2, Math.max(e2, t2));
           }
@@ -11373,13 +11373,13 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
               (o3.textFitWidth || o3.textFitHeight) && (c3 = dp(t2)), x4 = Ay(h4, 0, e3[0]), b4 = Ay(p3, 0, e3[1]), v3 = Ay(h4, e3[0], e3[2]), w3 = Ay(p3, e3[1], e3[3]), _4 = e3[0] - x4, A4 = e3[1] - b4, S3 = n2 - v3, M4 = r4 - w3;
             }
             const k3 = c3.x1, I3 = c3.y1, E3 = c3.x2 - k3, T4 = c3.y2 - I3, F3 = (t3, i4, s4, l4) => {
-              const u4 = ky(t3.stretch - x4, v3, E3, k3), c4 = Iy(t3.fixed - _4, S3, t3.stretch, d4), h5 = ky(i4.stretch - b4, w3, T4, I3), p4 = Iy(i4.fixed - A4, M4, i4.stretch, y4), f4 = ky(s4.stretch - x4, v3, E3, k3), m4 = Iy(s4.fixed - _4, S3, s4.stretch, d4), g4 = ky(l4.stretch - b4, w3, T4, I3), F4 = Iy(l4.fixed - A4, M4, l4.stretch, y4), P3 = new n(u4, h5), D4 = new n(f4, h5), z3 = new n(f4, g4), B3 = new n(u4, g4), C4 = new n(c4 / a2, p4 / a2), V3 = new n(m4 / a2, F4 / a2), L3 = e2 * Math.PI / 180;
+              const u4 = ky(t3.stretch - x4, v3, E3, k3), c4 = Iy(t3.fixed - _4, S3, t3.stretch, d4), h5 = ky(i4.stretch - b4, w3, T4, I3), p4 = Iy(i4.fixed - A4, M4, i4.stretch, y4), f4 = ky(s4.stretch - x4, v3, E3, k3), m4 = Iy(s4.fixed - _4, S3, s4.stretch, d4), g4 = ky(l4.stretch - b4, w3, T4, I3), F4 = Iy(l4.fixed - A4, M4, l4.stretch, y4), P3 = new n(u4, h5), D4 = new n(f4, h5), z3 = new n(f4, g4), B3 = new n(u4, g4), C5 = new n(c4 / a2, p4 / a2), V3 = new n(m4 / a2, F4 / a2), L3 = e2 * Math.PI / 180;
               if (L3) {
                 const t4 = Math.sin(L3), e3 = Math.cos(L3), n2 = [e3, -t4, t4, e3];
                 P3._matMult(n2), D4._matMult(n2), B3._matMult(n2), z3._matMult(n2);
               }
               const O3 = t3.stretch + t3.fixed, $2 = i4.stretch + i4.fixed;
-              return { tl: P3, tr: D4, bl: B3, br: z3, tex: { x: o3.paddedRect.x + 1 + O3, y: o3.paddedRect.y + 1 + $2, w: s4.stretch + s4.fixed - O3, h: l4.stretch + l4.fixed - $2 }, writingMode: void 0, glyphOffset: [0, 0], sectionIndex: 0, pixelOffsetTL: C4, pixelOffsetBR: V3, minFontScaleX: S3 / a2 / E3, minFontScaleY: M4 / a2 / T4, isSDF: r3 };
+              return { tl: P3, tr: D4, bl: B3, br: z3, tex: { x: o3.paddedRect.x + 1 + O3, y: o3.paddedRect.y + 1 + $2, w: s4.stretch + s4.fixed - O3, h: l4.stretch + l4.fixed - $2 }, writingMode: void 0, glyphOffset: [0, 0], sectionIndex: 0, pixelOffsetTL: C5, pixelOffsetBR: V3, minFontScaleX: S3 / a2 / E3, minFontScaleY: M4 / a2 / T4, isSDF: r3 };
             };
             if (i3 && (o3.stretchX || o3.stretchY)) {
               const t3 = My(h4, m3, d4), e3 = My(p3, g3, y4);
@@ -11616,7 +11616,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
             const D4 = h4 ? p3.line.getGranularityForZoomLevel(h4.z) : 1, z3 = (l4, p4) => {
               p4.x < 0 || p4.x >= T3 || p4.y < 0 || p4.y >= T3 || (function(e3, n3, r4, i4, s4, o4, a3, l5, u4, c4, h5, p5, f4, d5, y5, m4, g4, x5, v4, b5, w4, _5, S4, A5, M5) {
                 const k4 = e3.addToLineVertexArray(n3, r4);
-                let I4, E4, T4, F4, P4 = 0, D5 = 0, z4 = 0, B3 = 0, C4 = -1, V3 = -1;
+                let I4, E4, T4, F4, P4 = 0, D5 = 0, z4 = 0, B3 = 0, C5 = -1, V3 = -1;
                 const L3 = {};
                 let O3 = ba("");
                 if (e3.allowVerticalPlacement && i4.vertical) {
@@ -11628,7 +11628,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                   E4 = new Ey(u4, n3, c4, h5, p5, s4, g4, x5, false, r5), P4 = 4 * o5.length;
                   const d6 = e3.iconSizeData;
                   let y6 = null;
-                  "source" === d6.kind ? (y6 = [mp * l5.layout.get("icon-size").evaluate(w4, {})], y6[0] > gp && G2(`${e3.layerIds[0]}: Value for "icon-size" is >= 255. Reduce your "icon-size".`)) : "composite" === d6.kind && (y6 = [mp * _5.compositeIconSizes[0].evaluate(w4, {}, A5), mp * _5.compositeIconSizes[1].evaluate(w4, {}, A5)], (y6[0] > gp || y6[1] > gp) && G2(`${e3.layerIds[0]}: Value for "icon-size" is >= 255. Reduce your "icon-size".`)), e3.addSymbols(e3.icon, o5, y6, b5, v4, w4, t.ax.none, n3, k4.lineStartIndex, k4.lineLength, -1, A5), C4 = e3.icon.placedSymbolArray.length - 1, f5 && (D5 = 4 * f5.length, e3.addSymbols(e3.icon, f5, y6, b5, v4, w4, t.ax.vertical, n3, k4.lineStartIndex, k4.lineLength, -1, A5), V3 = e3.icon.placedSymbolArray.length - 1);
+                  "source" === d6.kind ? (y6 = [mp * l5.layout.get("icon-size").evaluate(w4, {})], y6[0] > gp && G2(`${e3.layerIds[0]}: Value for "icon-size" is >= 255. Reduce your "icon-size".`)) : "composite" === d6.kind && (y6 = [mp * _5.compositeIconSizes[0].evaluate(w4, {}, A5), mp * _5.compositeIconSizes[1].evaluate(w4, {}, A5)], (y6[0] > gp || y6[1] > gp) && G2(`${e3.layerIds[0]}: Value for "icon-size" is >= 255. Reduce your "icon-size".`)), e3.addSymbols(e3.icon, o5, y6, b5, v4, w4, t.ax.none, n3, k4.lineStartIndex, k4.lineLength, -1, A5), C5 = e3.icon.placedSymbolArray.length - 1, f5 && (D5 = 4 * f5.length, e3.addSymbols(e3.icon, f5, y6, b5, v4, w4, t.ax.vertical, n3, k4.lineStartIndex, k4.lineLength, -1, A5), V3 = e3.icon.placedSymbolArray.length - 1);
                 }
                 const $2 = Object.keys(i4.horizontal);
                 for (const r5 of $2) {
@@ -11639,7 +11639,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                     I4 = new Ey(u4, n3, c4, h5, p5, s5, f4, d5, y5, t2);
                   }
                   const a4 = 1 === s5.positionedLines.length;
-                  if (z4 += $y(e3, n3, s5, o4, l5, y5, w4, m4, k4, i4.vertical ? t.ax.horizontal : t.ax.horizontalOnly, a4 ? $2 : [r5], L3, C4, _5, A5), a4) break;
+                  if (z4 += $y(e3, n3, s5, o4, l5, y5, w4, m4, k4, i4.vertical ? t.ax.horizontal : t.ax.horizontalOnly, a4 ? $2 : [r5], L3, C5, _5, A5), a4) break;
                 }
                 i4.vertical && (B3 += $y(e3, n3, i4.vertical, o4, l5, y5, w4, m4, k4, t.ax.vertical, ["vertical"], L3, V3, _5, A5));
                 const R5 = I4 ? I4.boxStartIndex : e3.collisionBoxArray.length, N3 = I4 ? I4.boxEndIndex : e3.collisionBoxArray.length, U4 = T4 ? T4.boxStartIndex : e3.collisionBoxArray.length, j3 = T4 ? T4.boxEndIndex : e3.collisionBoxArray.length, q3 = E4 ? E4.boxStartIndex : e3.collisionBoxArray.length, X3 = E4 ? E4.boxEndIndex : e3.collisionBoxArray.length, Y3 = F4 ? F4.boxStartIndex : e3.collisionBoxArray.length, Z3 = F4 ? F4.boxEndIndex : e3.collisionBoxArray.length;
@@ -11656,7 +11656,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                   }
                   return [r5, e4.length];
                 })(e3.textAnchorOffsets, J3);
-                e3.symbolInstances.emplaceBack(n3.x, n3.y, L3.right >= 0 ? L3.right : -1, L3.center >= 0 ? L3.center : -1, L3.left >= 0 ? L3.left : -1, L3.vertical || -1, C4, V3, O3, R5, N3, U4, j3, q3, X3, Y3, Z3, c4, z4, B3, P4, D5, K2, 0, f4, H4, Q3, tt2);
+                e3.symbolInstances.emplaceBack(n3.x, n3.y, L3.right >= 0 ? L3.right : -1, L3.center >= 0 ? L3.center : -1, L3.left >= 0 ? L3.left : -1, L3.vertical || -1, C5, V3, O3, R5, N3, U4, j3, q3, X3, Y3, Z3, c4, z4, B3, P4, D5, K2, 0, f4, H4, Q3, tt2);
               })(e2, p4, l4, r3, i3, s3, P3, e2.layers[0], e2.collisionBoxArray, n2.index, n2.sourceLayerIndex, e2.index, x4, [_4, _4, _4, _4], M4, u3, b4, S3, k3, y4, n2, o3, c3, h4, a2);
             };
             if ("line" === I3) for (const t2 of uy(n2.geometry, 0, 0, T3, T3)) {
@@ -12347,7 +12347,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
             return Math.abs(n2 - v3) <= p2 * Math.max(1, Math.abs(n2), Math.abs(v3)) && Math.abs(r3 - b4) <= p2 * Math.max(1, Math.abs(r3), Math.abs(b4)) && Math.abs(i3 - w3) <= p2 * Math.max(1, Math.abs(i3), Math.abs(w3)) && Math.abs(s3 - _4) <= p2 * Math.max(1, Math.abs(s3), Math.abs(_4)) && Math.abs(o3 - S3) <= p2 * Math.max(1, Math.abs(o3), Math.abs(S3)) && Math.abs(a2 - A4) <= p2 * Math.max(1, Math.abs(a2), Math.abs(A4)) && Math.abs(l3 - M4) <= p2 * Math.max(1, Math.abs(l3), Math.abs(M4)) && Math.abs(u3 - k3) <= p2 * Math.max(1, Math.abs(u3), Math.abs(k3)) && Math.abs(c3 - I3) <= p2 * Math.max(1, Math.abs(c3), Math.abs(I3)) && Math.abs(h4 - E3) <= p2 * Math.max(1, Math.abs(h4), Math.abs(E3)) && Math.abs(f3 - T4) <= p2 * Math.max(1, Math.abs(f3), Math.abs(T4)) && Math.abs(d4 - F3) <= p2 * Math.max(1, Math.abs(d4), Math.abs(F3)) && Math.abs(y4 - P3) <= p2 * Math.max(1, Math.abs(y4), Math.abs(P3)) && Math.abs(m3 - D4) <= p2 * Math.max(1, Math.abs(m3), Math.abs(D4)) && Math.abs(g3 - z3) <= p2 * Math.max(1, Math.abs(g3), Math.abs(z3)) && Math.abs(x4 - B3) <= p2 * Math.max(1, Math.abs(x4), Math.abs(B3));
           }, t.cl = function(t2, e2) {
             return t2[0] = e2[0], t2[1] = e2[1], t2[2] = e2[2], t2[3] = e2[3], t2[4] = e2[4], t2[5] = e2[5], t2[6] = e2[6], t2[7] = e2[7], t2[8] = e2[8], t2[9] = e2[9], t2[10] = e2[10], t2[11] = e2[11], t2[12] = e2[12], t2[13] = e2[13], t2[14] = e2[14], t2[15] = e2[15], t2;
-          }, t.cm = (t2) => "circle" === t2.type, t.cn = (t2) => "heatmap" === t2.type, t.co = (t2) => "line" === t2.type, t.cp = (t2) => "fill" === t2.type, t.cq = (t2) => "fill-extrusion" === t2.type, t.cr = (t2) => "hillshade" === t2.type, t.cs = (t2) => "color-relief" === t2.type, t.ct = (t2) => "background" === t2.type, t.cu = (t2) => "custom" === t2.type, t.cv = C3, t.cw = function(t2, e2, n2) {
+          }, t.cm = (t2) => "circle" === t2.type, t.cn = (t2) => "heatmap" === t2.type, t.co = (t2) => "line" === t2.type, t.cp = (t2) => "fill" === t2.type, t.cq = (t2) => "fill-extrusion" === t2.type, t.cr = (t2) => "hillshade" === t2.type, t.cs = (t2) => "color-relief" === t2.type, t.ct = (t2) => "background" === t2.type, t.cu = (t2) => "custom" === t2.type, t.cv = C4, t.cw = function(t2, e2, n2) {
             if (e2 <= 0) return t2;
             const r3 = 1 / e2;
             return void 0 === n2 || Math.abs(n2) < 1e-10 ? Math.round(t2 * r3) / r3 : (n2 > 0 ? Math.ceil(t2 * r3 - 1e-9) : Math.floor(t2 * r3 + 1e-10)) / r3;
@@ -13468,10 +13468,10 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                 }
               }
               b3(y4, 0, 0, h4, u3, h4, this.f, this.v, this.z), b3(g3, f3, f3, l3, c3, h4, this.f, this.v, this.z);
-              const P3 = 255 / this.radius, C4 = 255 * (1 - this.cutoff);
+              const P3 = 255 / this.radius, C5 = 255 * (1 - this.cutoff);
               for (let e3 = 0; e3 < d4; e3++) {
                 const t3 = Math.sqrt(y4[e3]) - Math.sqrt(g3[e3]);
-                _4[e3] = Math.round(C4 - P3 * t3);
+                _4[e3] = Math.round(C5 - P3 * t3);
               }
               return p3;
             }
@@ -13487,10 +13487,10 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
               return { x: t.H.number(e2.x, i3.x, o3), y: t.H.number(e2.y, i3.y, o3), z: t.H.number(e2.z, i3.z, o3) };
             }
           }
-          let C3;
+          let C4;
           class M3 extends t.E {
             constructor(e2) {
-              super(), C3 || (C3 = new t.u({ anchor: new t.D(t.x.light.anchor), position: new P2(), color: new t.D(t.x.light.color), intensity: new t.D(t.x.light.intensity) })), this._transitionable = new t.y(C3, void 0), this.setLight(e2), this._transitioning = this._transitionable.untransitioned();
+              super(), C4 || (C4 = new t.u({ anchor: new t.D(t.x.light.anchor), position: new P2(), color: new t.D(t.x.light.color), intensity: new t.D(t.x.light.intensity) })), this._transitionable = new t.y(C4, void 0), this.setLight(e2), this._transitioning = this._transitionable.untransitioned();
             }
             getLight() {
               return this._transitionable.serialize();
@@ -14827,9 +14827,9 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                 if (0 === e3) continue;
                 w3 = 2 === e3;
               }
-              const C4 = n2.distanceToTile2d(r3.x, r3.y, T4, P3);
+              const C5 = n2.distanceToTile2d(r3.x, r3.y, T4, P3);
               let M4 = c3;
-              l3 && (M4 = (i3.calculateTileZoom || Pe)(e2.zoom + t.ar(e2.tileSize / i3.tileSize), C4, g3, v3, e2.fov)), M4 = (i3.roundZoom ? Math.round : Math.floor)(M4), M4 = Math.max(0, M4);
+              l3 && (M4 = (i3.calculateTileZoom || Pe)(e2.zoom + t.ar(e2.tileSize / i3.tileSize), C5, g3, v3, e2.fov)), M4 = (i3.roundZoom ? Math.round : Math.floor)(M4), M4 = Math.max(0, M4);
               const I3 = Math.min(M4, u3);
               if (_5.wrap = n2.getWrap(s3, T4, _5.wrap), _5.zoom >= I3) {
                 if (_5.zoom < h4) continue;
@@ -15450,12 +15450,12 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                 continue;
               }
               y4 = false;
-              const T4 = new t.P(w3.anchorX, w3.anchorY), P3 = { getElevation: _4, pitchedLabelPlaneMatrix: a2, lineVertexArray: v3, pitchWithMap: s3, projectionCache: { projections: {}, offsets: {}, cachedAnchorPoint: void 0, anyProjectionOccluded: false }, transform: i3.transform, tileAnchorPoint: T4, unwrappedTileID: c3, width: h4, height: u3, translation: d4 }, C4 = tt(w3.anchorX, w3.anchorY, P3);
-              if (!qe(C4.point, f3)) {
+              const T4 = new t.P(w3.anchorX, w3.anchorY), P3 = { getElevation: _4, pitchedLabelPlaneMatrix: a2, lineVertexArray: v3, pitchWithMap: s3, projectionCache: { projections: {}, offsets: {}, cachedAnchorPoint: void 0, anyProjectionOccluded: false }, transform: i3.transform, tileAnchorPoint: T4, unwrappedTileID: c3, width: h4, height: u3, translation: d4 }, C5 = tt(w3.anchorX, w3.anchorY, P3);
+              if (!qe(C5.point, f3)) {
                 st(w3.numGlyphs, g3);
                 continue;
               }
-              const M4 = We(i3.transform.cameraToCenterDistance, C4.signedDistanceFromCamera), I3 = t.ay(p3, m3, w3), E3 = s3 ? I3 * i3.transform.getPitchedTextCorrection(w3.anchorX, w3.anchorY, c3) / M4 : I3 * M4, S3 = Ke({ projectionContext: P3, pitchedLabelPlaneMatrixInverse: r3, symbol: w3, fontSize: E3, flip: false, keepUpright: n2, glyphOffsetArray: e2.glyphOffsetArray, dynamicLayoutVertexArray: g3, aspectRatio: b4, rotateToLine: l3 });
+              const M4 = We(i3.transform.cameraToCenterDistance, C5.signedDistanceFromCamera), I3 = t.ay(p3, m3, w3), E3 = s3 ? I3 * i3.transform.getPitchedTextCorrection(w3.anchorX, w3.anchorY, c3) / M4 : I3 * M4, S3 = Ke({ projectionContext: P3, pitchedLabelPlaneMatrixInverse: r3, symbol: w3, fontSize: E3, flip: false, keepUpright: n2, glyphOffsetArray: e2.glyphOffsetArray, dynamicLayoutVertexArray: g3, aspectRatio: b4, rotateToLine: l3 });
               y4 = S3.useVertical, (S3.notEnoughRoom || y4 || S3.needsFlipping && Ke({ projectionContext: P3, pitchedLabelPlaneMatrixInverse: r3, symbol: w3, fontSize: E3, flip: true, keepUpright: n2, glyphOffsetArray: e2.glyphOffsetArray, dynamicLayoutVertexArray: g3, aspectRatio: b4, rotateToLine: l3 }).notEnoughRoom) && st(w3.numGlyphs, g3);
             }
             o3 ? e2.text.dynamicLayoutVertexBuffer.updateData(g3) : e2.icon.dynamicLayoutVertexBuffer.updateData(g3);
@@ -15699,7 +15699,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
               }
               let v3 = l3.x, x4 = l3.y, b4 = i3;
               r3 && (v3 = f3, x4 = g3, b4 = Math.pow(2, -(this.transform.zoom - o3.overscaledZ)), b4 *= this.transform.getPitchedTextCorrection(f3, g3, a2), h4 || (b4 *= t.al(0.5 + l3.signedDistanceFromCamera / this.transform.cameraToCenterDistance * 0.5, 0, 4))), h4 && (v3 += d4 * h4.x * b4 + p3 * h4.y * b4, x4 += _4 * h4.x * b4 + m3 * h4.y * b4);
-              const y4 = e2.x1 * b4, w3 = e2.x2 * b4, T4 = (y4 + w3) / 2, P3 = e2.y1 * b4, C4 = e2.y2 * b4, M4 = (P3 + C4) / 2, I3 = [{ offsetX: y4, offsetY: P3 }, { offsetX: T4, offsetY: P3 }, { offsetX: w3, offsetY: P3 }, { offsetX: w3, offsetY: M4 }, { offsetX: w3, offsetY: C4 }, { offsetX: T4, offsetY: C4 }, { offsetX: y4, offsetY: C4 }, { offsetX: y4, offsetY: M4 }];
+              const y4 = e2.x1 * b4, w3 = e2.x2 * b4, T4 = (y4 + w3) / 2, P3 = e2.y1 * b4, C5 = e2.y2 * b4, M4 = (P3 + C5) / 2, I3 = [{ offsetX: y4, offsetY: P3 }, { offsetX: T4, offsetY: P3 }, { offsetX: w3, offsetY: P3 }, { offsetX: w3, offsetY: M4 }, { offsetX: w3, offsetY: C5 }, { offsetX: T4, offsetY: C5 }, { offsetX: y4, offsetY: C5 }, { offsetX: y4, offsetY: M4 }];
               let E3 = [];
               for (const { offsetX: e3, offsetY: i4 } of I3) E3.push(new t.P(v3 + d4 * e3 + p3 * i4, x4 + _4 * e3 + m3 * i4));
               let S3 = false;
@@ -15775,15 +15775,15 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
             }
             attemptAnchorPlacement(e2, i3, o3, a2, r3, s3, n2, l3, c3, h4, u3, d4, _4, p3, m3, f3, g3, v3, x4, b4) {
               var y4, w3, T4;
-              const P3 = t.aM[e2.textAnchor], C4 = [e2.textOffset0, e2.textOffset1], M4 = mt(P3, o3, a2, C4, r3), I3 = this.collisionIndex.placeCollisionBox(i3, d4, l3, c3, h4, n2, s3, f3, u3.predicate, x4, M4, b4);
+              const P3 = t.aM[e2.textAnchor], C5 = [e2.textOffset0, e2.textOffset1], M4 = mt(P3, o3, a2, C5, r3), I3 = this.collisionIndex.placeCollisionBox(i3, d4, l3, c3, h4, n2, s3, f3, u3.predicate, x4, M4, b4);
               if ((!v3 || this.collisionIndex.placeCollisionBox(v3, d4, l3, c3, h4, n2, s3, g3, u3.predicate, x4, M4, b4).placeable) && I3.placeable) {
                 let e3;
                 if ((null === (y4 = this.prevPlacement) || void 0 === y4 ? void 0 : y4.variableOffsets[_4.crossTileID]) && (null === (T4 = null === (w3 = this.prevPlacement) || void 0 === w3 ? void 0 : w3.placements[_4.crossTileID]) || void 0 === T4 ? void 0 : T4.text) && (e3 = this.prevPlacement.variableOffsets[_4.crossTileID].anchor), 0 === _4.crossTileID) throw new Error("symbolInstance.crossTileID can't be 0");
-                return this.variableOffsets[_4.crossTileID] = { textOffset: C4, width: o3, height: a2, anchor: P3, textBoxScale: r3, prevAnchor: e3 }, this.markUsedJustification(p3, P3, _4, m3), p3.allowVerticalPlacement && (this.markUsedOrientation(p3, m3, _4), this.placedOrientations[_4.crossTileID] = m3), { shift: M4, placedGlyphBoxes: I3 };
+                return this.variableOffsets[_4.crossTileID] = { textOffset: C5, width: o3, height: a2, anchor: P3, textBoxScale: r3, prevAnchor: e3 }, this.markUsedJustification(p3, P3, _4, m3), p3.allowVerticalPlacement && (this.markUsedOrientation(p3, m3, _4), this.placedOrientations[_4.crossTileID] = m3), { shift: M4, placedGlyphBoxes: I3 };
               }
             }
             placeLayerBucketPart(e2, i3, o3) {
-              const { bucket: a2, layout: r3, translationText: s3, translationIcon: n2, unwrappedTileID: l3, pitchedLabelPlaneMatrix: c3, textPixelRatio: h4, holdingForFade: u3, collisionBoxArray: d4, partiallyEvaluatedTextSize: _4, collisionGroup: p3 } = e2.parameters, m3 = r3.get("text-optional"), f3 = r3.get("icon-optional"), g3 = t.aN(r3, "text-overlap", "text-allow-overlap"), v3 = "always" === g3, x4 = t.aN(r3, "icon-overlap", "icon-allow-overlap"), b4 = "always" === x4, y4 = "map" === r3.get("text-rotation-alignment"), w3 = "map" === r3.get("text-pitch-alignment"), T4 = "none" !== r3.get("icon-text-fit"), P3 = "viewport-y" === r3.get("symbol-z-order"), C4 = v3 && (b4 || !a2.hasIconData() || f3), M4 = b4 && (v3 || !a2.hasTextData() || m3);
+              const { bucket: a2, layout: r3, translationText: s3, translationIcon: n2, unwrappedTileID: l3, pitchedLabelPlaneMatrix: c3, textPixelRatio: h4, holdingForFade: u3, collisionBoxArray: d4, partiallyEvaluatedTextSize: _4, collisionGroup: p3 } = e2.parameters, m3 = r3.get("text-optional"), f3 = r3.get("icon-optional"), g3 = t.aN(r3, "text-overlap", "text-allow-overlap"), v3 = "always" === g3, x4 = t.aN(r3, "icon-overlap", "icon-allow-overlap"), b4 = "always" === x4, y4 = "map" === r3.get("text-rotation-alignment"), w3 = "map" === r3.get("text-pitch-alignment"), T4 = "none" !== r3.get("icon-text-fit"), P3 = "viewport-y" === r3.get("symbol-z-order"), C5 = v3 && (b4 || !a2.hasIconData() || f3), M4 = b4 && (v3 || !a2.hasTextData() || m3);
               !a2.collisionArrays && d4 && a2.deserializeCollisionBoxes(d4);
               const I3 = this.retainedQueryData[a2.bucketInstanceId].tileID, E3 = this._getTerrainElevationFunc(I3), S3 = this.transform.getFastPathSimpleProjectionMatrix(I3), z3 = (e3, d5, b5) => {
                 var P4, z4;
@@ -15818,16 +15818,16 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                     let _5 = t.aM[null === (z4 = null === (P4 = this.prevPlacement) || void 0 === P4 ? void 0 : P4.variableOffsets[e3.crossTileID]) || void 0 === z4 ? void 0 : z4.anchor];
                     const m4 = (t2, i5, r5) => {
                       const d6 = t2.x2 - t2.x1, m5 = t2.y2 - t2.y1, f5 = e3.textBoxScale, v4 = T4 && "never" === x4 ? i5 : null;
-                      let b6 = null, P5 = "never" === g3 ? 1 : 2, C5 = "never";
+                      let b6 = null, P5 = "never" === g3 ? 1 : 2, C6 = "never";
                       _5 && P5++;
                       for (let i6 = 0; i6 < P5; i6++) {
                         for (let i7 = c4; i7 < u4; i7++) {
                           const o4 = a2.textAnchorOffsets.get(i7);
                           if (_5 && o4.textAnchor !== _5) continue;
-                          const c5 = this.attemptAnchorPlacement(o4, t2, d6, m5, f5, y4, w3, h4, I3, l3, p3, C5, e3, a2, r5, s3, n2, v4, E3);
+                          const c5 = this.attemptAnchorPlacement(o4, t2, d6, m5, f5, y4, w3, h4, I3, l3, p3, C6, e3, a2, r5, s3, n2, v4, E3);
                           if (c5 && (b6 = c5.placedGlyphBoxes, null == b6 ? void 0 : b6.placeable)) return R5 = true, L3 = c5.shift, b6;
                         }
-                        _5 ? _5 = null : C5 = g3;
+                        _5 ? _5 = null : C6 = g3;
                       }
                       return o3 && !b6 && (b6 = { box: this.collisionIndex.placeCollisionBox(G3, "always", h4, I3, l3, w3, y4, s3, p3.predicate, E3, void 0, S3).box, offscreen: false, placeable: false, occluded: false }), b6;
                     };
@@ -15855,7 +15855,7 @@ Use an identity property function instead: \`{ "type": "identity", "property": $
                 const q3 = D4 && j3.placeable;
                 if (R5 && B3.placeable && this.collisionIndex.insertCollisionBox(B3.box, g3, r3.get("text-ignore-placement"), a2.bucketInstanceId, k3 && k3.placeable && Z3 ? Z3 : N3, p3.ID), q3 && this.collisionIndex.insertCollisionBox(j3.box, x4, r3.get("icon-ignore-placement"), a2.bucketInstanceId, U4, p3.ID), O3 && R5 && this.collisionIndex.insertCollisionCircles(O3.circles, g3, r3.get("text-ignore-placement"), a2.bucketInstanceId, N3, p3.ID), o3 && this.storeCollisionData(a2.bucketInstanceId, b5, d5, B3, j3, O3), 0 === e3.crossTileID) throw new Error("symbolInstance.crossTileID can't be 0");
                 if (0 === a2.bucketInstanceId) throw new Error("bucket.bucketInstanceId can't be 0");
-                this.placements[e3.crossTileID] = new dt((R5 || C4) && !(null == B3 ? void 0 : B3.occluded), (D4 || M4) && !(null == j3 ? void 0 : j3.occluded), A4 || a2.justReloaded), i3[e3.crossTileID] = true;
+                this.placements[e3.crossTileID] = new dt((R5 || C5) && !(null == B3 ? void 0 : B3.occluded), (D4 || M4) && !(null == j3 ? void 0 : j3.occluded), A4 || a2.justReloaded), i3[e3.crossTileID] = true;
               };
               if (P3) {
                 if (0 !== e2.symbolInstanceStart) throw new Error("bucket.bucketInstanceId should be 0");
@@ -18406,8 +18406,8 @@ uniform ${i4} ${o4} u_${a3};
               t.a_(_4, u3, [h4[0] * d4, h4[1] * d4, h4[2] * d4]);
               const p3 = t.b5(_4) - 1, m3 = Math.exp(0.5 * -Math.max(p3 - 0.3, 0)), f3 = gi(i3.worldSize, i3.center.lat) / Math.min(i3.width, i3.height), g3 = t.bw(f3, 0.9, 0.5, 1, 0.25), v3 = (1 - t.ao(-s3)) * Math.min(m3, g3), x4 = i3.center.lat, b4 = i3.zoom, y4 = new t.W(i3.center.lng + l3 * v3, t.al(i3.center.lat + c3 * v3, -t.am, t.am));
               i3.setLocationAtPoint(a2, o3);
-              const w3 = i3.center, T4 = t.bw(Math.abs(n2), 45, 85, 0, 1), P3 = t.bw(f3, 0.75, 0.35, 0, 1), C4 = Math.pow(Math.max(T4, P3), 0.25), M4 = t.bJ(w3.lng, y4.lng), I3 = t.bJ(w3.lat, y4.lat);
-              i3.setCenter(new t.W(w3.lng + M4 * C4, w3.lat + I3 * C4).wrap()), i3.setZoom(b4 + bi(x4, i3.center.lat));
+              const w3 = i3.center, T4 = t.bw(Math.abs(n2), 45, 85, 0, 1), P3 = t.bw(f3, 0.75, 0.35, 0, 1), C5 = Math.pow(Math.max(T4, P3), 0.25), M4 = t.bJ(w3.lng, y4.lng), I3 = t.bJ(w3.lat, y4.lat);
+              i3.setCenter(new t.W(w3.lng + M4 * C5, w3.lat + I3 * C5).wrap()), i3.setZoom(b4 + bi(x4, i3.center.lat));
             }
             handleMapControlsPan(e2, t2, i3) {
               if (!e2.panDelta) return;
@@ -19314,16 +19314,16 @@ uniform ${i4} ${o4} u_${a3};
               if (h4.isContextLost()) return void (this.failedToCreate = true);
               if (h4.shaderSource(P3, w3), h4.compileShader(P3), !h4.getShaderParameter(P3, h4.COMPILE_STATUS)) throw new Error(`Could not compile vertex shader: ${h4.getShaderInfoLog(P3)}`);
               h4.attachShader(this.program, P3), this.attributes = {};
-              const C4 = {};
+              const C5 = {};
               this.numAttributes = _4.length;
               for (let e3 = 0; e3 < this.numAttributes; e3++) _4[e3] && (h4.bindAttribLocation(this.program, e3, _4[e3]), this.attributes[_4[e3]] = e3);
               if (h4.linkProgram(this.program), !h4.getProgramParameter(this.program, h4.LINK_STATUS)) throw new Error(`Program failed to link: ${h4.getProgramInfoLog(this.program)}`);
               h4.deleteShader(P3), h4.deleteShader(T4);
-              for (const e3 of x4) if (e3 && !C4[e3]) {
+              for (const e3 of x4) if (e3 && !C5[e3]) {
                 const t2 = h4.getUniformLocation(this.program, e3);
-                t2 && (C4[e3] = t2);
+                t2 && (C5[e3] = t2);
               }
-              this.fixedUniforms = a2(e2, C4), this.terrainUniforms = ((e3, i4) => ({ u_depth: new t.b_(e3, i4.u_depth), u_terrain: new t.b_(e3, i4.u_terrain), u_terrain_dim: new t.bp(e3, i4.u_terrain_dim), u_terrain_matrix: new t.c0(e3, i4.u_terrain_matrix), u_terrain_unpack: new t.c1(e3, i4.u_terrain_unpack), u_terrain_exaggeration: new t.bp(e3, i4.u_terrain_exaggeration) }))(e2, C4), this.projectionUniforms = ((e3, i4) => ({ u_projection_matrix: new t.c0(e3, i4.u_projection_matrix), u_projection_tile_mercator_coords: new t.c1(e3, i4.u_projection_tile_mercator_coords), u_projection_clipping_plane: new t.c1(e3, i4.u_projection_clipping_plane), u_projection_transition: new t.bp(e3, i4.u_projection_transition), u_projection_fallback_matrix: new t.c0(e3, i4.u_projection_fallback_matrix) }))(e2, C4), this.binderUniforms = o3 ? o3.getUniforms(e2, C4) : [];
+              this.fixedUniforms = a2(e2, C5), this.terrainUniforms = ((e3, i4) => ({ u_depth: new t.b_(e3, i4.u_depth), u_terrain: new t.b_(e3, i4.u_terrain), u_terrain_dim: new t.bp(e3, i4.u_terrain_dim), u_terrain_matrix: new t.c0(e3, i4.u_terrain_matrix), u_terrain_unpack: new t.c1(e3, i4.u_terrain_unpack), u_terrain_exaggeration: new t.bp(e3, i4.u_terrain_exaggeration) }))(e2, C5), this.projectionUniforms = ((e3, i4) => ({ u_projection_matrix: new t.c0(e3, i4.u_projection_matrix), u_projection_tile_mercator_coords: new t.c1(e3, i4.u_projection_tile_mercator_coords), u_projection_clipping_plane: new t.c1(e3, i4.u_projection_clipping_plane), u_projection_transition: new t.bp(e3, i4.u_projection_transition), u_projection_fallback_matrix: new t.c0(e3, i4.u_projection_fallback_matrix) }))(e2, C5), this.binderUniforms = o3 ? o3.getUniforms(e2, C5) : [];
             }
             draw(e2, t2, i3, o3, a2, r3, s3, n2, l3, c3, h4, u3, d4, _4, p3, m3, f3, g3, v3) {
               var x4;
@@ -19971,7 +19971,7 @@ uniform ${i4} ${o4} u_${a3};
                 const a3 = new t.P(g3.anchorX, g3.anchorY), _5 = { getElevation: d4, width: r3.width, height: r3.height, pitchedLabelPlaneMatrix: s3, pitchWithMap: o3, transform: r3, tileAnchorPoint: a3, translation: h4, unwrappedTileID: u3 }, m5 = o3 ? tt(a3.x, a3.y, _5) : Je(a3.x, a3.y, _5), x4 = We(r3.cameraToCenterDistance, m5.signedDistanceFromCamera);
                 let b4 = t.ay(e2.textSizeData, l3, g3) * x4 / t.aJ;
                 o3 && (b4 *= e2.tilePixelRatio / n2);
-                const { width: y4, height: w3, anchor: T4, textOffset: P3, textBoxScale: C4 } = v3, M4 = _a2(T4, y4, w3, P3, C4, b4), I3 = r3.getPitchedTextCorrection(a3.x + h4[0], a3.y + h4[1], u3), E3 = pa(m5.point, _5, i3, M4, -r3.bearingInRadians, I3), S3 = e2.allowVerticalPlacement && g3.placedOrientation === t.ax.vertical ? Math.PI / 2 : 0;
+                const { width: y4, height: w3, anchor: T4, textOffset: P3, textBoxScale: C5 } = v3, M4 = _a2(T4, y4, w3, P3, C5, b4), I3 = r3.getPitchedTextCorrection(a3.x + h4[0], a3.y + h4[1], u3), E3 = pa(m5.point, _5, i3, M4, -r3.bearingInRadians, I3), S3 = e2.allowVerticalPlacement && g3.placedOrientation === t.ax.vertical ? Math.PI / 2 : 0;
                 for (let e3 = 0; e3 < g3.numGlyphs; e3++) t.aD(p3, E3, S3);
                 c3 && g3.associatedIconIndex >= 0 && (f3[g3.associatedIconIndex] = { shiftedAnchor: E3, angle: S3 });
               } else st(g3.numGlyphs, p3);
@@ -19999,18 +19999,18 @@ uniform ${i4} ${o4} u_${a3};
             var p3, m3;
             const f3 = e2.context, g3 = f3.gl, v3 = e2.transform, x4 = "map" === l3, b4 = "map" === c3, y4 = "viewport" !== l3 && "point" !== o3.layout.get("symbol-placement"), w3 = x4 && !b4 && !y4, T4 = !o3.layout.get("symbol-sort-key").isConstant();
             let P3 = false;
-            const C4 = e2.getDepthModeForSublayer(0, oi.ReadOnly), M4 = o3._unevaluatedLayout.hasValue("text-variable-anchor") || o3._unevaluatedLayout.hasValue("text-variable-anchor-offset"), I3 = [], E3 = v3.getCircleRadiusCorrection();
+            const C5 = e2.getDepthModeForSublayer(0, oi.ReadOnly), M4 = o3._unevaluatedLayout.hasValue("text-variable-anchor") || o3._unevaluatedLayout.hasValue("text-variable-anchor-offset"), I3 = [], E3 = v3.getCircleRadiusCorrection();
             for (const l4 of a2) {
               const a3 = i3.getTile(l4), c4 = a3.getBucket(o3);
               if (!c4) continue;
               const u4 = r3 ? c4.text : c4.icon;
               if (!(null == u4 ? void 0 : u4.segments.get().length) || !u4.hasVisibleVertices) continue;
-              const d5 = u4.programConfigurations.get(o3.id), m4 = r3 || c4.sdfIcons, f4 = r3 ? c4.textSizeData : c4.iconSizeData, C5 = b4 || 0 !== v3.pitch, S4 = e2.useProgram(fa(m4, r3, c4), d5), z4 = t.aw(f4, v3.zoom), R5 = null === (p3 = e2.style.map.terrain) || void 0 === p3 ? void 0 : p3.getTerrainData(l4);
+              const d5 = u4.programConfigurations.get(o3.id), m4 = r3 || c4.sdfIcons, f4 = r3 ? c4.textSizeData : c4.iconSizeData, C6 = b4 || 0 !== v3.pitch, S4 = e2.useProgram(fa(m4, r3, c4), d5), z4 = t.aw(f4, v3.zoom), R5 = null === (p3 = e2.style.map.terrain) || void 0 === p3 ? void 0 : p3.getTerrainData(l4);
               let D4, A4, L3, F3, k3 = [0, 0], B3 = null;
-              if (r3) A4 = a3.glyphAtlasTexture, L3 = g3.LINEAR, D4 = a3.glyphAtlasTexture.size, c4.iconsInText && (k3 = a3.imageAtlasTexture.size, B3 = a3.imageAtlasTexture, F3 = C5 || e2.options.rotating || e2.options.zooming || "composite" === f4.kind || "camera" === f4.kind ? g3.LINEAR : g3.NEAREST);
+              if (r3) A4 = a3.glyphAtlasTexture, L3 = g3.LINEAR, D4 = a3.glyphAtlasTexture.size, c4.iconsInText && (k3 = a3.imageAtlasTexture.size, B3 = a3.imageAtlasTexture, F3 = C6 || e2.options.rotating || e2.options.zooming || "composite" === f4.kind || "camera" === f4.kind ? g3.LINEAR : g3.NEAREST);
               else {
                 const t2 = 1 !== o3.layout.get("icon-size").constantOr(0) || c4.iconsNeedLinear;
-                A4 = a3.imageAtlasTexture, L3 = m4 || e2.options.rotating || e2.options.zooming || t2 || C5 ? g3.LINEAR : g3.NEAREST, D4 = a3.imageAtlasTexture.size;
+                A4 = a3.imageAtlasTexture, L3 = m4 || e2.options.rotating || e2.options.zooming || t2 || C6 ? g3.LINEAR : g3.NEAREST, D4 = a3.imageAtlasTexture.size;
               }
               const O3 = t.aK(a3, 1, e2.transform.zoom), j3 = Ze(x4, e2.transform, O3), N3 = Ue(b4, x4, e2.transform, O3), Z3 = t.aL(v3, a3, s3, n2), U4 = v3.getProjectionData({ overscaledTileID: l4, applyGlobeMatrix: !_4, applyTerrainMatrix: true }), G3 = M4 && c4.hasTextData(), V3 = "none" !== o3.layout.get("icon-text-fit") && G3 && c4.hasIconData();
               if (y4) {
@@ -20037,9 +20037,9 @@ uniform ${i4} ${o4} u_${a3};
               const a3 = i4.isSDF && i4.hasHalo;
               if (a3) {
                 const a4 = i4.uniformValues;
-                a4.u_is_halo = 1, z3 && (a4.u_is_plain = 0, va(i4.buffers, t2.segments, o3, e2, i4.program, C4, u3, d4, a4, i4.projectionData, t2.terrainData), a4.u_is_halo = 0, a4.u_is_plain = 1);
+                a4.u_is_halo = 1, z3 && (a4.u_is_plain = 0, va(i4.buffers, t2.segments, o3, e2, i4.program, C5, u3, d4, a4, i4.projectionData, t2.terrainData), a4.u_is_halo = 0, a4.u_is_plain = 1);
               }
-              va(i4.buffers, t2.segments, o3, e2, i4.program, C4, u3, d4, i4.uniformValues, i4.projectionData, t2.terrainData), a3 && !z3 && (i4.uniformValues.u_is_halo = 0);
+              va(i4.buffers, t2.segments, o3, e2, i4.program, C5, u3, d4, i4.uniformValues, i4.projectionData, t2.terrainData), a3 && !z3 && (i4.uniformValues.u_is_halo = 0);
             }
           }
           function va(e2, t2, i3, o3, a2, r3, s3, n2, l3, c3, h4) {
@@ -20122,8 +20122,8 @@ uniform ${i4} ${o4} u_${a3};
               if (_4 && !a3.patternsLoaded()) continue;
               const P3 = a3.getBucket(o3);
               if (!P3) continue;
-              const C4 = P3.programConfigurations.get(o3.id), M4 = e2.useProgram(f3, C4), I3 = null === (c3 = e2.style.map.terrain) || void 0 === c3 ? void 0 : c3.getTerrainData(d5);
-              _4 && (e2.context.activeTexture.set(h4.TEXTURE0), a3.imageAtlasTexture.bind(h4.LINEAR, h4.CLAMP_TO_EDGE), C4.updatePaintBuffers(p3)), Ea(C4, u3, T4, a3, o3);
+              const C5 = P3.programConfigurations.get(o3.id), M4 = e2.useProgram(f3, C5), I3 = null === (c3 = e2.style.map.terrain) || void 0 === c3 ? void 0 : c3.getTerrainData(d5);
+              _4 && (e2.context.activeTexture.set(h4.TEXTURE0), a3.imageAtlasTexture.bind(h4.LINEAR, h4.CLAMP_TO_EDGE), C5.updatePaintBuffers(p3)), Ea(C5, u3, T4, a3, o3);
               const E3 = b4.getProjectionData({ overscaledTileID: d5, applyGlobeMatrix: !l3, applyTerrainMatrix: true }), S3 = t.aL(b4, a3, y4, w3);
               if (n2) {
                 v3 = P3.indexBuffer2, x4 = P3.segments2;
@@ -20131,7 +20131,7 @@ uniform ${i4} ${o4} u_${a3};
                 g3 = "fillOutlinePattern" === f3 && _4 ? Hi(e2, p3, a3, t2, S3) : $i(t2, S3);
               } else v3 = P3.indexBuffer, x4 = P3.segments, g3 = _4 ? qi(e2, p3, a3, S3) : { u_fill_translate: S3 };
               const z3 = e2.stencilModeForClipping(d5);
-              M4.draw(e2.context, m3, r3, z3, s3, ii.backCCW, g3, I3, E3, o3.id, P3.layoutVertexBuffer, v3, x4, o3.paint, e2.transform.zoom, C4);
+              M4.draw(e2.context, m3, r3, z3, s3, ii.backCCW, g3, I3, E3, o3.id, P3.layoutVertexBuffer, v3, x4, o3.paint, e2.transform.zoom, C5);
             }
           }
           function za(e2, i3, o3, a2, r3, s3, n2, l3) {
@@ -20144,7 +20144,7 @@ uniform ${i4} ${o4} u_${a3};
               p3 && (e2.context.activeTexture.set(u3.TEXTURE0), a3.imageAtlasTexture.bind(u3.LINEAR, u3.CLAMP_TO_EDGE), y4.updatePaintBuffers(m3));
               const T4 = v3.getProjectionData({ overscaledTileID: _5, applyGlobeMatrix: !l3, applyTerrainMatrix: true });
               Ea(y4, d4, g3, a3, o3);
-              const P3 = t.aL(v3, a3, o3.paint.get("fill-extrusion-translate"), o3.paint.get("fill-extrusion-translate-anchor")), C4 = o3.paint.get("fill-extrusion-vertical-gradient"), M4 = p3 ? Wi(e2, C4, f3, P3, _5, m3, a3) : Vi(e2, C4, f3, P3);
+              const P3 = t.aL(v3, a3, o3.paint.get("fill-extrusion-translate"), o3.paint.get("fill-extrusion-translate-anchor")), C5 = o3.paint.get("fill-extrusion-vertical-gradient"), M4 = p3 ? Wi(e2, C5, f3, P3, _5, m3, a3) : Vi(e2, C5, f3, P3);
               w3.draw(h4, h4.gl.TRIANGLES, r3, s3, n2, ii.backCCW, M4, b4, T4, o3.id, x4.layoutVertexBuffer, x4.indexBuffer, x4.segments, o3.paint, e2.transform.zoom, y4, e2.style.map.terrain && x4.centroidVertexBuffer);
             }
           }
@@ -20178,8 +20178,8 @@ uniform ${i4} ${o4} u_${a3};
                 const e3 = a3.demTexture;
                 e3.update(T4, { premultiply: false }), e3.bind(g3, p3.CLAMP_TO_EDGE);
               } else a3.demTexture = new t.T(d4, T4, p3.RGBA, { premultiply: false }), a3.demTexture.bind(g3, p3.CLAMP_TO_EDGE);
-              const P3 = u3.getMeshFromTileID(d4, b4.canonical, l3, true, "raster"), C4 = null === (h4 = e2.style.map.terrain) || void 0 === h4 ? void 0 : h4.getTerrainData(b4), M4 = _4.getProjectionData({ overscaledTileID: b4, aligned: f3, applyGlobeMatrix: !c3, applyTerrainMatrix: true });
-              m3.draw(d4, p3.TRIANGLES, s3, r3[b4.overscaledZ], n2, ii.backCCW, ao(o3, a3.dem, x4), C4, M4, o3.id, P3.vertexBuffer, P3.indexBuffer, P3.segments);
+              const P3 = u3.getMeshFromTileID(d4, b4.canonical, l3, true, "raster"), C5 = null === (h4 = e2.style.map.terrain) || void 0 === h4 ? void 0 : h4.getTerrainData(b4), M4 = _4.getProjectionData({ overscaledTileID: b4, aligned: f3, applyGlobeMatrix: !c3, applyTerrainMatrix: true });
+              m3.draw(d4, p3.TRIANGLES, s3, r3[b4.overscaledZ], n2, ii.backCCW, ao(o3, a3.dem, x4), C5, M4, o3.id, P3.vertexBuffer, P3.indexBuffer, P3.segments);
             }
           }
           const La = [new t.P(0, 0), new t.P(t.a6, 0), new t.P(t.a6, t.a6), new t.P(0, t.a6)];
@@ -20189,8 +20189,8 @@ uniform ${i4} ${o4} u_${a3};
             for (const T4 of o3) {
               const o4 = e2.getDepthModeForSublayer(T4.overscaledZ - u3, 1 === x4 ? oi.ReadWrite : oi.ReadOnly, _4.LESS), P3 = t2.getTile(T4);
               d4.activeTexture.set(_4.TEXTURE0), P3.texture.bind(b4, _4.CLAMP_TO_EDGE, _4.LINEAR_MIPMAP_NEAREST), d4.activeTexture.set(_4.TEXTURE1);
-              const { parentTile: C4, parentScaleBy: M4, parentTopLeft: I3, fadeValues: E3 } = ka(P3, t2, y4, w3);
-              P3.fadeOpacity = E3.tileOpacity, C4 ? (C4.fadeOpacity = E3.parentTileOpacity, C4.texture.bind(b4, _4.CLAMP_TO_EDGE, _4.LINEAR_MIPMAP_NEAREST)) : P3.texture.bind(b4, _4.CLAMP_TO_EDGE, _4.LINEAR_MIPMAP_NEAREST), P3.texture.useMipmap && d4.extTextureFilterAnisotropic && e2.transform.pitch > e2.options.anisotropicFilterPitch && _4.texParameterf(_4.TEXTURE_2D, d4.extTextureFilterAnisotropic.TEXTURE_MAX_ANISOTROPY_EXT, d4.extTextureFilterAnisotropicMax);
+              const { parentTile: C5, parentScaleBy: M4, parentTopLeft: I3, fadeValues: E3 } = ka(P3, t2, y4, w3);
+              P3.fadeOpacity = E3.tileOpacity, C5 ? (C5.fadeOpacity = E3.parentTileOpacity, C5.texture.bind(b4, _4.CLAMP_TO_EDGE, _4.LINEAR_MIPMAP_NEAREST)) : P3.texture.bind(b4, _4.CLAMP_TO_EDGE, _4.LINEAR_MIPMAP_NEAREST), P3.texture.useMipmap && d4.extTextureFilterAnisotropic && e2.transform.pitch > e2.options.anisotropicFilterPitch && _4.texParameterf(_4.TEXTURE_2D, d4.extTextureFilterAnisotropic.TEXTURE_MAX_ANISOTROPY_EXT, d4.extTextureFilterAnisotropicMax);
               const S3 = null === (h4 = e2.style.map.terrain) || void 0 === h4 ? void 0 : h4.getTerrainData(T4), z3 = m3.getProjectionData({ overscaledTileID: T4, aligned: v3, applyGlobeMatrix: !c3, applyTerrainMatrix: true }), R5 = _o(I3, M4, E3.fadeMix, i3, n2), D4 = f3.getMeshFromTileID(d4, T4.canonical, r3, s3, "raster");
               p3.draw(d4, _4.TRIANGLES, o4, a2 ? a2[T4.overscaledZ] : ri.disabled, g3, l3 ? ii.frontCCW : ii.backCCW, R5, S3, z3, i3.id, D4.vertexBuffer, D4.indexBuffer, D4.segments);
             }
@@ -20342,7 +20342,7 @@ uniform ${i4} ${o4} u_${a3};
               if (p3 && !o4.patternsLoaded()) continue;
               const n3 = o4.getBucket(i3);
               if (!n3) continue;
-              const l4 = n3.programConfigurations.get(i3.id), w3 = e2.context.program.get(), T4 = e2.useProgram(g3, l4), P3 = y4 || T4.program !== w3, C4 = null === (r3 = e2.style.map.terrain) || void 0 === r3 ? void 0 : r3.getTerrainData(a3), M4 = _4.constantOr(null), I3 = null == u3 ? void 0 : u3.constantOr(null);
+              const l4 = n3.programConfigurations.get(i3.id), w3 = e2.context.program.get(), T4 = e2.useProgram(g3, l4), P3 = y4 || T4.program !== w3, C5 = null === (r3 = e2.style.map.terrain) || void 0 === r3 ? void 0 : r3.getTerrainData(a3), M4 = _4.constantOr(null), I3 = null == u3 ? void 0 : u3.constantOr(null);
               if (M4 && o4.imageAtlas) {
                 const e3 = o4.imageAtlas, t3 = e3.patternPositions[M4.to.toString()], i4 = e3.patternPositions[M4.from.toString()];
                 t3 && i4 && l4.setConstantPatternPositions(t3, i4);
@@ -20354,7 +20354,7 @@ uniform ${i4} ${o4} u_${a3};
               let z3;
               p3 ? (z3 = no(e2, o4, i3, S3, f3), Pa(v3, x4, o4, l4, f3)) : d4 && m3 ? (z3 = co(e2, o4, i3, S3, f3, n3.lineClipsArray.length), Ia(e2, t2, v3, x4, i3, n3, a3, l4, f3)) : d4 ? (z3 = lo(e2, o4, i3, S3, f3), Ca(e2, v3, x4, l4, P3, f3)) : m3 ? (z3 = so(e2, o4, i3, S3, n3.lineClipsArray.length), Ma(e2, t2, v3, x4, i3, n3, a3)) : z3 = ro(e2, o4, i3, S3);
               const R5 = e2.stencilModeForClipping(a3);
-              T4.draw(v3, x4.TRIANGLES, c3, R5, h4, ii.disabled, z3, C4, E3, i3.id, n3.layoutVertexBuffer, n3.indexBuffer, n3.segments, i3.paint, e2.transform.zoom, l4, n3.layoutVertexBuffer2), y4 = false;
+              T4.draw(v3, x4.TRIANGLES, c3, R5, h4, ii.disabled, z3, C5, E3, i3.id, n3.layoutVertexBuffer, n3.indexBuffer, n3.segments, i3.paint, e2.transform.zoom, l4, n3.layoutVertexBuffer2), y4 = false;
             }
           }, fill: function(e2, i3, o3, a2, r3) {
             const s3 = o3.paint.get("fill-color"), n2 = o3.paint.get("fill-opacity");
@@ -22195,13 +22195,13 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
               function P3(e3) {
                 return (Math.exp(e3) + Math.exp(-e3)) / 2;
               }
-              const C4 = w3(false);
+              const C5 = w3(false);
               let M4 = function(e3) {
-                return P3(C4) / P3(C4 + g3 * e3);
+                return P3(C5) / P3(C5 + g3 * e3);
               }, I3 = function(e3) {
-                return v3 * ((P3(C4) * (T4(t2 = C4 + g3 * e3) / P3(t2)) - T4(C4)) / y4) / b4;
+                return v3 * ((P3(C5) * (T4(t2 = C5 + g3 * e3) / P3(t2)) - T4(C5)) / y4) / b4;
                 var t2;
-              }, E3 = (w3(true) - C4) / g3;
+              }, E3 = (w3(true) - C5) / g3;
               if (Math.abs(b4) < 2e-6 || !isFinite(E3)) {
                 if (Math.abs(v3 - x4) < 1e-6) return this.easeTo(e2, i3);
                 const t2 = x4 < v3 ? -1 : 1;
@@ -24903,9 +24903,36 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
   var w = H;
 
   // apps/shared/maps/aerovane-map.ts
-  var ONLINE_STYLES = {
-    road: "https://tiles.openfreemap.org/styles/positron",
-    dark: "https://tiles.openfreemap.org/styles/dark"
+  var ONLINE_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  var GOOGLE_COLORS = {
+    land: "#f1f3f4",
+    urban: "#e8eaed",
+    park: "#c5e8c5",
+    wood: "#b7dfb0",
+    grass: "#cfeccb",
+    farmland: "#e4f1d9",
+    water: "#9fd3f5",
+    sand: "#f6efd9",
+    hospital: "#f9e1e1",
+    school: "#f2eedc",
+    industrial: "#ebe8e3",
+    aerodrome: "#e2e5ea",
+    runway: "#cfd3d9",
+    building: "#e2e0dc",
+    buildingOutline: "#d3d0cb",
+    minor: "#ffffff",
+    minorCasing: "#dadce0",
+    major: "#ffffff",
+    majorCasing: "#c7cbd1",
+    trunk: "#fde9a8",
+    highway: "#fcd770",
+    highwayCasing: "#e9b44c",
+    rail: "#bcc0c6",
+    boundary: "#9aa0a6",
+    roadLabel: "#5f6368",
+    placeLabel: "#202124",
+    waterLabel: "#3b78b5",
+    halo: "#ffffff"
   };
   var ESRI_IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
   var ESRI_LABELS = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
@@ -24990,26 +25017,130 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
       maplibre.addProtocol(SAFE_PROTOCOL, async (params, abort) => {
         const response = await fetch(params.url.replace(`${SAFE_PROTOCOL}://`, "https://"), { signal: abort.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
-        return { data: cleanMapJson(await response.json()) };
+        return { data: googleLook(cleanMapJson(await response.json())) };
       });
       registered = { regions: [], archives: /* @__PURE__ */ new Map() };
     }
     registered.regions = manifest?.regions ?? [];
   }
-  function protomapsLayers(source, flavor) {
-    return R(source, C(flavor), { lang: "en" }).map((layer) => ({
+  var C3 = GOOGLE_COLORS;
+  var LIGHT = C("light");
+  var GOOGLE_FLAVOR = {
+    ...LIGHT,
+    background: C3.land,
+    earth: C3.land,
+    park_a: C3.park,
+    park_b: C3.park,
+    hospital: C3.hospital,
+    industrial: C3.industrial,
+    school: C3.school,
+    wood_a: C3.wood,
+    wood_b: C3.wood,
+    pedestrian: "#eef0f2",
+    scrub_a: C3.grass,
+    scrub_b: C3.grass,
+    sand: C3.sand,
+    beach: C3.sand,
+    aerodrome: C3.aerodrome,
+    runway: C3.runway,
+    water: C3.water,
+    zoo: C3.park,
+    military: C3.industrial,
+    buildings: C3.building,
+    minor_service_casing: C3.minorCasing,
+    minor_casing: C3.minorCasing,
+    link_casing: C3.majorCasing,
+    major_casing_early: C3.majorCasing,
+    major_casing_late: C3.majorCasing,
+    highway_casing_early: C3.highwayCasing,
+    highway_casing_late: C3.highwayCasing,
+    other: C3.minor,
+    minor_service: C3.minor,
+    minor_a: C3.minor,
+    minor_b: C3.minor,
+    link: C3.major,
+    major: C3.trunk,
+    highway: C3.highway,
+    bridges_other_casing: C3.minorCasing,
+    bridges_minor_casing: C3.minorCasing,
+    bridges_link_casing: C3.majorCasing,
+    bridges_major_casing: C3.majorCasing,
+    bridges_highway_casing: C3.highwayCasing,
+    bridges_other: C3.minor,
+    bridges_minor: C3.minor,
+    bridges_link: C3.major,
+    bridges_major: C3.trunk,
+    bridges_highway: C3.highway,
+    railway: C3.rail,
+    boundaries: C3.boundary,
+    roads_label_minor: C3.roadLabel,
+    roads_label_minor_halo: C3.halo,
+    roads_label_major: C3.roadLabel,
+    roads_label_major_halo: C3.halo,
+    ocean_label: C3.waterLabel,
+    city_label: C3.placeLabel,
+    city_label_halo: C3.halo,
+    subplace_label: C3.roadLabel,
+    subplace_label_halo: C3.halo,
+    state_label: C3.boundary,
+    state_label_halo: C3.halo,
+    country_label: C3.roadLabel,
+    address_label: C3.roadLabel,
+    address_label_halo: C3.halo,
+    landcover: { ...LIGHT.landcover, forest: C3.wood, grassland: C3.grass, farmland: C3.farmland, scrub: C3.grass, urban_area: C3.urban, barren: C3.sand }
+  };
+  var ONLINE_RECOLOR = [
+    [/^background$/, { "background-color": C3.land }],
+    [/^park$/, { "fill-color": C3.park, "fill-outline-color": C3.park }],
+    [/^park_outline$/, { "line-color": C3.park }],
+    [/^landuse_residential$/, { "fill-color": C3.urban }],
+    [/^landcover_wood$/, { "fill-color": C3.wood }],
+    [/^(landcover_grass|landuse_pitch|landuse_track|landuse_cemetery)$/, { "fill-color": C3.grass }],
+    [/^landuse_hospital$/, { "fill-color": C3.hospital }],
+    [/^landuse_school$/, { "fill-color": C3.school }],
+    [/^landcover_sand$/, { "fill-color": C3.sand }],
+    [/^water$/, { "fill-color": C3.water }],
+    [/^waterway_/, { "line-color": C3.water }],
+    [/^aeroway_fill$/, { "fill-color": C3.aerodrome }],
+    [/^aeroway_(runway|taxiway)$/, { "line-color": C3.runway }],
+    [/motorway.*casing$/, { "line-color": C3.highwayCasing }],
+    [/(link|trunk_primary|secondary_tertiary)_casing$/, { "line-color": C3.majorCasing }],
+    [/(street|minor|service_track)_casing$/, { "line-color": C3.minorCasing }],
+    [/^(road|bridge|tunnel)_motorway(_link)?$/, { "line-color": C3.highway }],
+    [/^(road|bridge|tunnel)_trunk_primary$/, { "line-color": C3.trunk }],
+    [/^(road|bridge|tunnel)_(secondary_tertiary|link|minor|street|service_track)$/, { "line-color": C3.major }],
+    [/_rail(_hatching)?$/, { "line-color": C3.rail }],
+    [/^building$/, { "fill-color": C3.building, "fill-outline-color": C3.buildingOutline }],
+    [/^boundary_/, { "line-color": C3.boundary }],
+    [/^highway-name-/, { "text-color": C3.roadLabel, "text-halo-color": C3.halo }],
+    [/^water_name_|^waterway_line_label$/, { "text-color": C3.waterLabel }],
+    [/^label_/, { "text-color": C3.placeLabel, "text-halo-color": C3.halo }]
+  ];
+  function googleLook(style) {
+    if (!Array.isArray(style.layers)) return style;
+    style.layers = style.layers.filter((layer) => layer.id !== "building-3d");
+    for (const layer of style.layers) {
+      const prefix = layer.type === "symbol" ? "text-" : `${layer.type}-`;
+      const valid = (patch) => Object.entries(patch).filter(([property]) => property.startsWith(prefix));
+      const rule = ONLINE_RECOLOR.find(([pattern, patch]) => pattern.test(layer.id) && valid(patch).length);
+      if (rule) layer.paint = { ...layer.paint, ...Object.fromEntries(valid(rule[1])) };
+    }
+    return style;
+  }
+  function protomapsLayers(source) {
+    return R(source, GOOGLE_FLAVOR, { lang: "en" }).map((layer) => ({
       ...layer,
       id: `${source}-${layer.id}`,
       maxzoom: MAX_VIEW_ZOOM
     }));
   }
-  function offlineStyle(flavor, manifest, origin = location.origin) {
+  function offlineStyle(manifest, origin = location.origin) {
     const regions = manifest.regions ?? [];
     const detailMax = Math.max(0, ...regions.map((region) => region.maxzoom));
     const style = {
       version: 8,
       glyphs: `${origin}/maps/assets/fonts/{fontstack}/{range}.pbf`,
-      sprite: `${origin}/maps/assets/sprites/v4/${flavor}`,
+      sprite: `${origin}/maps/assets/sprites/v4/light`,
       sources: {
         world: {
           type: "vector",
@@ -25017,7 +25148,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
           attribution: ATTRIBUTION.protomaps
         }
       },
-      layers: protomapsLayers("world", flavor)
+      layers: protomapsLayers("world")
     };
     if (regions.length) {
       style.sources.detail = {
@@ -25027,7 +25158,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
         maxzoom: detailMax,
         attribution: ATTRIBUTION.protomaps
       };
-      style.layers.push(...protomapsLayers("detail", flavor).filter((layer) => layer.type !== "background"));
+      style.layers.push(...protomapsLayers("detail").filter((layer) => layer.type !== "background"));
     }
     return style;
   }
@@ -25044,13 +25175,12 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
       ]
     };
   }
-  function emptyStyle(dark) {
-    return { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": dark ? "#0b1721" : "#e9edf0" } }] };
+  function emptyStyle() {
+    return { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": GOOGLE_COLORS.land } }] };
   }
   function styleFor(choice, { online, manifest, origin = location.origin }) {
-    if (online) return choice === "satellite" ? satelliteStyle() : safeUrl(ONLINE_STYLES[choice]);
-    const flavor = choice === "dark" ? "dark" : "light";
-    return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === "dark");
+    if (online) return choice === "satellite" ? satelliteStyle() : safeUrl(ONLINE_STYLE);
+    return manifest ? offlineStyle(manifest, origin) : emptyStyle();
   }
   function withTerrain(style, { online, manifest, dark, origin = location.origin }) {
     const paint = dark ? { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#000000", "hillshade-highlight-color": "#5b6b78", "hillshade-accent-color": "#000000" } : { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#473b24", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#5a4a2f" };
@@ -25084,10 +25214,15 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
       layers: [...style.layers.slice(0, at), ...hillshade, ...style.layers.slice(at)]
     };
   }
+  var RETIRED_CACHES = ["aerovane-map-labels", "aerovane-map-satellite"];
+  async function removeRetiredMapCaches() {
+    if (typeof caches === "undefined") return;
+    await Promise.all(RETIRED_CACHES.map((name) => caches.delete(name).catch(() => false)));
+  }
   function isChoiceAvailable(choice, online) {
     return choice !== "satellite" || online;
   }
-  function watchConnectivity(onChange, { probeUrl = ONLINE_STYLES.road, intervalMs = 3e4 } = {}) {
+  function watchConnectivity(onChange, { probeUrl = ONLINE_STYLE, intervalMs = 3e4 } = {}) {
     let current;
     let timer;
     let stopped = false;
@@ -25367,7 +25502,8 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
     loadOfflineManifest,
     watchConnectivity,
     registerMapProtocols: (manifest) => registerMapProtocols(import_maplibre_gl.default, manifest),
-    attachRegionPicker
+    attachRegionPicker,
+    removeRetiredMapCaches
   };
   window.AeroVaneMap = mapApi;
 })();

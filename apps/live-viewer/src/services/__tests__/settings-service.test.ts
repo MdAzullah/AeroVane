@@ -118,7 +118,7 @@ describe('settings-service', () => {
       mapShowPath: true,
       mapTerrain: true,
       mapTrailLength: 500,
-      mapLayer: 'road',
+      mapLayer: 'map',
       mapZoom: 15,
       mapCenterLat: 34.0522,
       mapCenterLon: -118.2437,
@@ -234,12 +234,12 @@ describe('settings-service', () => {
     expect(mockStore.get('aerovane-settings-v1')).toEqual(latestSettings);
   });
 
-  it('round-trips the dark map layer setting', async () => {
-    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'dark' });
-    expect((await loadSettings()).mapLayer).toBe('dark');
+  it('round-trips the satellite map layer setting', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'satellite' });
+    expect((await loadSettings()).mapLayer).toBe('satellite');
   });
 
-  it.each([['street', 'road'], ['hybrid', 'satellite'], ['offline', 'road'], ['satellite', 'satellite']])(
+  it.each([['street', 'map'], ['road', 'map'], ['dark', 'map'], ['hybrid', 'satellite'], ['offline', 'map'], ['satellite', 'satellite']])(
     'migrates the old %s map layer to %s', async (old, expected) => {
       mockStore.set('aerovane-settings-v1', { ...DEFAULT_SETTINGS, mapLayer: old });
       expect((await loadSettings()).mapLayer).toBe(expected);

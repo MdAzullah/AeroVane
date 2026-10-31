@@ -5,19 +5,21 @@ let aiFaultMarkers = [];
 let flightBounds = null;
 let droneCursorMarker = null;
 let endpointMarkers = [];
-let selectedMapLayer = 'road';
+let selectedMapLayer = 'map';
 let tileFailureCount = 0;
-let mapOnline = typeof navigator === 'undefined' || navigator.onLine;
+// Offline until the map service answers: a downloaded map shows at once instead of waiting for the probe.
+let mapOnline = false;
+let connectionKnown = false;
 let offlineManifest = null;
 let connectivity = null;
 let terrainEnabled = false;
 /** Flight overlays carried over when the basemap style changes (they are not part of it). */
 const OVERLAY_SOURCES = ['flight-route'];
-const MAP_CHOICES = ['road', 'dark', 'satellite'];
+const MAP_CHOICES = ['map', 'satellite'];
 
-/** What is actually shown: satellite needs the internet, so offline it falls back to road. */
+/** What is actually shown: satellite needs the internet, so offline it falls back to the map. */
 function effective_map_layer() {
-    return window.AeroVaneMap?.isChoiceAvailable(selectedMapLayer, mapOnline) === false ? 'road' : selectedMapLayer;
+    return window.AeroVaneMap?.isChoiceAvailable(selectedMapLayer, mapOnline) === false ? 'map' : selectedMapLayer;
 }
 
 /** The basemap for the current choice and connection, from the shared map module. */
@@ -28,7 +30,7 @@ function map_style() {
 
 /** setStyle adds hill shading if enabled and keeps the flight route (copied into the new style). */
 function keep_flight_overlays(previous, next) {
-    if (terrainEnabled) next = window.AeroVaneMap.withTerrain(next, { online: mapOnline, manifest: offlineManifest, dark: effective_map_layer() !== 'road' });
+    if (terrainEnabled) next = window.AeroVaneMap.withTerrain(next, { online: mapOnline, manifest: offlineManifest, dark: effective_map_layer() === 'satellite' });
     if (!previous) return next;
     const sources = { ...next.sources };
     OVERLAY_SOURCES.forEach(id => { if (previous.sources?.[id]) sources[id] = previous.sources[id]; });
@@ -38,20 +40,18 @@ function keep_flight_overlays(previous, next) {
 
 function apply_map_style() {
     update_map_menu();
-    set_map_offline_status(!mapOnline);
+    set_map_offline_status(connectionKnown && !mapOnline);
     if (!flightMap) return;
     tileFailureCount = 0;
     flightMap.setStyle(map_style(), { transformStyle: keep_flight_overlays });
     flightMap.once('style.load', update_route_contrast);
 }
 
-function preferred_theme_layer() {
+/** The saved choice; older versions saved 'road', 'dark', 'street' or 'terrain' (all now the map). */
+function preferred_map_layer() {
     try {
-        const saved = localStorage.getItem('aerovane-map-layer');
-        if (MAP_CHOICES.includes(saved)) return saved;
-        if (saved === 'street' || saved === 'terrain') return 'road';
-    } catch (_) { /* Storage can be disabled in privacy mode. */ }
-    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'road';
+        return localStorage.getItem('aerovane-map-layer') === 'satellite' ? 'satellite' : 'map';
+    } catch (_) { return 'map'; /* Storage can be disabled in privacy mode. */ }
 }
 
 /** Satellite needs the internet: greyed out while offline. */
@@ -116,14 +116,17 @@ function open_region_picker(button) {
 async function start_map_services() {
     const api = window.AeroVaneMap;
     if (!api) return;
+    void api.removeRetiredMapCaches?.();
     offlineManifest = await api.loadOfflineManifest();
     api.registerMapProtocols(offlineManifest);
+    if (!connectionKnown) apply_map_style();
     connectivity = api.watchConnectivity(online => {
-        if (online === mapOnline && flightMap) return;
+        const first = !connectionKnown;
+        connectionKnown = true;
+        if (online === mapOnline && !first) return;
         mapOnline = online;
         apply_map_style();
     });
-    apply_map_style();
 }
 
 function coord2dist(a, b) {
@@ -151,7 +154,9 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
     if (!api) throw new Error('MapLibre runtime did not load.');
     api.registerMapProtocols(offlineManifest ?? null); // the first style may already be online (aerovane-safe://)
     flightMap = new api.maplibregl.Map({ container: 'map', style: map_style(), center: [centerLon, centerLat], zoom,
-        attributionControl: true, cooperativeGestures: false });
+        attributionControl: true, cooperativeGestures: false, fadeDuration: 0,
+        // Keep tiles of recently viewed zoom levels, so zooming back and forth does not reload them.
+        maxTileCacheZoomLevels: 10, refreshExpiredTiles: false });
     // Laptop trackpads and mouse wheels should zoom immediately while the
     // pointer is over the map; Ctrl/Cmd must not be required.
     flightMap.scrollZoom.enable();
@@ -269,7 +274,7 @@ function draw_flight_map(gpsds) {
         const api = window.AeroVaneMap || window.AeroVaneMap;
         flightBounds = new api.maplibregl.LngLatBounds();
         gpsds.lat.forEach((lat, index) => flightBounds.extend([gpsds.lon[index], lat]));
-        fit_flight_path();
+        fit_flight_path(false); // open straight on the flight, no fly-in
     };
     map.isStyleLoaded() ? render() : map.once('style.load', render);
 }
@@ -293,7 +298,7 @@ function restore_flight_overlays() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    selectedMapLayer = preferred_theme_layer();
+    selectedMapLayer = preferred_map_layer();
     try { terrainEnabled = localStorage.getItem('aerovane-map-terrain') === '1'; } catch (_) { /* default off */ }
     document.addEventListener('DOMContentLoaded', () => {
         const toggle = document.getElementById('map-terrain-toggle');
@@ -304,7 +309,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
 function route_outline_color() {
     const shown = effective_map_layer();
-    return shown === 'satellite' || shown === 'dark' ? '#f8fafc' : '#07182d';
+    return shown === 'satellite' ? '#f8fafc' : '#07182d';
 }
 
 function update_route_contrast() {
@@ -359,7 +364,7 @@ function set_map_cursor_time(plotTime) {
 }
 
 function show_fault_on_map(index) { const marker = aiFaultMarkers[index]; if (!flightMap || !marker) { set_map_path_notice('This finding has no timestamped GPS position in the loaded log.'); return; } flightMap.easeTo({ center: marker.getLngLat(), zoom: Math.max(flightMap.getZoom(), 16), duration: 700 }); marker.getPopup()?.addTo(flightMap); document.querySelector('.map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-function fit_flight_path() { if (flightMap && flightBounds) flightMap.fitBounds(flightBounds, { padding: 48, maxZoom: 18, duration: 600 }); }
+function fit_flight_path(animate = true) { if (flightMap && flightBounds) flightMap.fitBounds(flightBounds, { padding: 48, maxZoom: 18, duration: animate ? 600 : 0 }); }
 function reset_map_orientation() { if (flightMap) flightMap.easeTo({ bearing: 0, pitch: 0, duration: 450 }); }
 function focus_graph_from_map(lngLat) {
     if (!currentGpsData?.lat?.length || !lngLat) return;

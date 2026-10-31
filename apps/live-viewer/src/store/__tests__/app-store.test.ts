@@ -18,7 +18,7 @@ describe('appStore', () => {
     expect(appState.addPlotCounter).toBe(0);
     expect(appState.mapShowPath).toBe(true);
     expect(appState.mapTrailLength).toBe(500);
-    expect(appState.mapLayer).toBe('road');
+    expect(appState.mapLayer).toBe('map');
     expect(appState.mapZoom).toBe(15);
     expect(appState.mapCenterLat).toBe(34.0522);
     expect(appState.mapCenterLon).toBe(-118.2437);
