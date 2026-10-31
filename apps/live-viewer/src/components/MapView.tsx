@@ -3,7 +3,7 @@ import maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, styleFor, watchConnectivity, withTerrain,
+  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -12,8 +12,8 @@ import type { MapLayerType } from '../services';
 import { appState, setAppState } from '../store';
 
 /** One map setup for both viewers (apps/shared/maps): keyless online, local PMTiles offline. */
-const LAYER_ORDER: MapLayerType[] = ['road', 'dark', 'satellite'];
-const LAYER_LABELS: Record<MapLayerType, string> = { road: 'Road', dark: 'Dark', satellite: 'Satellite' };
+const LAYER_ORDER: MapLayerType[] = ['map', 'satellite'];
+const LAYER_LABELS: Record<MapLayerType, string> = { map: 'Map', satellite: 'Satellite' };
 /** Sources this component owns; they are carried over whenever the basemap style changes. */
 const OVERLAY_SOURCES = ['aerovane-trail', 'aerovane-endpoints'];
 const MAX_LOG_PATH_POINTS = 5000;
@@ -97,7 +97,9 @@ export default function MapView() {
   let connectivity: ReturnType<typeof watchConnectivity> | undefined;
   let tileFailureCount = 0;
   let regionPicker: ReturnType<typeof attachRegionPicker> | undefined;
-  const [online, setOnline] = createSignal(navigator.onLine);
+  // Offline until the map service answers: a downloaded map shows at once instead of waiting for the probe.
+  const [online, setOnline] = createSignal(false);
+  const [connectionKnown, setConnectionKnown] = createSignal(false);
   const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
 
   const [, setCoords] = createSignal({
@@ -118,8 +120,8 @@ export default function MapView() {
   let latestHdgRaw = 0;
   let hasNewData = false;
 
-  /** What is on screen: satellite needs the internet, so offline it shows road. */
-  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online()) ? appState.mapLayer : 'road');
+  /** What is on screen: satellite needs the internet, so offline it shows the map. */
+  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online()) ? appState.mapLayer : 'map');
 
   function trailColor(): string {
     return shownLayer() === 'satellite' ? cssVar('--accent-green', '#00ff88') : cssVar('--accent', '#00d4ff');
@@ -223,7 +225,7 @@ export default function MapView() {
 
   /** The new basemap, plus hill shading if enabled, plus our overlays on top. */
   function transformStyle(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
-    const shaded = appState.mapTerrain ? withTerrain(next, { online: online(), manifest, dark: shownLayer() !== 'road' }) : next;
+    const shaded = appState.mapTerrain ? withTerrain(next, { online: online(), manifest, dark: shownLayer() === 'satellite' }) : next;
     return keepOverlays(previous, shaded);
   }
 
@@ -319,7 +321,11 @@ export default function MapView() {
       zoom: appState.mapZoom,
       attributionControl: { compact: true },
       fadeDuration: 0,
+      // Keep tiles of recently viewed zoom levels, so zooming back and forth does not reload them.
+      maxTileCacheZoomLevels: 10,
+      refreshExpiredTiles: false,
     });
+    void removeRetiredMapCaches();
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.on('load', ensureOverlays);
@@ -353,7 +359,9 @@ export default function MapView() {
       manifest = loaded;
       setOfflineMaps(loaded);
       registerMapProtocols(maplibregl, loaded);
+      if (loaded && !connectionKnown()) applyStyle();
       connectivity = watchConnectivity(isOnline => {
+        setConnectionKnown(true);
         setOnline(isOnline);
         applyStyle();
       });
@@ -410,11 +418,6 @@ export default function MapView() {
     vehicleElement?.replaceChildren(vehicleSvg());
     if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
   });
-
-  // Theme picks the matching basemap (dark theme -> Dark, light -> Road), as in the Log Analyser.
-  createEffect(on(() => appState.theme, theme => {
-    setAppState('mapLayer', theme === 'dark' ? 'dark' : 'road');
-  }, { defer: true }));
 
   // Switch basemap when the choice changes.
   createEffect(on(() => appState.mapLayer, () => applyStyle(), { defer: true }));
@@ -506,7 +509,7 @@ export default function MapView() {
             <button
               class="console-button rounded p-1.5 interactive-hover"
               style={{
-                color: shownLayer() !== 'road' ? 'var(--accent)' : 'var(--text-secondary)',
+                color: shownLayer() !== 'map' ? 'var(--accent)' : 'var(--text-secondary)',
               }}
               onClick={() => {
                 // Cycle through the choices available now (satellite only online).
@@ -578,7 +581,7 @@ export default function MapView() {
             </div>
           </div>
         </Show>
-        <Show when={!online()}>
+        <Show when={connectionKnown() && !online()}>
           <div class="console-overlay pointer-events-none absolute left-3 bottom-10 z-[1000] rounded-md px-3 py-2 text-xs" data-testid="map-offline-notice">
             {offlineNotice()}
           </div>

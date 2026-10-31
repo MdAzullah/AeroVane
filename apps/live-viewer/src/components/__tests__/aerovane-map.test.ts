@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
 import {
-  ONLINE_STYLES, cleanMapJson, isChoiceAvailable, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
+  ONLINE_STYLE, cleanMapJson, googleLook, migrateMapChoice, isChoiceAvailable, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
   type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -38,7 +41,7 @@ describe('regionsForTile', () => {
 
 describe('offlineStyle', () => {
   it('uses only the world archive and local fonts/sprites when no region is downloaded', () => {
-    const style = offlineStyle('light', WORLD_ONLY, ORIGIN);
+    const style = offlineStyle(WORLD_ONLY, ORIGIN);
     expect(Object.keys(style.sources)).toEqual(['world']);
     expect(style.sources.world).toMatchObject({ type: 'vector', url: `pmtiles://${ORIGIN}/maps/world.pmtiles` });
     expect(style.glyphs).toBe(`${ORIGIN}/maps/assets/fonts/{fontstack}/{range}.pbf`);
@@ -50,7 +53,7 @@ describe('offlineStyle', () => {
   });
 
   it('adds a detail source above the world zoom range when regions exist', () => {
-    const style = offlineStyle('dark', WITH_BERLIN, ORIGIN);
+    const style = offlineStyle(WITH_BERLIN, ORIGIN);
     expect(style.sources.detail).toMatchObject({ type: 'vector', minzoom: 7, maxzoom: 15, tiles: ['aerovane-regions://tiles/{z}/{x}/{y}'] });
     const ids = style.layers.map(layer => layer.id);
     const lastWorld = ids.length - 1 - [...ids].reverse().findIndex(id => id.startsWith('world-'));
@@ -60,25 +63,25 @@ describe('offlineStyle', () => {
 });
 
 describe('styleFor', () => {
-  it('uses OpenFreeMap online, Protomaps offline, and falls back to road for satellite offline', () => {
-    expect(styleFor('road', { online: true, manifest: WORLD_ONLY, origin: ORIGIN })).toBe('aerovane-safe://tiles.openfreemap.org/styles/positron');
-    expect(styleFor('dark', { online: true, manifest: null, origin: ORIGIN })).toBe(safeUrl(ONLINE_STYLES.dark));
+  it('uses OpenFreeMap online, Protomaps offline, and falls back to the map for satellite offline', () => {
+    expect(styleFor('map', { online: true, manifest: WORLD_ONLY, origin: ORIGIN })).toBe('aerovane-safe://tiles.openfreemap.org/styles/liberty');
+    expect(styleFor('map', { online: true, manifest: null, origin: ORIGIN })).toBe(safeUrl(ONLINE_STYLE));
     const offlineSatellite = styleFor('satellite', { online: false, manifest: WORLD_ONLY, origin: ORIGIN });
     expect(typeof offlineSatellite).toBe('object');
     expect((offlineSatellite as { sprite: string }).sprite).toMatch(/light$/);
     expect(isChoiceAvailable('satellite', false)).toBe(false);
-    expect(isChoiceAvailable('road', false)).toBe(true);
+    expect(isChoiceAvailable('map', false)).toBe(true);
   });
 
   it('shows a plain background when offline with no maps installed', () => {
-    const style = styleFor('road', { online: false, manifest: null, origin: ORIGIN });
+    const style = styleFor('map', { online: false, manifest: null, origin: ORIGIN });
     expect(style).toMatchObject({ layers: [{ type: 'background' }] });
   });
 });
 
 describe('withTerrain', () => {
   it('online: one keyless hillshade source, placed under the first label layer', () => {
-    const style = withTerrain(offlineStyle('light', WORLD_ONLY, ORIGIN), { online: true, manifest: WORLD_ONLY, dark: false, origin: ORIGIN });
+    const style = withTerrain(offlineStyle(WORLD_ONLY, ORIGIN), { online: true, manifest: WORLD_ONLY, dark: false, origin: ORIGIN });
     expect(style.sources.terrain).toMatchObject({ type: 'raster-dem', encoding: 'terrarium' });
     const ids = style.layers.map(layer => layer.id);
     const shade = ids.indexOf('terrain-hillshade');
@@ -89,13 +92,13 @@ describe('withTerrain', () => {
 
   it('offline: only regions downloaded with terrain, each bounded to its box', () => {
     const manifest = { ...WITH_BERLIN, regions: [{ ...BERLIN, terrainFile: 'terrain/berlin.pmtiles' }, { ...BERLIN, id: 'plain', terrainFile: undefined }] };
-    const style = withTerrain(offlineStyle('dark', manifest, ORIGIN), { online: false, manifest, dark: true, origin: ORIGIN });
+    const style = withTerrain(offlineStyle(manifest, ORIGIN), { online: false, manifest, dark: true, origin: ORIGIN });
     expect(Object.keys(style.sources).filter(id => id.startsWith('terrain'))).toEqual(['terrain-berlin']);
     expect(style.sources['terrain-berlin']).toMatchObject({ url: `pmtiles://${ORIGIN}/maps/terrain/berlin.pmtiles`, bounds: BERLIN.bbox });
   });
 
   it('offline without terrain data leaves the style unchanged', () => {
-    const base = offlineStyle('light', WITH_BERLIN, ORIGIN);
+    const base = offlineStyle(WITH_BERLIN, ORIGIN);
     expect(withTerrain(base, { online: false, manifest: WITH_BERLIN, dark: false, origin: ORIGIN })).toBe(base);
   });
 });
@@ -138,4 +141,34 @@ describe('third-party attribution (MapLibre 5 sanitizer bypass, GHSA-jrc7-96c5-q
     expect(style.sources.openmaptiles).toMatchObject({ url: 'aerovane-safe://tiles.openfreemap.org/planet', attribution: 'OSM' });
     expect(style.sources.shaded.tiles).toEqual(['https://tiles.openfreemap.org/ne/{z}/{x}/{y}.png']);
   });
+});
+
+describe('Google-like look', () => {
+  const paint = (style: { layers: Array<{ id: string; paint?: Record<string, unknown> }> }, id: string) => style.layers.find(layer => layer.id.endsWith(id))?.paint ?? {};
+
+  it('offline and online use the same water, park and highway colours', () => {
+    const offline = offlineStyle(WORLD_ONLY, ORIGIN) as unknown as { layers: Array<{ id: string; paint?: Record<string, unknown> }> };
+    const online = googleLook({ layers: [
+      { id: 'water', type: 'fill', paint: { 'fill-color': 'rgb(158,189,255)' } },
+      { id: 'park', type: 'fill', paint: { 'fill-color': '#d8e8c8' } },
+      { id: 'road_motorway', type: 'line', paint: { 'line-color': '#fc8' } },
+      { id: 'road_motorway_casing', type: 'line', paint: { 'line-color': '#e9ac77' } },
+      { id: 'building-3d', type: 'fill-extrusion', paint: {} },
+    ] }) as { layers: Array<{ id: string; paint?: Record<string, unknown> }> };
+    expect(paint(online, 'water')['fill-color']).toBe(paint(offline, '-water')['fill-color']);
+    expect(paint(online, 'park')['fill-color']).toBe('#c5e8c5');
+    expect(paint(online, 'road_motorway')['line-color']).toBe('#fcd770');
+    expect(paint(online, 'road_motorway_casing')['line-color']).toBe('#e9b44c');
+    expect(online.layers.some(layer => layer.id === 'building-3d')).toBe(false);
+  });
+
+  it('keeps a real OpenFreeMap style valid (a wrong property makes MapLibre reject it)', () => {
+    const liberty = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/openfreemap-liberty.json'), 'utf8'));
+    const style = googleLook(cleanMapJson(liberty) as Parameters<typeof googleLook>[0]);
+    expect(validateStyleMin(style as never).map(error => error.message)).toEqual([]);
+    expect(paint(style as never, 'waterway_line_label')['text-color']).toBe('#3b78b5');
+  });
+
+  it.each([['road', 'map'], ['dark', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite']])(
+    'old choice %s becomes %s', (old, expected) => expect(migrateMapChoice(old)).toBe(expected));
 });
