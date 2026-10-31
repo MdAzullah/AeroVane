@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, rm, copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { fingerprintQueries } from './fingerprint.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, 'dist');
@@ -15,6 +16,8 @@ await cp(resolve(root, 'apps/saved-log-viewer'), resolve(output, 'logs'), {
   recursive: true,
   filter: source => !source.includes('/tests') && !source.endsWith('.ts') && !source.endsWith('/README.md'),
 });
+// Servers before 2026-10-31 told browsers to keep these for a year; versioned URLs replace them.
+await fingerprintQueries(resolve(output, 'logs'), { pages: ['index.html'], loaders: ['analysis-worker.js', 'main.js'] });
 await copyFile(resolve(root, 'docs/USER_GUIDE.md'), resolve(output, 'USER_GUIDE.md'));
 // USER_GUIDE.md links to the maps guide.
 await copyFile(resolve(root, 'docs/MAPS.md'), resolve(output, 'MAPS.md'));
