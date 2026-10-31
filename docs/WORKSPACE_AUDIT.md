@@ -49,16 +49,18 @@ Branch `cleanup/workspace-audit`. Every item was approved ("yes to all") on
 | B12 | Bridge crashes on a UDP send error; ignores fragmented WebSocket frames | medium | ✅ |
 | B13 | DataFlash type `g` (float16) missing; `a`/`A` arrays return one element | low | ✅ `g` fixed; `a`/`A` arrays left as is (changing their shape could break plots) |
 | B14 | A repeated FMT discards records already collected | low | ✅ |
-| B15 | Parameter-set result cleared early by an older timer | low | ⬜ |
+| B15 | Parameter-set result cleared early by an older timer | low | ✅ |
 | S1 | seroval / solid-js critical advisory | high | ✅ |
-| C1 | Remove verified-unused files (TabBar.tsx, start-aerovane.sh, export_portable_mlp.py, 3 acquisition scripts, caches) | – | ⬜ |
-| C2 | Remove unused 37 MB `bridge/mavlink-server` (stays in git history) | – | ⬜ |
-| C3 | Remove `mavlink-frame-detector.ts` (only its own test uses it) | – | ⬜ |
-| R1 | A4: battery rapid-drop rule | – | ⬜ |
-| R2 | A5: retire old ML detectors and their now-orphaned code | – | ⬜ |
-| R3 | A3: minimum events per fault class in `release.py` | – | ⬜ |
-| R4 | A2: PX4 credit in the app | – | ⬜ |
-| L1 | ESLint with bug-focused rules | – | ⬜ |
+| C1 | Remove verified-unused files (TabBar.tsx, start-aerovane.sh, export_portable_mlp.py, 3 acquisition scripts, caches) | – | ✅ caches were never tracked |
+| C2 | Remove unused 37 MB `bridge/mavlink-server` (stays in git history) | – | ✅ |
+| C3 | Remove `mavlink-frame-detector.ts` (only its own test uses it) | – | ✅ |
+| R1 | A4: battery rapid-drop rule | – | ✅ 2 s smoothing, load-sag check, 0 V skipped; 596 flights: alerts 227 → 45, labelled-normal false alerts 58 → 0 |
+| R2 | A5: retire old ML detectors and their now-orphaned code | – | ✅ |
+| R3 | A3: minimum events per fault class in `release.py` | – | ✅ |
+| R4 | A2: PX4 credit in the app | – | ✅ in `ATTRIBUTION.md` (also ALFA, PinPoint); confirmation email drafted for the owner to send |
+| L1 | ESLint with bug-focused rules | – | ✅ `npm run lint`; 4 real bugs fixed |
+| S2 | New dev-tool advisories (vite, vitest, happy-dom, …) | high | ✅ 12 → 4 low (deepmerge, no fix released) |
+| S3 | maplibre-gl ≤ 6.4.0 attribution XSS (GHSA-jrc7-96c5-q579) | critical | ✅ mitigated: online attribution cleaned via `aerovane-safe://`; upgrade to 6.4.1+ still open |
 
 ## Not changed (needs a separate decision)
 
@@ -66,12 +68,24 @@ Branch `cleanup/workspace-audit`. Every item was approved ("yes to all") on
 - Large chunks (index 550 kB, mavlink worker 738 kB): performance work, not a bug.
 - Rewriting git history to drop the 37 MB binary.
 
-## Progress (stopped at the usage limit)
+## Final recheck (2026-10-31)
 
-Done and committed: B1–B14, S1, plus an iterative parser rescan after an
-automated security review. After each fix: typecheck, 667 unit tests, 17
-saved-viewer and 6 bridge tests passed; build and 16 e2e passed after S1.
+All items done. On `cleanup/workspace-audit` before merging into `main`:
+typecheck and lint clean; 668 unit tests, 17 saved-viewer, 21 script tests;
+all Python test folders (acquisition 48, governance 7, ingestion 15,
+pipeline 15, schemas 6); production build; e2e 20/20 with
+`AEROVANE_E2E_ONLINE=1`. `npm audit`: live viewer 4 low (deepmerge in the PWA
+build plugin); repo root 1 critical (maplibre-gl, mitigated as S3).
 
-Left: B15, C1–C3, R1–R4, L1, then the full recheck. Also a follow-up: the B4
-heartbeat fix changes ArduPilot telemetry features slightly, so the v2 ML
-pipeline should be re-run (no model ships, so the app is not affected).
+## Follow-ups (not done here)
+
+- Upgrade MapLibre to 6.4.1+ (ESM-only, separate worker file: the saved
+  viewer's single-file map bundle must change), then drop `aerovane-safe://`.
+- Re-run the v2 ML pipeline: the B4 heartbeat fix changes ArduPilot features
+  slightly (no model ships, so the app is not affected).
+- The battery rule's recall on real battery faults is unmeasured: the corpus
+  has no labelled battery faults (synthetic tests cover detection).
+- PX4 logs can interleave an empty second battery (0 V, -1 A); the live
+  normalizer does not pick one battery instance.
+- Startup GitHub dialect fetch, online Dark map contrast, untracked `ml/.build/`
+  and the test region in `maps/`: separate decisions.
