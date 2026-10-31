@@ -147,7 +147,17 @@ export default function TelemetryView() {
     saveTimer = undefined;
   }
 
-  onMount(async () => {
+  onMount(() => {
+    restoreLayout()
+      .catch(err => {
+        logDebugError('layout', `Failed to restore telemetry layout: ${err instanceof Error ? err.message : String(err)}`);
+        console.error('[TelemetryView] Failed to restore layout:', err);
+      })
+      // Even after a failed restore, keep saving the active sub-tab from now on.
+      .finally(() => setLayoutRestored(true));
+  });
+
+  async function restoreLayout() {
     // Try v2 first
     let savedTabs = await get<PersistedPlotTabV1[]>(LAYOUT_KEY_V2);
     if (!savedTabs) {
@@ -173,7 +183,7 @@ export default function TelemetryView() {
       }
     }
 
-    if (!savedTabs || savedTabs.length === 0) { setLayoutRestored(true); return; }
+    if (!savedTabs || savedTabs.length === 0) return;
     const restoredTabs = deserializePlotTabs(savedTabs);
 
     // Restore plotIdCounter from ALL tabs' plots
@@ -198,8 +208,7 @@ export default function TelemetryView() {
       setAppState('plotTabs', restoredTabs);
       setAppState('activeSubTab', restoredSubTab);
     });
-    setLayoutRestored(true);
-  });
+  }
 
   onCleanup(() => {
     flushLayoutSave();

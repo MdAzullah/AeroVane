@@ -30,13 +30,13 @@
       "checks": { "license": true, "provenance": true, "privacy": true, "integrity": true, "schema": true, "duplicates": true }
     },
     {
-      "id": "alfa", "name": "AirLab Failure and Anomaly dataset (ALFA)", "decision": "quarantined",
-      "decision_reason": "Explicit dataset usage terms must be archived and confirmed commercially compatible before any files are admitted.",
-      "license": { "spdx": null, "reference": "https://github.com/castacks/alfa-dataset", "commercial_use": "unknown" },
-      "license_audit": { "reviewed_at": "2026-09-25", "evidence": ["https://github.com/castacks/alfa-dataset"], "finding": "Official repository requests citation and provides downloads but exposes no dataset license grant. Repository publicity and citation instructions are not permission for commercial training." },
-      "citation": "https://doi.org/10.1177/0278364920966642", "provenance": "Publisher repository and paper; release version not yet frozen.",
-      "vehicle_families": ["fixed_wing"], "allowed_uses": ["metadata_review"],
-      "checks": { "license": false, "provenance": false, "privacy": false, "integrity": false, "schema": false, "duplicates": false }
+      "id": "alfa", "name": "AirLab Failure and Anomaly dataset (ALFA)", "decision": "approved",
+      "decision_reason": "Approved 2026-10-30 for the 42 processed sequences that map onto a telemetry log (5 without telemetry are excluded). Integrity: all four archives match the figshare MD5. Schema: every non-empty .tlog parses through the app's canonical pipeline (scripts/ml/extract-windows.ts). Duplicates: ground-station recordings of the same flight are merged into one split group. Privacy: training features contain no location; raw GPS is of the CMU test field, not personal data.",
+      "license": { "spdx": "CC-BY-4.0", "reference": "https://doi.org/10.1184/R1/12707963", "commercial_use": "allowed" },
+      "license_audit": { "reviewed_at": "2026-10-30", "evidence": ["https://api.figshare.com/v2/articles/12707963", "https://doi.org/10.1184/R1/12707963"], "finding": "figshare record 12707963 (publisher Carnegie Mellon University) declares license CC BY 4.0; the bundled README.txt states CC0. Both permit commercial use; we follow the stricter CC BY 4.0 attribution. Supersedes the 2026-09-25 GitHub-only review that found no license grant." },
+      "citation": "https://doi.org/10.1177/0278364920966642", "provenance": "figshare record 12707963 version 1; files dataflash.zip, telemetry.zip, processed.zip, raw.zip, README.txt pinned by the record's computed_md5.",
+      "vehicle_families": ["fixed_wing"], "allowed_uses": ["parser_testing", "training", "evaluation"],
+      "checks": { "license": true, "provenance": true, "privacy": true, "integrity": true, "schema": true, "duplicates": true }
     },
     {
       "id": "rflymad", "name": "RflyMAD", "decision": "rejected",
@@ -48,13 +48,13 @@
       "checks": { "license": true, "provenance": true, "privacy": false, "integrity": false, "schema": false, "duplicates": false }
     },
     {
-      "id": "px4-public-flight-review", "name": "PX4 public Flight Review logs", "decision": "quarantined",
-      "decision_reason": "Each public record needs a stable license/provenance record and privacy review before a sample is acquired.",
-      "license": { "spdx": null, "reference": "https://docs.px4.io/main/en/dev_log/flight_log_analysis_statistical", "commercial_use": "allowed" },
-      "license_audit": { "reviewed_at": "2026-09-25", "evidence": ["https://docs.px4.io/main/en/dev_log/flight_log_analysis_statistical"], "finding": "Official PX4 documentation permits public Flight Review logs for machine learning and labels them CC-BY PX4. The page does not identify a Creative Commons version or complete attribution wording, so the license check remains open." },
-      "citation": "https://github.com/PX4/flight-review-rs", "provenance": "Public Flight Review service; no individual records selected.",
-      "vehicle_families": ["multicopter", "fixed_wing", "vtol_hybrid"], "allowed_uses": ["metadata_review"],
-      "checks": { "license": false, "provenance": false, "privacy": false, "integrity": false, "schema": false, "duplicates": false }
+      "id": "px4-public-flight-review", "name": "PX4 public Flight Review logs", "decision": "approved",
+      "decision_reason": "Approved 2026-10-30 for the selection in ml/manifests/px4_review_normal_v1.json, minus 2 logs pyulog reports corrupt and 6 re-uploaded duplicates dropped by fingerprint (ml/pipeline/build_dataset.py). Integrity: per-file SHA-256 and ULog magic recorded at download. Privacy: GPS stripped at conversion, hardware IDs only as hashed groups. Labels are weak (owner rating), so these logs are used as normal flight only.",
+      "license": { "spdx": "CC-BY", "reference": "https://docs.px4.io/main/en/dev_log/flight_log_analysis_statistical", "commercial_use": "allowed" },
+      "license_audit": { "reviewed_at": "2026-10-30", "evidence": ["https://docs.px4.io/main/en/dev_log/flight_log_analysis_statistical", "https://review.px4.io/upload"], "finding": "Docs: logs 'can be used for statistical analysis, machine learning, or other purposes' and 'are licensed under CC-BY PX4'. Upload page: 'Make this log publicly available under CC-BY PX4 license.' No CC version is named; every CC BY version permits commercial use with attribution to PX4." },
+      "citation": "https://github.com/PX4/flight-review-rs", "provenance": "https://review.px4.io/dbinfo snapshot (SHA-256 in the selection manifest) and https://review.px4.io/download?log=<id>; selection by ml/acquisition/px4_review_logs.py.",
+      "vehicle_families": ["multicopter", "fixed_wing", "vtol_hybrid"], "allowed_uses": ["parser_testing", "training", "evaluation"],
+      "checks": { "license": true, "provenance": true, "privacy": true, "integrity": true, "schema": true, "duplicates": true }
     },
     {
       "id": "ardupilot-autotest", "name": "ArduPilot AutoTest history", "decision": "quarantined",
@@ -82,6 +82,15 @@
       "citation": "Per-contributor consent record required.", "provenance": "Future opt-in collection; no files collected.",
       "vehicle_families": ["multicopter", "fixed_wing", "vtol_hybrid", "ground_rover", "surface_vessel", "submersible", "lighter_than_air_other"], "allowed_uses": ["metadata_review"],
       "checks": { "license": false, "provenance": false, "privacy": false, "integrity": false, "schema": false, "duplicates": false }
+    },
+    {
+      "id": "pinpoint", "name": "PinPoint VTOL validation flights (Sentinel, ArduPlane 4.6.2)", "decision": "approved",
+      "decision_reason": "Approved 2026-10-30. Integrity: both .BIN logs match the record's SHA256SUMS.txt (c78b5c5b…, 43ece651…). Schema: both parse through the app's DataFlash pipeline. Unlabelled, so used only as normal VTOL flight for validation and test, never for training.",
+      "license": { "spdx": "CC-BY-4.0", "reference": "https://zenodo.org/records/22671839", "commercial_use": "allowed" },
+      "license_audit": { "reviewed_at": "2026-10-30", "evidence": ["https://zenodo.org/api/records/22671839"], "finding": "Zenodo record metadata declares license cc-by-4.0." },
+      "citation": "https://zenodo.org/records/22671839", "provenance": "Zenodo record 22671839; flight01.zip md5 bacd1f0afe2211212c1bceb30815d852, flight02.zip md5 187dd906591293c961b80594b7498d99, plus the record's SHA256SUMS.txt.",
+      "vehicle_families": ["vtol_hybrid"], "allowed_uses": ["parser_testing", "evaluation"],
+      "checks": { "license": true, "provenance": true, "privacy": true, "integrity": true, "schema": true, "duplicates": true }
     }
   ]
 }

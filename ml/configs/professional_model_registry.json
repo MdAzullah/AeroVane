@@ -6,7 +6,8 @@
   "routes": [
     {
       "id": "multicopter_generic_anomaly",
-      "status": "integrated_experimental",
+      "status": "retired_2026-10-30",
+      "retired_reason": "10.8% false warnings on normal flight; replaced by the gated v2 fault models (ml/pipeline)",
       "vehicle_families": ["multicopter"],
       "sources": ["live_mavlink", "tlog"],
       "component_diagnosis": false,
@@ -14,7 +15,8 @@
     },
     {
       "id": "multicopter_sensor_fault",
-      "status": "integrated_experimental_advisory",
+      "status": "retired_2026-10-30",
+      "retired_reason": "trained on simulated data only; replaced by the gated v2 fault models (ml/pipeline)",
       "vehicle_families": ["multicopter"],
       "sources": ["live_mavlink", "tlog", "dataflash"],
       "component_diagnosis": false,

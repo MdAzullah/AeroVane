@@ -67,6 +67,7 @@ export type WorkerCommand =
 
 export type WorkerEvent =
   | { type: 'initComplete' }
+  | { type: 'initFailed'; message: string }
   | { type: 'stats'; stats: Record<string, MessageStats> }
   | { type: 'update'; buffers: Record<string, { timestamps: Float64Array; values: Float64Array }> }
   | { type: 'availableFields'; fields: string[] }

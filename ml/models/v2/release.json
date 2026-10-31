@@ -1,0 +1,67 @@
+{
+ "gate": {
+  "recall": 0.8,
+  "false_warning": 0.05,
+  "ece": 0.05,
+  "median_ttw_s": 5.0,
+  "rules_false_alert_factor": 1.5
+ },
+ "decisions": {
+  "multicopter": {
+   "approved": false,
+   "approved_faults": [],
+   "per_fault": {
+    "navigation_state_estimation": {
+     "events": 28,
+     "detected": 6,
+     "recall": 0.21428571428571427,
+     "median_ttw_s": 10.758213500000027,
+     "passed": false
+    },
+    "vibration_mechanical": {
+     "events": 3,
+     "detected": 2,
+     "recall": 0.6666666666666666,
+     "median_ttw_s": 2.1502195000000066,
+     "passed": false
+    }
+   },
+   "reasons": [
+    "navigation_state_estimation: recall 21% (6/28), median time to warning 10.8 s",
+    "vibration_mechanical: recall 67% (2/3), median time to warning 2.2 s"
+   ]
+  },
+  "fixed_wing": {
+   "approved": false,
+   "approved_faults": [],
+   "per_fault": {
+    "engine_failure": {
+     "events": 2,
+     "detected": 1,
+     "recall": 0.5,
+     "median_ttw_s": 6.356013916015625,
+     "passed": false
+    },
+    "control_surface_failure": {
+     "events": 2,
+     "detected": 0,
+     "recall": 0.0,
+     "median_ttw_s": Infinity,
+     "passed": false
+    }
+   },
+   "reasons": [
+    "rules + ML catches 2 events, rules alone 2: no gain",
+    "engine_failure: recall 50% (1/2), median time to warning 6.4 s",
+    "control_surface_failure: recall 0% (0/2), median time to warning inf s"
+   ]
+  },
+  "vtol_hybrid": {
+   "approved": false,
+   "approved_faults": [],
+   "reasons": [
+    "no labelled faults for this family: recall cannot be measured"
+   ]
+  }
+ }
+}

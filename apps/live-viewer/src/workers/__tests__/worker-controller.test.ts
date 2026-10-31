@@ -77,14 +77,26 @@ function buildBatteryFaultPackets(dialectJson: string, startMs: number) {
 }
 
 describe('WorkerController', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Spoof connect fetches params.json; with no server, happy-dom would hit localhost:3000.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   // -----------------------------------------------------------------------
   // init
   // -----------------------------------------------------------------------
 
   describe('init', () => {
+    it('posts initFailed instead of hanging when the dialect is invalid', async () => {
+      const collector = createEventCollector();
+      const controller = new WorkerController(collector.postEvent);
+      await controller.handleCommand({ type: 'init', dialectJson: '{not json' });
+      expect(collector.ofType('initComplete')).toEqual([]);
+      expect(collector.last('initFailed')?.message).toMatch(/dialect/i);
+    });
+
     it('posts initComplete after loading dialect', async () => {
       const { events, postEvent } = createEventCollector();
       const controller = new WorkerController(postEvent);
@@ -213,6 +225,25 @@ describe('WorkerController', () => {
 
       const statuses = collector.ofType('statusChange').map(e => e.status);
       expect(statuses).toContain('disconnected');
+    });
+
+    it('ends disconnected when disconnect is sent right after connect', async () => {
+      const collector = createEventCollector();
+      const controller = new WorkerController(collector.postEvent);
+      await controller.handleCommand({ type: 'init', dialectJson: commonJson });
+      collector.clear();
+
+      // The UI does not await: both commands arrive back to back.
+      const connecting = controller.handleCommand({ type: 'connect', config: { type: 'spoof' } });
+      const disconnecting = controller.handleCommand({ type: 'disconnect' });
+      await vi.advanceTimersByTimeAsync(1000);
+      await Promise.all([connecting, disconnecting]);
+
+      expect(collector.last('statusChange')?.status).toBe('disconnected');
+      collector.clear();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(collector.ofType('statusChange')).toEqual([]);
+      expect(collector.ofType('stats').filter(e => Object.keys(e.stats).length > 0)).toEqual([]);
     });
 
     it('stops data flow after disconnect', async () => {

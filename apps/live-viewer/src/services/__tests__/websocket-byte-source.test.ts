@@ -57,6 +57,22 @@ describe('WebSocketByteSource lifecycle', () => {
     expect(FakeWebSocket.instances).toHaveLength(3);
   });
 
+  it('rejects when the address never accepts a connection', async () => {
+    const events: WebSocketLifecycleEvent[] = [];
+    const source = new WebSocketByteSource('ws://wrong-host:9988', event => events.push(event));
+    const connected = source.connect();
+    const outcome = connected.then(() => 'connected', (error: Error) => error.message);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      FakeWebSocket.instances.at(-1)!.close(1006);
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(await outcome).toMatch(/Could not reach ws:\/\/wrong-host:9988/);
+    expect(events.at(-1)).toMatchObject({ state: 'failed' });
+    const sockets = FakeWebSocket.instances.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeWebSocket.instances).toHaveLength(sockets);
+  });
+
   it('manual disconnect cancels reconnection', async () => {
     const source = new WebSocketByteSource('ws://127.0.0.1:9988');
     const connected = source.connect();

@@ -24916,6 +24916,8 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
     esri: "Imagery \xA9 Esri \u2014 Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
   };
   var REGION_PROTOCOL = "aerovane-regions";
+  var SAFE_PROTOCOL = "aerovane-safe";
+  var safeUrl = (url) => url.replace(/^https:\/\//, `${SAFE_PROTOCOL}://`);
   var MAX_VIEW_ZOOM = 22;
   async function loadOfflineManifest(origin = location.origin) {
     try {
@@ -24936,6 +24938,35 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
     const south = lat(y3 + 1);
     return regions.filter((region) => z2 <= region.maxzoom && west < region.bbox[2] && east > region.bbox[0] && south < region.bbox[3] && north > region.bbox[1]).sort((a, b3) => b3.maxzoom - a.maxzoom);
   }
+  var escapeHtml = (text) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+  function safeAttribution(html) {
+    if (typeof DOMParser === "undefined") return escapeHtml(html.replace(/<[^>]*>/g, ""));
+    const body = new DOMParser().parseFromString(`<!doctype html><body>${html}`, "text/html").body;
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent ?? "");
+      if (node.nodeType !== Node.ELEMENT_NODE) return "";
+      const element2 = node;
+      if (["SCRIPT", "STYLE", "TEMPLATE"].includes(element2.tagName)) return "";
+      const inner = Array.from(element2.childNodes, walk).join("");
+      const href = element2.tagName === "A" ? element2.getAttribute("href") ?? "" : "";
+      return /^https?:\/\/[^\s"'<>]+$/i.test(href) ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>` : inner;
+    };
+    return walk(body);
+  }
+  function cleanMapJson(json) {
+    if (!json || typeof json !== "object") return json;
+    const clean = (item) => {
+      if (typeof item.attribution === "string") item.attribution = safeAttribution(item.attribution);
+    };
+    const map = json;
+    clean(map);
+    for (const source of Object.values(map.sources ?? {})) {
+      if (!source || typeof source !== "object") continue;
+      clean(source);
+      if (typeof source.url === "string") source.url = safeUrl(source.url);
+    }
+    return json;
+  }
   var registered;
   function registerMapProtocols(maplibre, manifest, origin = location.origin) {
     if (!registered) {
@@ -24955,6 +24986,11 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
           if (tile) return { data: new Uint8Array(tile.data) };
         }
         return { data: new Uint8Array() };
+      });
+      maplibre.addProtocol(SAFE_PROTOCOL, async (params, abort) => {
+        const response = await fetch(params.url.replace(`${SAFE_PROTOCOL}://`, "https://"), { signal: abort.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
+        return { data: cleanMapJson(await response.json()) };
       });
       registered = { regions: [], archives: /* @__PURE__ */ new Map() };
     }
@@ -25012,7 +25048,7 @@ ${n2.shaderPreludeCode.vertexSource}`, define: n2.shaderDefine }, defaultProject
     return { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": dark ? "#0b1721" : "#e9edf0" } }] };
   }
   function styleFor(choice, { online, manifest, origin = location.origin }) {
-    if (online) return choice === "satellite" ? satelliteStyle() : ONLINE_STYLES[choice];
+    if (online) return choice === "satellite" ? satelliteStyle() : safeUrl(ONLINE_STYLES[choice]);
     const flavor = choice === "dark" ? "dark" : "light";
     return manifest ? offlineStyle(flavor, manifest, origin) : emptyStyle(flavor === "dark");
   }

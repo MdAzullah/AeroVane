@@ -1,3 +1,4 @@
+import { FEATURE_LABELS } from './ml/fault-model-detector';
 import type { FaultEvidence, FaultRecord, FaultSeverity } from './types';
 
 /** `in-flight` advises the pilot now; `post-flight` advises what to check before the next flight. */
@@ -94,16 +95,14 @@ const GUIDES: Record<string, FaultGuide> = {
     now: ['Read the message and act on it'], fix: ['Look up this message in your autopilot documentation'] },
   ML_FLIGHT_ANOMALY: { title: 'Unusual flight behaviour', what: 'The AI noticed flight data unlike normal flight.',
     now: ['Watch the aircraft closely', 'Land if other warnings appear'], fix: [AI_CHECK] },
-  ML_GPS_SENSOR_PATTERN: { title: 'Possible GPS fault', what: 'The AI sees a pattern similar to a GPS fault.',
-    now: ['Check GPS fix and satellite count', 'Avoid GPS modes if they look wrong'], fix: [AI_CHECK, 'Check the GPS antenna and cable'] },
-  ML_ACCELEROMETER_PATTERN: { title: 'Possible accelerometer fault', what: 'The AI sees a pattern similar to an accelerometer fault.',
-    now: ['Fly gently and watch for drift', 'Land if control feels wrong'], fix: [AI_CHECK, 'Check vibration and recalibrate the accelerometer'] },
-  ML_GYROSCOPE_PATTERN: { title: 'Possible gyroscope fault', what: 'The AI sees a pattern similar to a gyroscope fault.',
-    now: ['Fly gently', 'Land if the aircraft wobbles or spins'], fix: [AI_CHECK, 'Check the IMU and its mounting'] },
-  ML_COMPASS_PATTERN: { title: 'Possible compass fault', what: 'The AI sees a pattern similar to a compass fault.',
-    now: ['Watch for heading drift or circling', 'Switch to a non-GPS mode if it happens'], fix: [AI_CHECK, 'Recalibrate the compass away from metal'] },
-  ML_BAROMETER_PATTERN: { title: 'Possible barometer fault', what: 'The AI sees a pattern similar to a barometer fault.',
-    now: ['Watch altitude closely', 'Use manual throttle if height holds poorly'], fix: [AI_CHECK, 'Shield the barometer from wind and light'] },
+  ML_ENGINE_FAILURE: { title: 'Possible engine failure', what: 'The AI sees airspeed, climb and control behaviour like a lost engine or motor.',
+    now: ['Keep the nose down enough to hold airspeed', 'Pick a landing spot within gliding distance'], fix: [AI_CHECK, 'Check the motor, ESC, propeller and power wiring'] },
+  ML_CONTROL_SURFACE_FAILURE: { title: 'Possible control-surface failure', what: 'The aircraft is not responding to aileron, elevator or rudder commands as expected.',
+    now: ['Avoid sharp turns and large inputs', 'Fly gently and land soon'], fix: [AI_CHECK, 'Check servos, linkages, hinges and servo power'] },
+  ML_NAVIGATION_ANOMALY: { title: 'Possible navigation fault', what: 'Position or height estimates behave like a GPS, barometer or estimator fault.',
+    now: ['Watch for drift or height changes', 'Switch to a non-GPS mode if the aircraft wanders'], fix: [AI_CHECK, 'Check GPS, compass, barometer and any vision or position sensor'] },
+  ML_MECHANICAL_ANOMALY: { title: 'Possible mechanical fault', what: 'Motion and motor outputs look like a damaged propeller, loose part or failing motor.',
+    now: ['Fly gently and land soon'], fix: [AI_CHECK, 'Check propellers, motors and frame for damage or looseness'] },
 };
 
 const SIGNALS: Record<string, string> = {
@@ -117,6 +116,8 @@ const SIGNALS: Record<string, string> = {
   'communication.telemetry_age_ms': 'Time without data', 'communication.heartbeat_age_ms': 'Time without heartbeat',
   'flight.system_status': 'System status', 'status.severity': 'Message severity',
   'ml.anomaly_probability': 'AI anomaly score', 'ml.simulated_pattern_probability': 'AI pattern match',
+  'ml.fault_probability': 'AI fault probability',
+  ...Object.fromEntries(Object.entries(FEATURE_LABELS).map(([name, { label }]) => [`ml.feature.${name}`, label])),
 };
 
 const URGENCY: Record<FaultContext, Record<FaultSeverity, string>> = {

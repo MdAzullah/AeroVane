@@ -231,7 +231,8 @@ export default function MapView() {
     if (!map) return;
     tileFailureCount = 0;
     map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle });
-    map.once('style.load', () => {
+    // With a listener, once() returns the map, not a promise.
+    void map.once('style.load', () => {
       ensureOverlays();
       if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
     });
@@ -309,6 +310,8 @@ export default function MapView() {
   onMount(() => {
     if (!containerRef) return;
 
+    // The first style may already be online (aerovane-safe://); regions follow once the manifest loads.
+    registerMapProtocols(maplibregl, null);
     map = new maplibregl.Map({
       container: containerRef,
       style: styleFor(shownLayer(), { online: online(), manifest: null }),

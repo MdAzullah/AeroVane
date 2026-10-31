@@ -78,7 +78,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 
 - Routes raw MAVLink bytes between any number of endpoints: `udpserver`, `udpclient`, `tcpserver`, `tcpclient`, `wsserver`, and `fakesource` (test telemetry).
 - Lets Mission Planner / QGroundControl and AeroVane share one telemetry link.
-- An optional legacy Linux x86-64 binary with extra serial/REST features lives in [`bridge/`](bridge/README.md).
+- Usage and options: [`bridge/README.md`](bridge/README.md).
 
 </details>
 
@@ -284,9 +284,7 @@ AeroVane/
 AeroVane's fault detection is **advisory only**. It never commands the vehicle, changes parameters, or triggers failsafes.
 
 - **Rule-based detectors** check thresholds and trends (battery sag, GPS fix/HDOP, EKF variances, vibration, motor imbalance, link loss, and more).
-- **Two embedded models** run in the browser through a portable, schema-validated format (`apps/live-viewer/src/analysis/models/`):
-  - `aerovane-basic-sensor-1.0.0`: a small dense network **trained on simulated data**.
-  - `aerovane-real-anomaly-2.0.0`: a decision tree trained and evaluated on the reviewed UAV-SEAD flight dataset (see `ml/experiments/`).
+- **AI fault models** (per vehicle family, `apps/live-viewer/src/analysis/ml/`) alert only for fault classes that passed the release gate on held-out test flights. None has passed yet, so today all warnings come from the rules.
 - The [`ml/`](ml/README.md) workspace documents data governance, licence audits, training preflight checks, and evaluation reports.
 
 Treat every warning as a prompt to inspect the vehicle, not as a diagnosis.

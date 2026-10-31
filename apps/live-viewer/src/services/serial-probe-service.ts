@@ -62,7 +62,12 @@ export class SerialProbeService {
     if (this._isProbing) return;
     this._isProbing = true;
     this.abortController = new AbortController();
-    this.probeLoop(config, this.abortController.signal);
+    // An unexpected error must not leave _isProbing stuck, which would block every later start.
+    this.probeLoop(config, this.abortController.signal).catch(err => {
+      console.error('[SerialProbe] Probe loop failed:', err);
+      this._isProbing = false;
+      config.onStatus(null);
+    });
   }
 
   stopProbing(): void {
@@ -258,7 +263,7 @@ export class SerialProbeService {
           finish(null);
         }
       };
-      readLoop();
+      void readLoop(); // catches its own errors
     });
 
     // Clean up reader

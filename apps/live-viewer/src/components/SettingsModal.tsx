@@ -190,7 +190,7 @@ export default function SettingsModal(props: SettingsModalProps) {
       await clearDialect();
       const jsonString = await loadBundledDialect();
       await initDialect(workerBridge, registry, jsonString);
-      setAppState('dialectName', 'common');
+      setAppState('dialectName', 'ardupilotmega');
     } catch (err) {
       logDebugError('settings', `Dialect URL clear failed: ${err instanceof Error ? err.message : String(err)}`);
       console.error('[SettingsModal] Dialect URL clear failed:', err);
@@ -210,7 +210,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
       const jsonString = await loadBundledDialect();
       await initDialect(workerBridge, registry, jsonString);
-      setAppState('dialectName', 'common');
+      setAppState('dialectName', 'ardupilotmega');
     } catch (err) {
       logDebugError('settings', `Dialect refresh failed: ${err instanceof Error ? err.message : String(err)}`);
       console.error('[SettingsModal] Dialect refresh failed:', err);

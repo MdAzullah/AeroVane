@@ -1,0 +1,301 @@
+import type { FlightPhase, TelemetrySample, VehicleFamily } from '../types';
+
+/**
+ * Turns a stream of canonical samples into fixed five-second feature windows.
+ *
+ * Sources report at very different rates (PX4 ULog IMU ~200 Hz, DataFlash
+ * 25-50 Hz, live telemetry 3-10 Hz). Statistics such as a standard deviation
+ * change with the sample rate, so every source is first resampled onto the
+ * same 5 Hz grid by holding each signal's latest value. A value older than
+ * STALE_MS counts as missing. Training (via scripts/ml/extract-windows.ts)
+ * and the in-app detector both run this exact code.
+ */
+export const GRID_MS = 200;
+export const WINDOW_MS = 5_000;
+export const STRIDE_MS = 2_500;
+export const STALE_MS = 1_000;
+const GRID_POINTS = WINDOW_MS / GRID_MS;
+/** A window statistic needs at least this share of grid points present. */
+const MIN_COVERAGE = 0.4;
+
+export const FEATURE_NAMES = [
+  'battery_voltage_slope_pct_s',
+  'battery_sag_ratio',
+  'battery_current_slope_pct_s',
+  'accel_mag_mean',
+  'accel_mag_std',
+  'gyro_mag_mean',
+  'gyro_mag_std',
+  'gyro_mag_max',
+  'roll_abs_max',
+  'pitch_abs_max',
+  'roll_std',
+  'pitch_std',
+  'roll_error_abs_mean',
+  'pitch_error_abs_mean',
+  'attitude_error_abs_max',
+  'climb_rate_mean',
+  'climb_rate_std',
+  'airspeed_mean',
+  'airspeed_slope',
+  'ground_speed_mean',
+  'throttle_mean',
+  'vibration_max',
+  'ekf_ratio_max',
+  'gps_satellites_min',
+  'gps_hdop_max',
+  'actuator_spread_mean',
+  'actuator_max_mean',
+  'actuator_saturation_frac',
+  'actuator_std_max',
+] as const;
+
+export type FeatureName = typeof FEATURE_NAMES[number];
+export type FeatureVector = Array<number | null>;
+
+export interface FeatureWindow {
+  /** Exclusive end of the window, in the source's timestamp domain. */
+  endMs: number;
+  phase: FlightPhase;
+  family: VehicleFamily;
+  features: FeatureVector;
+}
+
+/** One 200 ms snapshot of derived quantities; undefined = missing. */
+interface GridPoint {
+  voltage?: number;
+  current?: number;
+  accel?: number;
+  gyro?: number;
+  roll?: number;
+  pitch?: number;
+  rollError?: number;
+  pitchError?: number;
+  climb?: number;
+  airspeed?: number;
+  groundSpeed?: number;
+  throttle?: number;
+  vibration?: number;
+  ekf?: number;
+  satellites?: number;
+  hdop?: number;
+  /** Indexed by output channel; undefined where a channel is unused or out of PWM range. */
+  actuators?: Array<number | undefined>;
+}
+
+const EKF_RATIO_SIGNALS = [
+  'ekf.velocity_variance', 'ekf.position_variance', 'ekf.height_variance', 'ekf.compass_variance',
+  'ekf.pos_horiz_variance', 'ekf.pos_vert_variance',
+  'ekf.velocity_test_ratio', 'ekf.position_test_ratio', 'ekf.height_test_ratio', 'ekf.magnetometer_test_ratio',
+];
+const ACTUATOR_SIGNALS = Array.from({ length: 16 }, (_, index) => `actuator.output_${index + 1}_us`);
+const PWM_MIN = 800;
+const PWM_MAX = 2_200;
+const SATURATION_LOW = 1_050;
+const SATURATION_HIGH = 1_950;
+
+export class WindowFeatureExtractor {
+  private readonly latest = new Map<string, { value: number; timestampMs: number }>();
+  private readonly grid: Array<GridPoint | null> = [];
+  private nextGridMs?: number;
+  private nextWindowEndMs?: number;
+  private phase: FlightPhase = 'unknown';
+  private family: VehicleFamily = 'unknown';
+
+  /** Feeds one sample; returns every window that the sample completed. */
+  push(sample: Readonly<TelemetrySample>): FeatureWindow[] {
+    if (!Number.isFinite(sample.timestampMs)) return [];
+    const windows: FeatureWindow[] = [];
+    // After a gap longer than a window (clock jump, link reconnect) nothing in
+    // the old grid is still relevant: restart rather than fill the gap tick by tick.
+    if (this.nextGridMs !== undefined && sample.timestampMs - this.nextGridMs > WINDOW_MS) {
+      this.grid.length = 0;
+      this.latest.clear();
+      this.nextGridMs = undefined;
+      this.nextWindowEndMs = undefined;
+    }
+    // Grid ticks strictly before this sample see only earlier values.
+    this.nextGridMs ??= sample.timestampMs;
+    this.nextWindowEndMs ??= sample.timestampMs + WINDOW_MS;
+    while (this.nextGridMs < sample.timestampMs) {
+      this.grid.push(this.snapshot(this.nextGridMs));
+      if (this.grid.length > GRID_POINTS) this.grid.shift();
+      this.nextGridMs += GRID_MS;
+      if (this.nextGridMs >= this.nextWindowEndMs && this.grid.length === GRID_POINTS) {
+        windows.push({ endMs: this.nextWindowEndMs, phase: this.phase, family: this.family, features: computeFeatures(this.grid) });
+        this.nextWindowEndMs += STRIDE_MS;
+      }
+    }
+    for (const [signal, value] of Object.entries(sample.values)) {
+      if (Number.isFinite(value)) this.latest.set(signal, { value, timestampMs: sample.timestampMs });
+    }
+    if (sample.flightPhase) this.phase = sample.flightPhase;
+    if (sample.vehicle?.family) this.family = sample.vehicle.family;
+    return windows;
+  }
+
+  reset(): void {
+    this.latest.clear();
+    this.grid.length = 0;
+    this.nextGridMs = undefined;
+    this.nextWindowEndMs = undefined;
+    this.phase = 'unknown';
+    this.family = 'unknown';
+  }
+
+  private value(signal: string, atMs: number): number | undefined {
+    const entry = this.latest.get(signal);
+    return entry && atMs - entry.timestampMs <= STALE_MS ? entry.value : undefined;
+  }
+
+  private snapshot(atMs: number): GridPoint {
+    const get = (signal: string) => this.value(signal, atMs);
+    const roll = get('attitude.roll_rad');
+    const pitch = get('attitude.pitch_rad');
+    const targetRoll = get('attitude.target_roll_rad');
+    const targetPitch = get('attitude.target_pitch_rad');
+    const down = get('velocity.down_mps');
+    const north = get('velocity.north_mps');
+    const east = get('velocity.east_mps');
+    const ekf = EKF_RATIO_SIGNALS.map(get).filter(isNumber);
+    const vibration = ['x', 'y', 'z'].map(axis => get(`vibration.${axis}_mps2`)).filter(isNumber);
+    const actuators = ACTUATOR_SIGNALS.map(get).map(pulse => isNumber(pulse) && pulse >= PWM_MIN && pulse <= PWM_MAX ? pulse : undefined);
+    return {
+      voltage: get('battery.voltage_v'),
+      current: get('battery.current_a'),
+      accel: magnitude(get('imu.xacc_mps2'), get('imu.yacc_mps2'), get('imu.zacc_mps2')),
+      gyro: magnitude(get('imu.xgyro_radps'), get('imu.ygyro_radps'), get('imu.zgyro_radps'))
+        ?? magnitude(get('attitude.rollspeed_rad_per_s'), get('attitude.pitchspeed_rad_per_s'), get('attitude.yawspeed_rad_per_s')),
+      roll,
+      pitch,
+      rollError: roll !== undefined && targetRoll !== undefined ? wrapAngle(roll - targetRoll) : undefined,
+      pitchError: pitch !== undefined && targetPitch !== undefined ? wrapAngle(pitch - targetPitch) : undefined,
+      climb: get('velocity.climb_mps') ?? (down !== undefined ? -down : undefined),
+      airspeed: get('speed.air_mps'),
+      groundSpeed: get('speed.ground_mps') ?? get('gps.ground_speed_mps') ?? magnitude(north, east),
+      throttle: get('throttle.pct'),
+      vibration: vibration.length ? Math.max(...vibration) : undefined,
+      ekf: ekf.length ? Math.max(...ekf) : undefined,
+      satellites: get('gps.satellites'),
+      hdop: get('gps.hdop'),
+      actuators: actuators.some(isNumber) ? actuators : undefined,
+    };
+  }
+}
+
+/** Computes the FEATURE_NAMES vector from exactly GRID_POINTS snapshots. */
+export function computeFeatures(grid: ReadonlyArray<GridPoint | null>): FeatureVector {
+  const series = (key: Exclude<keyof GridPoint, 'actuators'>) => grid.map(point => point?.[key]);
+  const voltage = series('voltage');
+  const current = series('current');
+  const accel = series('accel');
+  const gyro = series('gyro');
+  const roll = series('roll');
+  const pitch = series('pitch');
+  const rollError = series('rollError');
+  const pitchError = series('pitchError');
+  const climb = series('climb');
+  const airspeed = series('airspeed');
+  const actuators = grid.map(point => point?.actuators);
+  const active = actuators.map(outputs => outputs?.filter(isNumber));
+  const spreads = active.map(outputs => outputs ? Math.max(...outputs) - Math.min(...outputs) : undefined);
+  const maxima = active.map(outputs => outputs ? Math.max(...outputs) : undefined);
+  const saturation = active.map(outputs => outputs
+    ? outputs.filter(pulse => pulse <= SATURATION_LOW || pulse >= SATURATION_HIGH).length / outputs.length
+    : undefined);
+  const absolute = (values: Array<number | undefined>) => values.map(value => value === undefined ? undefined : Math.abs(value));
+  const voltageMean = stat(voltage, mean);
+  const currentMean = stat(current, mean);
+  const rollErrorMax = stat(absolute(rollError), max);
+  const pitchErrorMax = stat(absolute(pitchError), max);
+
+  const features: Record<FeatureName, number | null> = {
+    battery_voltage_slope_pct_s: ratio(stat(voltage, slope), voltageMean, 100),
+    battery_sag_ratio: voltageMean !== null && voltageMean > 0 ? (voltageMean - stat(voltage, min)!) / voltageMean : null,
+    // Offset keeps the ratio finite when an aircraft idles near zero amps.
+    battery_current_slope_pct_s: ratio(stat(current, slope), currentMean === null ? null : Math.abs(currentMean) + 1, 100),
+    accel_mag_mean: stat(accel, mean),
+    accel_mag_std: stat(accel, std),
+    gyro_mag_mean: stat(gyro, mean),
+    gyro_mag_std: stat(gyro, std),
+    gyro_mag_max: stat(gyro, max),
+    roll_abs_max: stat(absolute(roll), max),
+    pitch_abs_max: stat(absolute(pitch), max),
+    roll_std: stat(roll, std),
+    pitch_std: stat(pitch, std),
+    roll_error_abs_mean: stat(absolute(rollError), mean),
+    pitch_error_abs_mean: stat(absolute(pitchError), mean),
+    attitude_error_abs_max: rollErrorMax === null && pitchErrorMax === null ? null : Math.max(rollErrorMax ?? 0, pitchErrorMax ?? 0),
+    climb_rate_mean: stat(climb, mean),
+    climb_rate_std: stat(climb, std),
+    airspeed_mean: stat(airspeed, mean),
+    airspeed_slope: stat(airspeed, slope),
+    ground_speed_mean: stat(series('groundSpeed'), mean),
+    throttle_mean: stat(series('throttle'), mean),
+    vibration_max: stat(series('vibration'), max),
+    ekf_ratio_max: stat(series('ekf'), max),
+    gps_satellites_min: stat(series('satellites'), min),
+    gps_hdop_max: stat(series('hdop'), max),
+    actuator_spread_mean: stat(spreads, mean),
+    actuator_max_mean: stat(maxima, mean),
+    actuator_saturation_frac: stat(saturation, mean),
+    actuator_std_max: channelStdMax(actuators),
+  };
+  return FEATURE_NAMES.map(name => features[name]);
+}
+
+type Reducer = (values: number[], indices: number[]) => number;
+
+/** Applies a reducer to the present points, or null below MIN_COVERAGE. */
+function stat(values: ReadonlyArray<number | undefined>, reducer: Reducer): number | null {
+  const present: number[] = [];
+  const indices: number[] = [];
+  values.forEach((value, index) => { if (value !== undefined) { present.push(value); indices.push(index); } });
+  if (present.length < Math.max(2, values.length * MIN_COVERAGE)) return null;
+  const result = reducer(present, indices);
+  return Number.isFinite(result) ? result : null;
+}
+
+const mean: Reducer = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+const min: Reducer = values => Math.min(...values);
+const max: Reducer = values => Math.max(...values);
+const std: Reducer = values => {
+  const average = mean(values, []);
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length);
+};
+/** Least-squares slope in units per second over the grid index. */
+const slope: Reducer = (values, indices) => {
+  const seconds = indices.map(index => index * GRID_MS / 1000);
+  const meanT = mean(seconds, []);
+  const meanV = mean(values, []);
+  let covariance = 0;
+  let variance = 0;
+  seconds.forEach((t, index) => { covariance += (t - meanT) * (values[index] - meanV); variance += (t - meanT) ** 2; });
+  return variance > 0 ? covariance / variance : 0;
+};
+
+function channelStdMax(actuators: ReadonlyArray<Array<number | undefined> | undefined>): number | null {
+  const width = Math.max(0, ...actuators.map(outputs => outputs?.length ?? 0));
+  let best: number | null = null;
+  for (let channel = 0; channel < width; channel += 1) {
+    const value = stat(actuators.map(outputs => outputs?.[channel]), std);
+    if (value !== null) best = Math.max(best ?? 0, value);
+  }
+  return best;
+}
+
+function ratio(numerator: number | null, denominator: number | null, scale: number): number | null {
+  return numerator === null || denominator === null || denominator === 0 ? null : numerator / denominator * scale;
+}
+
+function magnitude(...parts: Array<number | undefined>): number | undefined {
+  return parts.every(isNumber) ? Math.hypot(...parts as number[]) : undefined;
+}
+
+function wrapAngle(radians: number): number {
+  return Math.atan2(Math.sin(radians), Math.cos(radians));
+}
+
+function isNumber(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value);
+}

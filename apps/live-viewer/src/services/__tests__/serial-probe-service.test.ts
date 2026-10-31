@@ -113,4 +113,26 @@ describe('SerialProbeService', () => {
     expect(open).toHaveBeenCalled();
     expect(statuses.some(status => status.includes('500000') && status.includes('packets'))).toBe(true);
   });
+
+  it('an unexpected probe error does not leave probing stuck on', async () => {
+    const locked = {
+      open: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+      getInfo: () => ({}),
+      readable: { getReader: () => { throw new TypeError('ReadableStream is locked'); } },
+    } as unknown as SerialPort;
+    vi.stubGlobal('navigator', { serial: { getPorts: async () => [locked] } });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const service = new SerialProbeService(registry);
+      const config = { autoBaud: false, manualBaudRate: 115200, lastPortIdentity: null, lastBaudRate: null, onResult: vi.fn(), onStatus: vi.fn() } as const;
+      service.startProbing(config);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(service.isProbing).toBe(false);
+      expect(errors).toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -140,6 +140,27 @@ class ULogParserIntegrationTests(unittest.TestCase):
         self.assertAlmostEqual(sample["values"]["attitude.yaw_rad"], 0)
         self.assertEqual(sample["units"]["attitude.roll_rad"], "rad")
 
+    def test_setpoint_quaternion_becomes_target_roll_and_pitch(self):
+        half_angle = math.pi / 12
+        dataset = FakeDataset("vehicle_attitude_setpoint", {
+            "timestamp": [1000],
+            "q_d[0]": [math.cos(half_angle)], "q_d[1]": [0], "q_d[2]": [math.sin(half_angle)], "q_d[3]": [0],
+        })
+        values = normalize_datasets([dataset])[0]["values"]
+        self.assertAlmostEqual(values["attitude.target_pitch_rad"], math.pi / 6)
+        self.assertNotIn("attitude.target_yaw_rad", values)
+
+    def test_only_main_actuator_outputs_are_kept(self):
+        main = FakeDataset("actuator_outputs", {"timestamp": [1000], "output[0]": [1500]})
+        aux = FakeDataset("actuator_outputs", {"timestamp": [1000], "output[0]": [1900]}, multi_id=1)
+        samples = normalize_datasets([main, aux])
+        self.assertEqual([s["values"]["actuator.output_1_us"] for s in samples], [1500])
+
+    def test_max_rate_drops_rows_within_the_period(self):
+        dataset = FakeDataset("battery_status", {"timestamp": [0, 40_000, 100_000, 150_000, 200_000], "voltage_v": [16] * 5})
+        kept = normalize_datasets([dataset], max_rate_hz=10)
+        self.assertEqual([s["timestampMs"] for s in kept], [0, 100, 200])
+
     def test_invalid_quaternion_remains_unavailable(self):
         dataset = FakeDataset("vehicle_attitude", {
             "timestamp": [1000], "q[0]": [0], "q[1]": [0], "q[2]": [0], "q[3]": [0],

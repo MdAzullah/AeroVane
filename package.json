@@ -16,6 +16,8 @@
     "start": "node scripts/serve-aerovane.mjs --open",
     "serve": "node scripts/serve-aerovane.mjs",
     "install:local": "bash scripts/install-local-service.sh",
+    "ml:build-extract": "NODE_PATH=apps/live-viewer/node_modules npm --prefix apps/live-viewer exec -- esbuild scripts/ml/extract-windows.ts --bundle --platform=node --format=cjs --external:happy-dom --outfile=ml/.build/extract-windows.cjs --log-level=warning",
+    "ml:extract": "npm run -s ml:build-extract && NODE_PATH=apps/live-viewer/node_modules node ml/.build/extract-windows.cjs",
     "test:saved": "node --test apps/saved-log-viewer/tests/*.test.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
     "maps:setup": "node scripts/maps/setup.mjs",

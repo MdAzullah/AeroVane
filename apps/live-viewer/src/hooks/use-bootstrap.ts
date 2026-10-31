@@ -46,6 +46,7 @@ export function useBootstrap(): BootstrapResult {
   let unsubThroughput: (() => void) | undefined;
   let unsubSessionState: (() => void) | undefined;
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the body catches every error
   onMount(async () => {
     try {
       await recoverStagedSessions();
@@ -87,7 +88,7 @@ export function useBootstrap(): BootstrapResult {
             logDebugWarn('bootstrap', 'No cached dialect available; falling back to bundled dialect', {
               dialectUrl: settings.dialectUrl,
             });
-            dialectName = 'common';
+            dialectName = 'ardupilotmega';
             json = await loadBundledDialect();
           }
         }
@@ -98,7 +99,7 @@ export function useBootstrap(): BootstrapResult {
           json = cached.json;
           dialectName = cached.name;
         } else {
-          dialectName = 'common';
+          dialectName = 'ardupilotmega';
           json = await loadBundledDialect();
         }
       }

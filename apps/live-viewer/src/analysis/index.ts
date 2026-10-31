@@ -5,9 +5,10 @@ export { createCommunicationWatchdogSample } from './watchdog-sample';
 export { createDefaultFaultDetectors } from './default-detectors';
 export { createSpoofScenarioReplay } from './spoof-scenario-fixtures';
 export { presentFaultNotification, type PresentedFault, type FaultContext } from './fault-presentation';
+export { FaultModelDetector } from './ml/fault-model-detector';
+export { WindowFeatureExtractor, FEATURE_NAMES } from './ml/window-features';
 export {
   BatteryFaultDetector,
-  BasicSensorFaultDetector,
   CommunicationFaultDetector,
   GpsFaultDetector,
   COMMUNICATION_WATCHDOG_SIGNAL,

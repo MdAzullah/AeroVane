@@ -28,6 +28,7 @@ const [paramState, setParamState] = createSignal<ParameterStateSnapshot>({
 });
 const [metadata, setMetadata] = createSignal<Map<string, ParamDef> | null>(null);
 const [lastSetResult, setLastSetResult] = createSignal<ParamSetResult | null>(null);
+let lastSetResultTimer: ReturnType<typeof setTimeout> | undefined;
 const [metadataLoading, setMetadataLoading] = createSignal(false);
 const [metadataStatus, setMetadataStatus] = createSignal<MetadataStatus>({
   kind: 'idle',
@@ -73,7 +74,9 @@ function ensureBridge(bridge: ReturnType<typeof useWorkerBridge>) {
     } else {
       lastParamSetFailureKey = null;
     }
-    setTimeout(() => setLastSetResult(null), 3000);
+    // A newer result restarts the 3 s display; an older timer must not clear it early.
+    if (lastSetResultTimer) clearTimeout(lastSetResultTimer);
+    lastSetResultTimer = setTimeout(() => { lastSetResultTimer = undefined; setLastSetResult(null); }, 3000);
   });
 
   // Auto-read params on connection, auto-download metadata when done

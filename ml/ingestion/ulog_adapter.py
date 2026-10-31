@@ -71,6 +71,18 @@ TOPIC_SIGNALS: dict[str, dict[str, tuple[str, str, float]]] = {
         "maybe_landed": ("flight.maybe_landed", "boolean", 1.0),
     },
     "vehicle_attitude": {},
+    "vehicle_attitude_setpoint": {
+        # Pre-v1.10 logs; newer ones carry only the q_d quaternion.
+        "roll_body": ("attitude.target_roll_rad", "rad", 1.0),
+        "pitch_body": ("attitude.target_pitch_rad", "rad", 1.0),
+    },
+    "actuator_outputs": {f"output[{index}]": (f"actuator.output_{index + 1}_us", "us", 1.0) for index in range(8)},
+    "airspeed_validated": {
+        "true_airspeed_m_s": ("speed.air_mps", "m/s", 1.0),
+    },
+    "airspeed": {
+        "true_airspeed_m_s": ("speed.air_mps", "m/s", 1.0),
+    },
     "estimator_status": {
         "filter_fault_flags": ("ekf.filter_fault_flags", "bitmask", 1.0),
         "gps_check_fail_flags": ("ekf.gps_check_fail_flags", "bitmask", 1.0),
@@ -88,6 +100,9 @@ TOPIC_SIGNALS: dict[str, dict[str, tuple[str, str, float]]] = {
         "gyro_rad[2]": ("imu.zgyro_radps", "rad/s", 1.0),
     },
 }
+
+# Main-output instance only; aux outputs reuse the same channel numbers.
+FIRST_INSTANCE_ONLY = {"actuator_outputs", "airspeed"}
 
 LOCATION_SIGNALS = {
     "gps.latitude_deg", "gps.longitude_deg",
@@ -119,8 +134,14 @@ def normalize_datasets(
     initial_parameters: Mapping[str, Any] | None = None,
     *,
     include_location: bool = False,
+    max_rate_hz: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Normalize already-decoded pyulog datasets; useful for tests and ingestion."""
+    """Normalize already-decoded pyulog datasets; useful for tests and ingestion.
+
+    ``max_rate_hz`` keeps at most one row per topic instance per period, which
+    bounds output size without changing what a 5 Hz feature grid sees.
+    """
+    min_gap_us = 1e6 / max_rate_hz if max_rate_hz else 0.0
     parameters = initial_parameters or {}
     mav_type_value = _finite(parameters.get("MAV_TYPE"))
     mav_type = int(mav_type_value) if mav_type_value is not None else 0
@@ -142,10 +163,16 @@ def normalize_datasets(
         timestamps = dataset.data.get("timestamp")
         if field_map is None or timestamps is None:
             continue
+        if dataset.name in FIRST_INSTANCE_ONLY and getattr(dataset, "multi_id", 0) != 0:
+            continue
+        last_kept_us = -math.inf
         for index, raw_timestamp in enumerate(timestamps):
             timestamp_us = _finite(raw_timestamp)
             if timestamp_us is None or timestamp_us < 0:
                 continue
+            if timestamp_us - last_kept_us < min_gap_us:
+                continue
+            last_kept_us = timestamp_us
             values: dict[str, float] = {}
             units: dict[str, str] = {}
             availability: dict[str, bool] = {}
@@ -163,6 +190,9 @@ def normalize_datasets(
                     quality_flags[signal] = ["missing_or_invalid"]
             if dataset.name == "vehicle_attitude":
                 _add_attitude(dataset.data, index, values, units, availability, quality_flags)
+            elif dataset.name == "vehicle_attitude_setpoint" and "q_d[0]" in dataset.data:
+                _add_attitude(dataset.data, index, values, units, availability, quality_flags,
+                              field="q_d", prefix="attitude.target_", axes=("roll", "pitch"))
             sample: dict[str, Any] = {
                 "schemaVersion": SCHEMA_VERSION,
                 "timestampMs": timestamp_us / 1000.0,
@@ -206,9 +236,13 @@ def _add_attitude(
     units: dict[str, str],
     availability: dict[str, bool],
     quality_flags: dict[str, list[str]],
+    *,
+    field: str = "q",
+    prefix: str = "attitude.",
+    axes: Sequence[str] = ("roll", "pitch", "yaw"),
 ) -> None:
-    signals = ("attitude.roll_rad", "attitude.pitch_rad", "attitude.yaw_rad")
-    quaternion = [_finite(_value_at(data, f"q[{axis}]", index)) for axis in range(4)]
+    signals = tuple(f"{prefix}{axis}_rad" for axis in axes)
+    quaternion = [_finite(_value_at(data, f"{field}[{axis}]", index)) for axis in range(4)]
     if any(value is None for value in quaternion):
         for signal in signals:
             availability[signal] = False
@@ -222,12 +256,12 @@ def _add_attitude(
             quality_flags[signal] = ["out_of_range"]
         return
     w, x, y, z = w / norm, x / norm, y / norm, z / norm
-    converted = {
-        "attitude.roll_rad": math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)),
-        "attitude.pitch_rad": math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x)))),
-        "attitude.yaw_rad": math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)),
+    euler = {
+        "roll": math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)),
+        "pitch": math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x)))),
+        "yaw": math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)),
     }
-    for signal, value in converted.items():
+    for signal, value in ((f"{prefix}{axis}_rad", euler[axis]) for axis in axes):
         values[signal] = value
         units[signal] = "rad"
         availability[signal] = True
@@ -258,7 +292,7 @@ def _infer_flight_phases(samples: list[dict[str, Any]]) -> None:
         sample["flightPhase"] = phase
 
 
-def parse_ulog(path: Path, *, include_location: bool = False) -> list[dict[str, Any]]:
+def parse_ulog(path: Path, *, include_location: bool = False, max_rate_hz: float | None = None) -> list[dict[str, Any]]:
     try:
         from pyulog import ULog
     except ImportError as error:
@@ -271,6 +305,7 @@ def parse_ulog(path: Path, *, include_location: bool = False) -> list[dict[str, 
         ulog.data_list,
         getattr(ulog, "initial_parameters", {}),
         include_location=include_location,
+        max_rate_hz=max_rate_hz,
     )
 
 
@@ -279,10 +314,11 @@ def main() -> int:
     parser.add_argument("input", type=Path, help="PX4 .ulg file")
     parser.add_argument("output", type=Path, help="Canonical JSONL output")
     parser.add_argument("--include-location", action="store_true", help="Retain latitude/longitude (off by default for privacy)")
+    parser.add_argument("--max-rate-hz", type=float, help="Keep at most this many rows per topic per second")
     args = parser.parse_args()
     if args.input.suffix.lower() != ".ulg":
         parser.error("input must have a .ulg extension")
-    samples = parse_ulog(args.input, include_location=args.include_location)
+    samples = parse_ulog(args.input, include_location=args.include_location, max_rate_hz=args.max_rate_hz)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as handle:
         for sample in samples:

@@ -6,13 +6,16 @@ import {
   type BatteryDetectorConfig,
 } from './config';
 
-interface VoltagePoint { timestampMs: number; voltageV: number }
+interface BatteryPoint { timestampMs: number; voltageV: number; currentA?: number }
 
 export class BatteryFaultDetector implements FaultDetector {
   readonly id = 'battery';
   private readonly voltageLatch = new ConditionLatch();
   private readonly dropLatch = new ConditionLatch();
-  private readonly voltageHistory: VoltagePoint[] = [];
+  /** Raw samples from the last smoothing interval. */
+  private readonly recent: BatteryPoint[] = [];
+  /** Smoothed values over the drop window. */
+  private readonly smoothed: BatteryPoint[] = [];
   private readonly config: BatteryDetectorConfig;
 
   constructor(config: Partial<BatteryDetectorConfig> = {}) {
@@ -21,7 +24,10 @@ export class BatteryFaultDetector implements FaultDetector {
 
   evaluate(sample: Readonly<TelemetrySample>): readonly DetectorFinding[] {
     const voltageV = sample.values['battery.voltage_v'];
-    if (voltageV === undefined) return [];
+    // 0 V (or less) means "not measured", e.g. an empty second battery slot.
+    if (voltageV === undefined || !(voltageV > 0)) return [];
+    const rawCurrentA = sample.values['battery.current_a'];
+    const currentA = rawCurrentA !== undefined && rawCurrentA >= 0 ? rawCurrentA : undefined;
 
     const findings: DetectorFinding[] = [];
     const voltageState = this.voltageLatch.update(
@@ -49,10 +55,12 @@ export class BatteryFaultDetector implements FaultDetector {
       });
     }
 
-    const dropRate = this.recordAndCalculateDropRate(sample.timestampMs, voltageV);
-    if (dropRate !== undefined) {
+    const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
+    if (drop !== undefined) {
+      const dropRate = drop.rateVPerSecond;
+      const loadSag = drop.currentRiseA !== undefined && drop.currentRiseA >= this.config.rapidDropCurrentRiseA;
       const dropState = this.dropLatch.update(
-        dropRate >= this.config.rapidDropVPerSecond,
+        dropRate >= this.config.rapidDropVPerSecond && !loadSag,
         sample.timestampMs,
         this.config.activationDelayMs,
         this.config.recoveryDelayMs,
@@ -79,20 +87,36 @@ export class BatteryFaultDetector implements FaultDetector {
   reset(): void {
     this.voltageLatch.reset();
     this.dropLatch.reset();
-    this.voltageHistory.length = 0;
+    this.recent.length = 0;
+    this.smoothed.length = 0;
   }
 
-  private recordAndCalculateDropRate(timestampMs: number, voltageV: number): number | undefined {
-    const last = this.voltageHistory.at(-1);
+  /**
+   * Drop rate of the smoothed voltage over the drop window, and how much the
+   * smoothed current rose over the same span (undefined without current data).
+   */
+  private recordAndCalculateDrop(timestampMs: number, voltageV: number, currentA: number | undefined) {
+    const last = this.recent.at(-1);
     if (last && timestampMs <= last.timestampMs) return undefined;
-    this.voltageHistory.push({ timestampMs, voltageV });
+    this.recent.push({ timestampMs, voltageV, currentA });
+    const smoothingCutoff = timestampMs - this.config.rapidDropSmoothingMs;
+    while (this.recent[0].timestampMs < smoothingCutoff) this.recent.shift();
+    const currents = this.recent.flatMap(point => (point.currentA === undefined ? [] : [point.currentA]));
+    this.smoothed.push({
+      timestampMs,
+      voltageV: this.recent.reduce((sum, point) => sum + point.voltageV, 0) / this.recent.length,
+      currentA: currents.length ? currents.reduce((sum, value) => sum + value, 0) / currents.length : undefined,
+    });
     const cutoff = timestampMs - this.config.rapidDropWindowMs;
-    while (this.voltageHistory.length > 1 && this.voltageHistory[1].timestampMs <= cutoff) {
-      this.voltageHistory.shift();
-    }
-    const first = this.voltageHistory[0];
+    while (this.smoothed.length > 1 && this.smoothed[1].timestampMs <= cutoff) this.smoothed.shift();
+    const first = this.smoothed[0];
+    const now = this.smoothed.at(-1)!;
     const elapsedSeconds = (timestampMs - first.timestampMs) / 1_000;
-    if (elapsedSeconds <= 0) return undefined;
-    return Math.max(0, (first.voltageV - voltageV) / elapsedSeconds);
+    // A shorter span than the smoothing interval is still dominated by single readings.
+    if (elapsedSeconds * 1_000 < this.config.rapidDropSmoothingMs) return undefined;
+    return {
+      rateVPerSecond: Math.max(0, (first.voltageV - now.voltageV) / elapsedSeconds),
+      currentRiseA: first.currentA !== undefined && now.currentA !== undefined ? now.currentA - first.currentA : undefined,
+    };
   }
 }

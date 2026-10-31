@@ -82,12 +82,18 @@ export function useLogLibrary() {
 
   async function openEdit(fileName: string) {
     setMenuOpenFile(null);
-    const meta = await getLogMetadata(fileName);
-    setEditing({
-      fileName,
-      displayName: meta.displayName,
-      notes: meta.notes,
-    });
+    try {
+      const meta = await getLogMetadata(fileName);
+      setEditing({
+        fileName,
+        displayName: meta.displayName,
+        notes: meta.notes,
+      });
+    } catch (err) {
+      logDebugError('logs', `Failed to read log metadata for "${fileName}": ${err instanceof Error ? err.message : String(err)}`, { fileName });
+      console.error('[LogLibraryPane] Failed to read log metadata:', err);
+      setError(`Failed to open "${fileName}" for renaming.`);
+    }
   }
 
   async function saveEdit() {
@@ -114,7 +120,11 @@ export function useLogLibrary() {
 
   function handleExport(fileName: string) {
     setMenuOpenFile(null);
-    exportLogFile(fileName);
+    exportLogFile(fileName).catch(err => {
+      logDebugError('logs', `Failed to export log "${fileName}": ${err instanceof Error ? err.message : String(err)}`, { fileName });
+      console.error('[LogLibraryPane] Failed to export log:', err);
+      setError(`Failed to export "${fileName}".`);
+    });
   }
 
   function openDelete(fileName: string, displayName: string) {

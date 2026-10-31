@@ -35,7 +35,7 @@ if ('serviceWorker' in navigator) {
     const now = Date.now();
     if (now - lastUpdateCheck < UPDATE_THROTTLE_MS) return;
     lastUpdateCheck = now;
-    navigator.serviceWorker.getRegistration(swUrl).then(r => r?.update());
+    navigator.serviceWorker.getRegistration(swUrl).then(r => r?.update()).catch(() => undefined); // offline: retried next time
   });
 } else {
   setAppState('offlineStatus', 'unsupported');

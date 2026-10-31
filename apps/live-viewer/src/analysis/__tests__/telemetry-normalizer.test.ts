@@ -133,6 +133,45 @@ describe('MavlinkTelemetryNormalizer', () => {
     expect(info.values).toEqual({ 'esc.4.temperature_c': 65 });
   });
 
+  it('reads ArduPilot navigation targets, servo outputs, and scaled IMU', () => {
+    const normalizer = new MavlinkTelemetryNormalizer();
+    const nav = normalizer.normalize(message('NAV_CONTROLLER_OUTPUT', { nav_roll: 30, nav_pitch: -5, alt_error: 2, aspd_error: -1.5, xtrack_error: 4 }), 1_000);
+    expect(nav!.values['attitude.target_roll_rad']).toBeCloseTo(Math.PI / 6);
+    expect(nav!.values['nav.airspeed_error_mps']).toBe(-1.5);
+
+    const servo = normalizer.normalize(message('SERVO_OUTPUT_RAW', { port: 0, servo1_raw: 1500, servo2_raw: 0, servo3_raw: 1900 }), 1_100);
+    expect(servo!.values).toEqual({ 'actuator.output_1_us': 1500, 'actuator.output_3_us': 1900 });
+
+    const imu = normalizer.normalize(message('SCALED_IMU', { xacc: 0, yacc: 0, zacc: -1000, xgyro: 0, ygyro: 0, zgyro: 250 }), 1_200);
+    expect(imu!.values['imu.zacc_mps2']).toBeCloseTo(-9.80665);
+    expect(imu!.values['imu.zgyro_radps']).toBeCloseTo(0.25);
+  });
+
+  it('accepts RAW_IMU only from ArduPilot, which sends it pre-scaled', () => {
+    const normalizer = new MavlinkTelemetryNormalizer();
+    const raw = message('RAW_IMU', { xacc: 0, yacc: 0, zacc: -1000, xgyro: 0, ygyro: 0, zgyro: 0 });
+    expect(normalizer.normalize(raw, 1_000)).toBeNull();
+    normalizer.normalize(message('HEARTBEAT', { type: 1, autopilot: 3, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }), 1_100);
+    expect(normalizer.normalize(raw, 1_200)!.values['imu.zacc_mps2']).toBeCloseTo(-9.80665);
+  });
+
+  it('treats 0 V from SYS_STATUS as no battery monitor', () => {
+    const sample = new MavlinkTelemetryNormalizer().normalize(message('SYS_STATUS', { voltage_battery: 0, current_battery: -1, battery_remaining: -1 }), 1_000);
+    expect(sample!.values['battery.voltage_v']).toBeUndefined();
+    expect(sample!.availability!['battery.voltage_v']).toBe(false);
+  });
+
+  it('ignores heartbeats from gimbals, cameras and ground stations', () => {
+    const normalizer = new MavlinkTelemetryNormalizer();
+    normalizer.normalize(message('HEARTBEAT', { type: 2, autopilot: 3, base_mode: 128, custom_mode: 0, system_status: 4, mavlink_version: 3 }), 1_000);
+    expect(normalizer.getFlightPhase()).toBe('armed');
+    // A gimbal on the same system reports itself unarmed with MAV_AUTOPILOT_INVALID.
+    expect(normalizer.normalize(message('HEARTBEAT', { type: 26, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }), 1_100)).toBeNull();
+    // A GCS heartbeat (MAV_TYPE_GCS) must not change the vehicle either.
+    expect(normalizer.normalize(message('HEARTBEAT', { type: 6, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }, 255), 1_200)).toBeNull();
+    expect(normalizer.getFlightPhase()).toBe('armed');
+  });
+
   it('ignores unsupported messages', () => {
     const normalizer = new MavlinkTelemetryNormalizer();
     expect(normalizer.normalize(message('COMMAND_ACK', { command: 1 }), 1)).toBeNull();
