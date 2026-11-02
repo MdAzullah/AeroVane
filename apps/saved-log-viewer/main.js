@@ -331,7 +331,7 @@ function toggle_theme() { set_theme(document.documentElement.dataset.theme === '
 
 function init_theme() {
     let saved = null;
-    try { saved = localStorage.getItem('aerovane-theme') || localStorage.getItem('aerovane-theme'); } catch (_) { /* private mode */ }
+    try { saved = localStorage.getItem('aerovane-theme'); } catch (_) { /* private mode */ }
     // Dark by default, matching the portal; a saved choice still wins.
     set_theme(saved || 'dark');
 }

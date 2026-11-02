@@ -150,7 +150,7 @@ function formatDuration(ms) {
 
 function init_or_get_map(centerLat, centerLon, zoom = 15) {
     if (flightMap) { flightMap.jumpTo({ center: [centerLon, centerLat], zoom }); return flightMap; }
-    const api = window.AeroVaneMap || window.AeroVaneMap;
+    const api = window.AeroVaneMap;
     if (!api) throw new Error('MapLibre runtime did not load.');
     api.registerMapProtocols(offlineManifest ?? null); // the first style may already be online (aerovane-safe://)
     flightMap = new api.maplibregl.Map({ container: 'map', style: map_style(), center: [centerLon, centerLat], zoom,
@@ -234,7 +234,7 @@ function marker_element(className, label) {
 }
 
 function add_endpoint(coordinates, className, html) {
-    const api = window.AeroVaneMap || window.AeroVaneMap;
+    const api = window.AeroVaneMap;
     return new api.maplibregl.Marker({ element: marker_element(className, className) })
         .setLngLat(coordinates).setPopup(new api.maplibregl.Popup({ offset: 14 }).setHTML(html)).addTo(flightMap);
 }
@@ -271,7 +271,7 @@ function draw_flight_map(gpsds) {
         const first = [gpsds.lon[0], gpsds.lat[0]], lastIndex = gpsds.lat.length - 1;
         endpointMarkers.push(add_endpoint(first, 'map-endpoint takeoff', '<strong>Takeoff</strong>'));
         endpointMarkers.push(add_endpoint([gpsds.lon[lastIndex], gpsds.lat[lastIndex]], 'map-endpoint landing', '<strong>Landing</strong>'));
-        const api = window.AeroVaneMap || window.AeroVaneMap;
+        const api = window.AeroVaneMap;
         flightBounds = new api.maplibregl.LngLatBounds();
         gpsds.lat.forEach((lat, index) => flightBounds.extend([gpsds.lon[index], lat]));
         fit_flight_path(false); // open straight on the flight, no fly-in
@@ -345,7 +345,7 @@ function draw_ai_fault_markers(analysis, bootTimeMs) {
         const gpsIndex = find_nearest_gps_index(currentGpsData, fault.startedAtMs, bootTimeMs);
         if (gpsIndex < 0) return;
         const element = marker_element('fault', `${fault.severity} fault`); element.style.setProperty('--marker-color', colors[fault.severity] || colors.info);
-        const api = window.AeroVaneMap || window.AeroVaneMap;
+        const api = window.AeroVaneMap;
         const popup = new api.maplibregl.Popup({ offset: 12 }).setHTML(`<strong>${escape_map_html(fault.message)}</strong><br>${escape_map_html(format_ai_time(fault.startedAtMs))}<br><button onclick="show_fault_on_graph(${index})">Show on graph</button>`);
         aiFaultMarkers[index] = new api.maplibregl.Marker({ element }).setLngLat([currentGpsData.lon[gpsIndex], currentGpsData.lat[gpsIndex]]).setPopup(popup).addTo(flightMap);
     });
@@ -358,7 +358,7 @@ function set_map_cursor_time(plotTime) {
     if (!Number.isFinite(timestamp)) return;
     let best = 0, distance = Infinity;
     currentGpsData.time.forEach((value, index) => { const time = value instanceof Date ? value.getTime() : value * 1000; const delta = Math.abs(time - timestamp); if (delta < distance) { best = index; distance = delta; } });
-    const api = window.AeroVaneMap || window.AeroVaneMap;
+    const api = window.AeroVaneMap;
     if (!droneCursorMarker) droneCursorMarker = new api.maplibregl.Marker({ element: marker_element('cursor', 'Graph cursor position') }).setLngLat([currentGpsData.lon[best], currentGpsData.lat[best]]).addTo(flightMap);
     else droneCursorMarker.setLngLat([currentGpsData.lon[best], currentGpsData.lat[best]]);
 }
