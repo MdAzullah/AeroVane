@@ -1,12 +1,10 @@
 import { createSignal, createMemo, createEffect, createRoot } from 'solid-js';
-import { useWorkerBridge, logDebugError, logDebugEvent, logDebugInfo, logDebugWarn, type ConnectionStatus } from '../services';
+import { useWorkerBridge, logDebugError, logDebugEvent, logDebugWarn, type ConnectionStatus } from '../services';
 import type { ParameterStateSnapshot, ParamSetResult, ParamFetchStatus } from '../services/parameter-types';
 import type { ParamDef } from '../models/parameter-metadata';
 import { parseMetadata } from '../services/param-metadata-service';
 import {
   buildParamGroups,
-  type ParamWithMeta,
-  type ArrayParamGroup,
   type ParamGroup,
 } from '../services/parameter-grouping';
 import { appState } from '../store';

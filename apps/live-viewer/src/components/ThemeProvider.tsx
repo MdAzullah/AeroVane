@@ -1,5 +1,5 @@
 import { createEffect, type ParentProps } from 'solid-js';
-import { appState, setAppState } from '../store';
+import { appState } from '../store';
 
 export default function ThemeProvider(props: ParentProps) {
   // Apply theme CSS class reactively
@@ -13,8 +13,4 @@ export default function ThemeProvider(props: ParentProps) {
   });
 
   return <>{props.children}</>;
-}
-
-export function toggleTheme(): void {
-  setAppState('theme', appState.theme === 'dark' ? 'light' : 'dark');
 }

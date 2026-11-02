@@ -7,12 +7,10 @@
 
 import { migrateMapChoice, type MapChoice } from '../../../shared/maps/aerovane-map';
 import { get, set, del } from 'idb-keyval';
-import type { BaudRate } from './webserial-byte-source';
-import { DEFAULT_BAUD_RATE } from './webserial-byte-source';
+import { DEFAULT_BAUD_RATE, type BaudRate } from './baud-rates';
 import type { UnitProfile } from './unit-display';
 
 const SETTINGS_KEY = 'aerovane-settings-v1';
-const LEGACY_SETTINGS_KEY = 'aerovane-settings-v1';
 const PRE_LEGACY_SETTINGS_KEY = 'mavdeck-settings-v1';
 
 /** Same choices as the Log Analyser (apps/shared/maps). Offline maps follow the connection by themselves. */
@@ -90,9 +88,6 @@ export const DEFAULT_SETTINGS: AeroVaneSettings = {
 export async function loadSettings(): Promise<AeroVaneSettings> {
   let saved = await get<Partial<AeroVaneSettings>>(SETTINGS_KEY);
   if (!saved) {
-    saved = await get<Partial<AeroVaneSettings>>(LEGACY_SETTINGS_KEY);
-  }
-  if (!saved) {
     saved = await get<Partial<AeroVaneSettings>>(PRE_LEGACY_SETTINGS_KEY);
   }
   if (!saved) return { ...DEFAULT_SETTINGS };
@@ -139,8 +134,6 @@ export async function flushSettings(): Promise<void> {
 }
 
 const DIALECT_KEY = 'aerovane-dialect-v1';
-const LEGACY_DIALECT_KEY = 'aerovane-dialect-v1';
-const PRE_LEGACY_DIALECT_KEY = 'mavdeck-dialect-v1';
 
 export interface PersistedDialect {
   name: string;       // e.g. "common" or "ardupilotmega"
@@ -152,14 +145,9 @@ export async function saveDialect(name: string, json: string): Promise<void> {
 }
 
 export async function loadDialect(): Promise<PersistedDialect | undefined> {
-  const dialect = await get<PersistedDialect>(DIALECT_KEY);
-  if (!dialect) {
-    return get<PersistedDialect>(LEGACY_DIALECT_KEY);
-  }
-  return dialect;
+  return get<PersistedDialect>(DIALECT_KEY);
 }
 
 export async function clearDialect(): Promise<void> {
   await del(DIALECT_KEY);
-  await del(LEGACY_DIALECT_KEY);
 }

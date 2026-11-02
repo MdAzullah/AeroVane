@@ -6,7 +6,7 @@ import LogLibraryPane from './LogLibraryPane';
 import GridLayout from './GridLayout';
 import SignalSelector from './SignalSelector';
 import PlotTabBar from './PlotTabBar';
-import type { PlotConfig, PlotSignalConfig, PlotTab } from '../models';
+import type { PlotConfig, PlotSignalConfig } from '../models';
 import { SIGNAL_COLORS, getThemeColor } from '../models';
 import { createPlotInteractionController } from '../core';
 import { deserializePlotTabs, serializePlotTabs, logDebugError, type PersistedPlotTabV1 } from '../services';
@@ -22,12 +22,8 @@ function pickNextColor(existingSignals: PlotSignalConfig[]): string {
 }
 
 const LAYOUT_KEY_V2 = 'aerovane-layout-v2';
-const LEGACY_LAYOUT_KEY_V2 = 'aerovane-layout-v2';
-const PRE_LEGACY_LAYOUT_KEY_V2 = 'mavdeck-layout-v2';
 const LAYOUT_KEY_V1 = 'aerovane-layout-v1';
-const LEGACY_LAYOUT_KEY_V1 = 'aerovane-layout-v1';
 const ACTIVE_SUBTAB_KEY = 'aerovane-active-subtab';
-const LEGACY_ACTIVE_SUBTAB_KEY = 'aerovane-active-subtab';
 
 let plotIdCounter = 0;
 function nextPlotId(): string {
@@ -160,16 +156,10 @@ export default function TelemetryView() {
   async function restoreLayout() {
     // Try v2 first
     let savedTabs = await get<PersistedPlotTabV1[]>(LAYOUT_KEY_V2);
-    if (!savedTabs) {
-      savedTabs = await get<PersistedPlotTabV1[]>(LEGACY_LAYOUT_KEY_V2);
-    }
 
     if (!savedTabs) {
       // Try v1 migration
-      let v1 = await get<{ [tabId: string]: PlotConfig[] }>(LAYOUT_KEY_V1);
-      if (!v1) {
-        v1 = await get<{ [tabId: string]: PlotConfig[] }>(LEGACY_LAYOUT_KEY_V1);
-      }
+      const v1 = await get<{ [tabId: string]: PlotConfig[] }>(LAYOUT_KEY_V1);
       if (v1) {
         savedTabs = Object.entries(v1).map(([tabId, plots], i) => ({
           id: tabId,
@@ -179,7 +169,6 @@ export default function TelemetryView() {
         // Save as v2 and remove legacy v1
         await set(LAYOUT_KEY_V2, savedTabs);
         await del(LAYOUT_KEY_V1);
-        await del(LEGACY_LAYOUT_KEY_V1);
       }
     }
 
@@ -196,10 +185,7 @@ export default function TelemetryView() {
       }
     }
 
-    let savedSubTab = await get<string>(ACTIVE_SUBTAB_KEY);
-    if (!savedSubTab) {
-      savedSubTab = await get<string>(LEGACY_ACTIVE_SUBTAB_KEY);
-    }
+    const savedSubTab = await get<string>(ACTIVE_SUBTAB_KEY);
     const restoredSubTab = savedSubTab && restoredTabs.some(t => t.id === savedSubTab)
       ? savedSubTab
       : restoredTabs[0].id;

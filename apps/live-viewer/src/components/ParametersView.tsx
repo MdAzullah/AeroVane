@@ -5,7 +5,7 @@ import type { ParamWithMeta, ArrayParamGroup } from '../hooks/use-parameters';
 import ParameterGroup from './ParameterGroup';
 import ParameterDetail from './ParameterDetail';
 import ParameterArrayDetail from './ParameterArrayDetail';
-import { getArrayDisplayName, getParameterDisplayName } from '../services/parameter-display';
+import { getParameterDisplayName } from '../services/parameter-display';
 
 // Module-level state survives component unmount/remount (tab switches)
 const [expandedGroups, setExpandedGroups] = createSignal(new Set<string>());
@@ -24,7 +24,7 @@ function toggleGroup(name: string) {
 
 export default function ParametersView() {
   const {
-    paramState, metadata, metadataLoading, metadataStatus, lastSetResult,
+    paramState, metadataLoading, metadataStatus, lastSetResult,
     groupedParams, requestAll, setParam, downloadMetadataFromDevice,
   } = useParameters();
 
