@@ -800,11 +800,10 @@ export class WorkerController {
       } else {
         if (source.isConnected) {
           this.pipeline.service?.attach();
-          this.throughputMonitor.start(source);
         } else {
           await this.pipeline.service?.connect();
-          this.throughputMonitor.start(source);
         }
+        this.throughputMonitor.start(source);
       }
     } catch (err) {
       await this.cleanupService();
