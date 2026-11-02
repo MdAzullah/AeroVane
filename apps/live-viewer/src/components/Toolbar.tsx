@@ -18,7 +18,7 @@ export default function Toolbar(props: ToolbarProps) {
   const connectionManager = useConnectionManager();
 
   const WS_URL_KEY = 'aerovane.websocketUrl';
-  const [wsUrl, setWsUrl] = createSignal(localStorage.getItem(WS_URL_KEY) || localStorage.getItem('aerovane.websocketUrl') || 'ws://127.0.0.1:9988');
+  const [wsUrl, setWsUrl] = createSignal(localStorage.getItem(WS_URL_KEY) || localStorage.getItem('skyforge.websocketUrl') || 'ws://127.0.0.1:9988');
   const [wsActive, setWsActive] = createSignal(false);
 
   function handleConnectWebSocket() {

@@ -11,7 +11,8 @@ import { DEFAULT_BAUD_RATE, type BaudRate } from './baud-rates';
 import type { UnitProfile } from './unit-display';
 
 const SETTINGS_KEY = 'aerovane-settings-v1';
-const PRE_LEGACY_SETTINGS_KEY = 'mavdeck-settings-v1';
+// Saved by the SkyForge and MavDeck releases; read only when nothing is under the current key.
+const LEGACY_SETTINGS_KEYS = ['skyforge-settings-v1', 'mavdeck-settings-v1'];
 
 /** Same choices as the Log Analyser (apps/shared/maps). Offline maps follow the connection by themselves. */
 export type MapLayerType = MapChoice;
@@ -86,9 +87,10 @@ export const DEFAULT_SETTINGS: AeroVaneSettings = {
  * any new keys added in future versions will get their default values.
  */
 export async function loadSettings(): Promise<AeroVaneSettings> {
-  let saved = await get<Partial<AeroVaneSettings>>(SETTINGS_KEY);
-  if (!saved) {
-    saved = await get<Partial<AeroVaneSettings>>(PRE_LEGACY_SETTINGS_KEY);
+  let saved: Partial<AeroVaneSettings> | undefined;
+  for (const key of [SETTINGS_KEY, ...LEGACY_SETTINGS_KEYS]) {
+    saved = await get<Partial<AeroVaneSettings>>(key);
+    if (saved) break;
   }
   if (!saved) return { ...DEFAULT_SETTINGS };
   return { ...DEFAULT_SETTINGS, ...saved, mapLayer: migrateMapLayer(saved.mapLayer ?? DEFAULT_SETTINGS.mapLayer) };
@@ -134,6 +136,7 @@ export async function flushSettings(): Promise<void> {
 }
 
 const DIALECT_KEY = 'aerovane-dialect-v1';
+const LEGACY_DIALECT_KEYS = ['skyforge-dialect-v1', 'mavdeck-dialect-v1'];
 
 export interface PersistedDialect {
   name: string;       // e.g. "common" or "ardupilotmega"
@@ -145,9 +148,14 @@ export async function saveDialect(name: string, json: string): Promise<void> {
 }
 
 export async function loadDialect(): Promise<PersistedDialect | undefined> {
-  return get<PersistedDialect>(DIALECT_KEY);
+  for (const key of [DIALECT_KEY, ...LEGACY_DIALECT_KEYS]) {
+    const dialect = await get<PersistedDialect>(key);
+    if (dialect) return dialect;
+  }
+  return undefined;
 }
 
 export async function clearDialect(): Promise<void> {
-  await del(DIALECT_KEY);
+  // Legacy copies go too, or loadDialect would bring the cleared dialect back.
+  await Promise.all([DIALECT_KEY, ...LEGACY_DIALECT_KEYS].map(key => del(key)));
 }

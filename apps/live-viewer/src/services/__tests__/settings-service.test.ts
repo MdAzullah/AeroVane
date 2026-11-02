@@ -83,6 +83,13 @@ describe('settings-service', () => {
     expect(settings.baudRate).toBe(57600);
   });
 
+  it('falls back to SkyForge settings before MavDeck ones', async () => {
+    mockStore.set('skyforge-settings-v1', { baudRate: 921600 });
+    mockStore.set('mavdeck-settings-v1', { baudRate: 57600 });
+
+    expect((await loadSettings()).baudRate).toBe(921600);
+  });
+
   it('merges defaults for missing keys (forward-compatible)', async () => {
     const partial = {
       theme: 'light' as const,
@@ -278,6 +285,14 @@ describe('settings-service', () => {
     it('clearDialect removes the cached dialect', async () => {
       await saveDialect('common', '{"messages":[]}');
       expect(await loadDialect()).toBeDefined();
+
+      await clearDialect();
+      expect(await loadDialect()).toBeUndefined();
+    });
+
+    it('loads a dialect saved by an older release, and clearDialect removes it', async () => {
+      mockStore.set('mavdeck-dialect-v1', { name: 'common', json: '{}' });
+      expect((await loadDialect())?.name).toBe('common');
 
       await clearDialect();
       expect(await loadDialect()).toBeUndefined();

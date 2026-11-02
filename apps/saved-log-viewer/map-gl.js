@@ -50,7 +50,8 @@ function apply_map_style() {
 /** The saved choice; older versions saved 'road', 'dark', 'street' or 'terrain' (all now the map). */
 function preferred_map_layer() {
     try {
-        return localStorage.getItem('aerovane-map-layer') === 'satellite' ? 'satellite' : 'map';
+        const saved = localStorage.getItem('aerovane-map-layer') || localStorage.getItem('skyforge-map-layer');
+        return saved === 'satellite' ? 'satellite' : 'map';
     } catch (_) { return 'map'; /* Storage can be disabled in privacy mode. */ }
 }
 

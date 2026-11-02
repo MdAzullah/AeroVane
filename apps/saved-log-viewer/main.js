@@ -320,9 +320,7 @@ function set_theme(theme) {
     if (button) button.setAttribute('aria-label', normalized === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     try {
         localStorage.setItem('aerovane-theme', normalized);
-        localStorage.setItem('aerovane-theme', normalized);
     } catch (_) { /* private mode */ }
-    window.dispatchEvent(new CustomEvent('aerovane-theme-change', { detail: { theme: normalized } }));
     window.dispatchEvent(new CustomEvent('aerovane-theme-change', { detail: { theme: normalized } }));
     apply_plot_theme();
 }
@@ -331,7 +329,7 @@ function toggle_theme() { set_theme(document.documentElement.dataset.theme === '
 
 function init_theme() {
     let saved = null;
-    try { saved = localStorage.getItem('aerovane-theme'); } catch (_) { /* private mode */ }
+    try { saved = localStorage.getItem('aerovane-theme') || localStorage.getItem('skyforge-theme'); } catch (_) { /* private mode */ }
     // Dark by default, matching the portal; a saved choice still wins.
     set_theme(saved || 'dark');
 }

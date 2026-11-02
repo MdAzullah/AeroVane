@@ -24,6 +24,19 @@ function pickNextColor(existingSignals: PlotSignalConfig[]): string {
 const LAYOUT_KEY_V2 = 'aerovane-layout-v2';
 const LAYOUT_KEY_V1 = 'aerovane-layout-v1';
 const ACTIVE_SUBTAB_KEY = 'aerovane-active-subtab';
+// Saved by the SkyForge and MavDeck releases; read only when nothing is under the current key.
+const LEGACY_BRANDS = ['skyforge', 'mavdeck'];
+const layoutV2Keys = [LAYOUT_KEY_V2, ...LEGACY_BRANDS.map(b => `${b}-layout-v2`)];
+const layoutV1Keys = [LAYOUT_KEY_V1, ...LEGACY_BRANDS.map(b => `${b}-layout-v1`)];
+const activeSubtabKeys = [ACTIVE_SUBTAB_KEY, ...LEGACY_BRANDS.map(b => `${b}-active-subtab`)];
+
+async function getFirstSaved<T>(keys: string[]): Promise<T | undefined> {
+  for (const key of keys) {
+    const value = await get<T>(key);
+    if (value) return value;
+  }
+  return undefined;
+}
 
 let plotIdCounter = 0;
 function nextPlotId(): string {
@@ -155,11 +168,11 @@ export default function TelemetryView() {
 
   async function restoreLayout() {
     // Try v2 first
-    let savedTabs = await get<PersistedPlotTabV1[]>(LAYOUT_KEY_V2);
+    let savedTabs = await getFirstSaved<PersistedPlotTabV1[]>(layoutV2Keys);
 
     if (!savedTabs) {
       // Try v1 migration
-      const v1 = await get<{ [tabId: string]: PlotConfig[] }>(LAYOUT_KEY_V1);
+      const v1 = await getFirstSaved<{ [tabId: string]: PlotConfig[] }>(layoutV1Keys);
       if (v1) {
         savedTabs = Object.entries(v1).map(([tabId, plots], i) => ({
           id: tabId,
@@ -168,7 +181,7 @@ export default function TelemetryView() {
         }));
         // Save as v2 and remove legacy v1
         await set(LAYOUT_KEY_V2, savedTabs);
-        await del(LAYOUT_KEY_V1);
+        await Promise.all(layoutV1Keys.map(key => del(key)));
       }
     }
 
@@ -185,7 +198,7 @@ export default function TelemetryView() {
       }
     }
 
-    const savedSubTab = await get<string>(ACTIVE_SUBTAB_KEY);
+    const savedSubTab = await getFirstSaved<string>(activeSubtabKeys);
     const restoredSubTab = savedSubTab && restoredTabs.some(t => t.id === savedSubTab)
       ? savedSubTab
       : restoredTabs[0].id;
