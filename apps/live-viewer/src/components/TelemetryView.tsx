@@ -379,13 +379,13 @@ export default function TelemetryView() {
   let dragStartWidth = 0;
 
   return (
-    <div class="flex h-full">
+    <div class="telemetry-layout flex h-full">
         {/* Left pane: collapsible sidebar */}
         <Show
           when={!appState.sidebarCollapsed}
           fallback={
             <div
-              class="flex flex-col items-center py-2"
+              class="telemetry-sidebar-collapsed flex flex-col items-center py-2"
               style={{
               width: '32px',
               'min-width': '32px',
@@ -406,7 +406,7 @@ export default function TelemetryView() {
           }
         >
           <div
-            class="flex flex-col h-full relative"
+            class="telemetry-sidebar flex flex-col h-full relative"
             style={{
               'background-color': 'var(--bg-panel-2)',
               'border-right': '1px solid var(--border-subtle)',
@@ -424,7 +424,7 @@ export default function TelemetryView() {
                   class="text-[10px] uppercase tracking-[0.14em]"
                   style={{
                     color: 'var(--text-quiet)',
-                    'font-family': 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                    'font-family': 'var(--av-font-mono)',
                   }}
                 >
                   Signals
@@ -454,6 +454,7 @@ export default function TelemetryView() {
             <LogLibraryPane />
 
             <div
+              class="telemetry-sidebar-resize"
               style={{
                 position: 'absolute',
                 top: '0',
@@ -485,7 +486,7 @@ export default function TelemetryView() {
         </Show>
 
         {/* Right: Plot area */}
-        <div class="flex-1 flex flex-col min-w-0">
+        <div class="telemetry-plots flex-1 flex flex-col min-w-0">
           <PlotTabBar onLayoutDirty={scheduleLayoutSave} />
           <div class="flex-1 min-h-0 relative">
             <For each={appState.plotTabs}>

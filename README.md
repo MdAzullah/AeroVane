@@ -131,7 +131,9 @@ flowchart LR
     Portal --> Logs
 ```
 
-**How the pieces fit:** `npm run build` compiles the Live Viewer (Vite), bundles the Log Analyzer's AI and map runtimes (esbuild), and assembles everything into `dist/`. `npm start` serves `dist/` from a small, dependency-free Node.js server bound to loopback only.
+**How the pieces fit:** `npm run build` copies the shared design tokens into the portal and the Log Analyzer, compiles the Live Viewer (Vite), bundles the Log Analyzer's AI and map runtimes (esbuild), and assembles everything into `dist/`. `npm start` serves `dist/` from a small, dependency-free Node.js server bound to loopback only.
+
+**One look across the suite:** the portal, the Live Viewer and the Log Analyzer share one set of design tokens (`apps/shared/theme/tokens.css`): navy ground, cyan for live operations, violet for saved-log analysis, square edges and monospace labels. Both viewers open in dark and keep a light theme. See **[docs/DESIGN.md](docs/DESIGN.md)**.
 
 ---
 
@@ -226,6 +228,7 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 | `npm run dev:saved` | Serve the Log Analyzer source on http://127.0.0.1:8080 |
 | `npm run dev:bridge` | Bridge with fake telemetry on `ws://127.0.0.1:9988` |
 | `npm run build` | Full production build into `dist/` |
+| `npm run sync:theme` | Copy `apps/shared/theme/tokens.css` into the portal and the Log Analyzer (run by `build` and `verify`) |
 | `npm run typecheck` | TypeScript type-check (Live Viewer) |
 | `npm test` | Log Analyzer + Live Viewer unit tests |
 | `npm run verify` | Type-check, build, and test everything — **run before every PR** |
@@ -235,9 +238,10 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 
 | Suite | Runner | Location | Size |
 |---|---|---|---|
-| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 68 files · ~600 tests |
+| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 69 files · ~680 tests |
 | Live Viewer end-to-end | Playwright (Chromium) | `apps/live-viewer/e2e` | 4 specs |
 | Log Analyzer | `node --test` | `apps/saved-log-viewer/tests` | 17 tests |
+| Scripts (server, build, maps, theme sync) | `node --test` | `scripts/tests` | 24 tests |
 | ML pipeline | pytest | `ml/` | ~90 tests |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm run verify` and the Playwright suite on every push and pull request to `main`.
@@ -252,6 +256,9 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup details, coding conventions
 AeroVane/
 ├── apps/
 │   ├── portal/               # Landing page served at /
+│   ├── shared/               #    Code and styles used by more than one app
+│   │   ├── theme/tokens.css  #    Design tokens (colour, type, radius, motion), see docs/DESIGN.md
+│   │   └── maps/             #    Shared MapLibre map and offline region picker
 │   ├── live-viewer/          # 📡 Real-time MAVLink viewer (SolidJS, Vite, PWA)
 │   │   ├── src/mavlink/      #    Frame parser/builder, decoder, dialect registry
 │   │   ├── src/services/     #    Serial/WebSocket/simulator sources, params, FTP, TLOG
@@ -265,6 +272,7 @@ AeroVane/
 │       ├── analysis-worker.js#    Two-phase background parser
 │       ├── main.js           #    App shell, charts, safety banner
 │       ├── map-gl.js         #    MapLibre map + PMTiles
+│       ├── analyzer.css      #    The analyzer's one stylesheet, built on tokens.css
 │       ├── ai-entry.ts       #    → ai-analysis.js (esbuild, reuses live-viewer engine)
 │       ├── map-entry.ts      #    → map-runtime.js (esbuild)
 │       └── tests/
@@ -272,6 +280,7 @@ AeroVane/
 ├── bridge/                   #    Optional legacy Linux bridge binary
 ├── ml/                       # 🧠 Governed ML pipeline: ingestion, training, export
 ├── docs/USER_GUIDE.md        # 📖 End-user guide
+├── docs/DESIGN.md            # 🎨 Shared design language and how to style new UI
 ├── .github/                  #    CI, issue & PR templates
 ├── data/  models/  dist/     #    Local-only (git-ignored)
 └── ATTRIBUTION.md            #    Third-party notices

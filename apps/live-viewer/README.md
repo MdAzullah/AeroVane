@@ -14,6 +14,9 @@ Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**
 - **AI Safety panel:** advisory fault detection from rule-based detectors plus two embedded models.
 - **TLOG** recording and replay, message monitor, status-text log, and debug console.
 - **Offline-capable PWA.**
+- **Responsive:** below 700px the signal list stacks above the plots and the grid shows one plot per row; the desktop layout is kept.
+
+Colours, type and radii come from the suite's shared tokens (`apps/shared/theme/tokens.css`, imported by `src/global.css`); see [docs/DESIGN.md](../../docs/DESIGN.md).
 
 ## Source map
 

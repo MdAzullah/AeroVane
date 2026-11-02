@@ -56,6 +56,24 @@ that service, use `systemctl --user status aerovane.service`. After an
 application update, run `npm ci`, `npm --prefix apps/live-viewer ci`, and
 `npm run build` again.
 
+The application-menu shortcut and `npm start` show the **built** copy in `dist/`,
+not the source files. Changes to the code appear there only after
+`npm run build`; the service does not need a restart. Then reload the page. The
+Live Viewer works offline, so the first visit after a build may still show the
+previous version for a moment: it switches by itself once the update has
+downloaded (or press **Update — Reload** when it offers one).
+
+## Appearance
+
+Both tools open in a dark theme that matches the home page. Switch between dark
+and light with the **Sun**/**Moon** button in the Log Analyzer header, or under
+**Settings → General** in the Live Viewer; each tool remembers its own choice.
+
+On a phone or a narrow window the Live Viewer stacks the signal list above the
+plots and shows one plot per row. Your desktop plot layout is kept and returns
+when the window is wide again; moving or resizing plots at phone width is not
+saved.
+
 ## Analyze a saved flight log
 
 Open **Saved Flight Log Analyzer** (at `http://127.0.0.1:4173/logs/`), then choose a local `.bin` or `.log` file or drag it directly onto the drop card.
@@ -169,6 +187,7 @@ Test this setup with the drone safely on the ground first. Keep Mission Planner 
 ## Troubleshooting
 
 - Homepage unavailable: run `systemctl --user restart aerovane.service` and check `journalctl --user -u aerovane.service -n 50`.
+- Application menu shows an old version: run `npm run build`, then reload the page (`Ctrl+Shift+R` forces it). Open the Live Viewer twice if it is still showing the previous version, so its offline copy can update.
 - Port 4173 already in use: run `ss -ltnp | grep 4173` and stop the conflicting local program.
 - Live connection unavailable: ensure the bridge terminal shows port 9988 and the viewer uses `ws://127.0.0.1:9988`.
 - Desktop shortcut is untrusted: right-click it and choose **Allow Launching** (desktop environments differ).

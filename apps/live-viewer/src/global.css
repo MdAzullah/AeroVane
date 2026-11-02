@@ -140,6 +140,32 @@ body {
   .toolbar-primary { width: 100%; overflow-x: auto; padding-bottom: 2px; }
 }
 
+/* Phones: the signal list stacks above the plots instead of squeezing them.
+   Its saved width (an inline style) only applies side by side. */
+@media (max-width: 700px) {
+  .telemetry-layout { flex-direction: column; }
+  .telemetry-sidebar {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 38% !important;
+    flex-shrink: 0;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .telemetry-sidebar-resize { display: none; }
+  .telemetry-sidebar-collapsed {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex-direction: row;
+    padding: 2px 8px;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .telemetry-sidebar-collapsed svg { transform: rotate(90deg); }
+  .telemetry-plots { min-height: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

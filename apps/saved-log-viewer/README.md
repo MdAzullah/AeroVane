@@ -20,18 +20,24 @@ In-browser analyzer for ArduPilot DataFlash (`.bin`) flight logs. It is part of 
 | `dataflash.js` | DataFlash `.bin` decoder |
 | `analysis-worker.js` | Web Worker running the two-phase parse and analysis |
 | `map-gl.js` | MapLibre map, layers, and PMTiles handling |
+| `analyzer.css` | The analyzer's one stylesheet: dark by default, light under `data-theme="light"` |
+| `tokens.css` | **Generated** copy of `apps/shared/theme/tokens.css` (`npm run sync:theme`) |
+| `map-runtime.css` | MapLibre GL styles |
 | `ai-entry.ts` → `ai-analysis.js` | **Generated** bundle that wraps the Live Viewer's fault engine |
 | `map-entry.ts` → `map-runtime.js` | **Generated** bundle of MapLibre GL and PMTiles |
 | `plotly-2.14.0.min.js` | Vendored Plotly.js |
 | `sample_flight.bin` | Example log for trying the app |
 | `tests/` | `node --test` suite |
 
-Do not edit the generated bundles by hand. Rebuild them from the repository root:
+Do not edit the generated files by hand. Rebuild them from the repository root:
 
 ```bash
 npm run build:saved-ai
 npm run build:saved-map
+npm run sync:theme
 ```
+
+Style with the variables at the top of `analyzer.css`, which map onto the shared design tokens; see [docs/DESIGN.md](../../docs/DESIGN.md).
 
 ## Run and test
 
