@@ -286,8 +286,8 @@ async function init_main_plot() {
 function get_plot_theme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     return dark
-        ? { background: '#111820', text: '#e6edf5', muted: '#9aabba', grid: '#293746', zero: '#405164', slider: '#17212c', primary: '#56b4e9', secondary: '#45c495' }
-        : { background: '#ffffff', text: '#16202d', muted: '#66778a', grid: '#e6ebf1', zero: '#c9d3df', slider: '#f5f8fb', primary: '#1268a8', secondary: '#16835d' };
+        ? { background: '#0c1823', text: '#edf7ff', muted: '#9db1c0', grid: '#1a3242', zero: '#2b5064', slider: '#08121b', primary: '#4fdcff', secondary: '#45c495' }
+        : { background: '#ffffff', text: '#0b1a26', muted: '#5a6f80', grid: '#e3eaf0', zero: '#b4c6d3', slider: '#f5f8fb', primary: '#0a74a0', secondary: '#16835d' };
 }
 
 function reset_graph_view() {
@@ -332,8 +332,8 @@ function toggle_theme() { set_theme(document.documentElement.dataset.theme === '
 function init_theme() {
     let saved = null;
     try { saved = localStorage.getItem('aerovane-theme') || localStorage.getItem('aerovane-theme'); } catch (_) { /* private mode */ }
-    const preferred = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    set_theme(saved || preferred);
+    // Dark by default, matching the portal; a saved choice still wins.
+    set_theme(saved || 'dark');
 }
 
 function plot_default_signal(lf) {

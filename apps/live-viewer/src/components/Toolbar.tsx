@@ -80,7 +80,7 @@ export default function Toolbar(props: ToolbarProps) {
     >
       {/* Left: Tab navigation */}
       <div class="toolbar-primary flex items-center gap-2">
-        <a href="/" class="live-brand" aria-label="AeroVane home"><span>AV</span><b>AEROVANE</b><small>LIVE OPS</small></a>
+        <a href="/" class="live-brand" aria-label="AeroVane home"><span>AV</span><b>AERO<i>VANE</i></b><small>LIVE OPS</small></a>
         <div
           class="flex overflow-hidden"
           style={{ border: '1px solid var(--border-subtle)', 'background-color': 'transparent' }}
@@ -268,7 +268,7 @@ function SegmentButton(props: { id: 'telemetry' | 'map' | 'parameters'; label: s
       onClick={() => props.onSelect(props.id)}
       class="px-3 py-1 text-sm font-medium transition-colors"
       style={{
-        'background-color': 'transparent',
+        'background-color': isActive() ? 'var(--av-accent-soft)' : 'transparent',
         color: isActive() ? 'var(--text-primary)' : 'var(--text-secondary)',
         'border-bottom': isActive() ? '1px solid var(--accent)' : '1px solid transparent',
         'border-right': props.isLast ? 'none' : '1px solid var(--border-subtle)',
@@ -287,7 +287,7 @@ function ModeToggle() {
         class="ml-1 text-[11px]"
         style={{
           color: 'var(--text-quiet)',
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          'font-family': 'var(--av-font-mono)',
         }}
       >
         Log: {appState.logViewerState.sourceName}
