@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Phase 9 complete; Phase 10 is next. The workspace is buildable, cross-viewport tested, audited, and ready for final production documentation.
+Phase 10 complete. The workspace is buildable, cross-viewport tested, audited, and has a documented production handoff.
 
 ## Completed
 
@@ -17,6 +17,7 @@ Phase 9 complete; Phase 10 is next. The workspace is buildable, cross-viewport t
 - Phase 7: verified the local bridge/server suite, including origin controls, loopback binding, frame bounds, fragmented WebSockets, UDP errors, byte-range map serving, request validation, and traversal protection.
 - Phase 8: scanned tracked source files for common private-key/token patterns (none found), audited both lockfiles, and updated root `maplibre-gl` to 5.24.2. Both audits now report zero vulnerabilities.
 - Phase 9: the Chromium browser suite passes at five representative widths and the full production package builds successfully.
+- Phase 10: completed the release checklist and documented the home-portal launch path. The primary portal card links directly to `/live/` with an explicit accessible name.
 
 ## Measured improvement
 
@@ -49,6 +50,8 @@ The restricted sandbox cannot open localhost listeners or reach the npm audit en
 - `apps/live-viewer/src/services/__tests__/timeseries-manager.test.ts`
 - `apps/live-viewer/e2e/responsive.spec.ts`
 - `apps/saved-log-viewer/map-runtime.js`
+- `apps/portal/index.html`
+- `README.md`
 - `package-lock.json`
 - `OPTIMIZATION_PLAN.md`
 - `OPTIMIZATION_PROGRESS.md`
@@ -61,4 +64,4 @@ The restricted sandbox cannot open localhost listeners or reach the npm audit en
 
 ## Exact next step
 
-Complete Phase 10: prepare the production release checklist and user-facing summary, then run the final build/test/audit commands in the release environment. Add Lighthouse, multi-browser/device, and realistic telemetry-load measurements before claiming the corresponding performance targets.
+For an external release, collect Lighthouse, multi-browser/device, realistic telemetry-load, CPU, and memory measurements before claiming the corresponding performance targets. The verified local package can be launched with `npm start`, then opened from the home portal or directly at `/live/`.

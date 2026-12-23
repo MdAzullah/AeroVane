@@ -168,6 +168,7 @@ npm start                           # serves http://127.0.0.1:4173 and opens you
 | Saved Log Analyzer | http://127.0.0.1:4173/logs/ |
 
 Keep the terminal open while you use AeroVane; press `Ctrl+C` to stop.
+The home page's **Live Flight Monitor** card opens the Live Viewer directly.
 
 > **Linux (optional):** `npm run install:local` installs a per-user systemd service and a desktop shortcut so AeroVane starts automatically.
 

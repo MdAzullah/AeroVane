@@ -39,10 +39,18 @@ No Lighthouse or device CPU/memory profile has been captured yet; do not infer t
 | 7 | complete | Verified bridge and local-server network/error-path tests | Backend reliability |
 | 8 | complete | Audited both lockfiles, updated MapLibre to 5.24.2, and scanned tracked sources for common secret patterns | Security and stability |
 | 9 | complete | Ran Chromium cross-viewport suite and production build benchmark | Release evidence |
-| 10 | high | Final build, documentation, and release checklist | Production handoff |
+| 10 | complete | Final build, documentation, release checklist, and verified home-portal Live Viewer launch | Production handoff |
 
 ## Risks and guardrails
 
 - Telemetry and command paths are safety-critical: optimise UI scheduling and bundle loading, never message handling semantics.
 - Keep browser-only heavyweight code behind real interaction boundaries; add no dependency for code splitting.
 - Verify every phase with focused checks plus the affected build/test suite.
+
+## Release checklist
+
+- [x] Production package builds into `dist/`.
+- [x] Typecheck, lint, unit, script, browser, and production dependency-audit checks pass.
+- [x] The local server remains loopback-only and the portal opens the Live Viewer at `/live/`.
+- [x] Optimisation history and known measurement limits are recorded in `OPTIMIZATION_PROGRESS.md`.
+- [ ] Before an external release, collect the remaining Lighthouse, multi-browser/device, realistic telemetry-load, CPU, and memory measurements.
