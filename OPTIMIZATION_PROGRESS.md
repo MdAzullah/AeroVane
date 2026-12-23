@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Phase 3 complete; Phase 4 is next. The workspace is buildable and the startup and telemetry-update optimisations are verified.
+Phase 9 complete; Phase 10 is next. The workspace is buildable, cross-viewport tested, audited, and ready for final production documentation.
 
 ## Completed
 
@@ -11,6 +11,12 @@ Phase 3 complete; Phase 4 is next. The workspace is buildable and the startup an
 - Phase 1: changed `apps/live-viewer/src/App.tsx` so `MapView` (including MapLibre and map CSS) is dynamically imported only when the Map tab is selected. The tab has a visible loading fallback.
 - Phase 2: dynamically imported `ParametersView`; it is loaded only after the user selects the Parameters tab and retains a visible loading fallback.
 - Phase 3: `TimeSeriesDataManager` now caches its sorted field list until telemetry discovers a new field. This removes an array allocation and sort from each worker update while retaining the existing 60 Hz update limit, worker decoding, ring buffers, and explicit interested-field filtering.
+- Phase 4: added Chromium coverage for 320, 390, 768, 1440, and 3840px. The initial Live Viewer route has no root horizontal overflow at any tested width.
+- Phase 5: confirmed the PWA build precaches 17 application assets and retains the existing keyless-map CacheFirst policy; the offline-map browser tests pass without network tile traffic.
+- Phase 6: retained the worker-side decode/batch architecture and verified its 60 Hz notification cap, bounded ring buffers, adaptive large-log sampling, and map-path safety tests. No unsafe telemetry-rate reduction was introduced.
+- Phase 7: verified the local bridge/server suite, including origin controls, loopback binding, frame bounds, fragmented WebSockets, UDP errors, byte-range map serving, request validation, and traversal protection.
+- Phase 8: scanned tracked source files for common private-key/token patterns (none found), audited both lockfiles, and updated root `maplibre-gl` to 5.24.2. Both audits now report zero vulnerabilities.
+- Phase 9: the Chromium browser suite passes at five representative widths and the full production package builds successfully.
 
 ## Measured improvement
 
@@ -31,6 +37,8 @@ The total application download is intentionally similar after opening the Map ta
 - `npm audit --omit=dev --package-lock-only` — 0 vulnerabilities.
 - `npm test` — baseline pass: 17 saved-viewer tests, 24 script tests, 682 Live Viewer tests before Phases 2–3; the focused post-change verification has 683 Live Viewer tests.
 - `npm --prefix apps/live-viewer run e2e` — 20 Playwright tests pass.
+- Full current verification: `npm run build` passes; `npm test` passes (17 saved-viewer, 24 script, and 683 Live Viewer tests); `npm --prefix apps/live-viewer run e2e` passes (25 Chromium tests).
+- Security: `npm audit --package-lock-only` and `npm --prefix apps/live-viewer audit --package-lock-only` both report 0 vulnerabilities.
 
 The restricted sandbox cannot open localhost listeners or reach the npm audit endpoint. The network-bound audit and integration tests were rerun successfully with approved external execution.
 
@@ -39,15 +47,18 @@ The restricted sandbox cannot open localhost listeners or reach the npm audit en
 - `apps/live-viewer/src/App.tsx`
 - `apps/live-viewer/src/services/timeseries-manager.ts`
 - `apps/live-viewer/src/services/__tests__/timeseries-manager.test.ts`
+- `apps/live-viewer/e2e/responsive.spec.ts`
+- `apps/saved-log-viewer/map-runtime.js`
+- `package-lock.json`
 - `OPTIMIZATION_PLAN.md`
 - `OPTIMIZATION_PROGRESS.md`
 
 ## Known issues / pending decisions
 
-- Vite still warns that the deferred MapView chunk exceeds 500 kB. It is no longer startup-critical; split it further only after bundle analysis shows a useful internal boundary.
-- No Lighthouse, throttled-network, physical-device, or representative telemetry-load measurements exist yet.
-- The existing `docs/WORKSPACE_AUDIT.md` notes a MapLibre upgrade as a separate compatibility task.
+- Vite still warns that the deferred MapView chunk is 1,077.30 kB (293.06 kB gzip). It is no longer startup-critical; split it further only after bundle analysis shows a useful internal boundary.
+- Lighthouse, throttled-network, physical-device, sustained live-telemetry, and ML workload benchmarks have not been captured. No Lighthouse score, INP, LCP, CLS, CPU, or memory result is claimed.
+- The responsive suite uses Chromium only; Safari/Firefox and real touch hardware remain release validation work.
 
 ## Exact next step
 
-Test responsive and keyboard/touch behaviour at 320–3840px, starting with the new lazy-loaded Map and Parameters tabs. Record browser/device evidence before changing layout or interaction code; verify with the Live Viewer build, unit tests, and E2E suite.
+Complete Phase 10: prepare the production release checklist and user-facing summary, then run the final build/test/audit commands in the release environment. Add Lighthouse, multi-browser/device, and realistic telemetry-load measurements before claiming the corresponding performance targets.

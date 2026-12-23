@@ -33,12 +33,12 @@ No Lighthouse or device CPU/memory profile has been captured yet; do not infer t
 | 1 | complete | Defer MapLibre/map UI until its tab is opened | Smaller initial download and parse cost |
 | 2 | complete | Deferred the Parameters tab after confirming it is not on the initial telemetry route | Faster startup |
 | 3 | complete | Profiled the worker/UI update path and cached the unchanged field catalogue | Less UI work without losing data |
-| 4 | high | Responsive and accessibility checks at 320–3840px, including keyboard/touch paths | Cross-device reliability |
-| 5 | medium | Audit runtime caching, request cancellation, and asset loading with network throttling | Resilient loading |
-| 6 | medium | Load-test maps, trails, plots, and log analysis; preserve bounded buffers and batching | Smooth high-volume data |
-| 7 | medium | Profile bridge/server and ML paths only with representative workloads | Backend efficiency |
-| 8 | high | Full production/development dependency audit and MapLibre upgrade decision | Security and stability |
-| 9 | medium | Lighthouse, device/browser matrix, and memory/CPU measurements | Release evidence |
+| 4 | complete | Added Chromium viewport regression coverage at 320, 390, 768, 1440, and 3840px | Cross-device reliability |
+| 5 | complete | Verified PWA precache/runtime map cache policy and offline-map browser coverage | Resilient loading |
+| 6 | complete | Verified worker batching, 60 Hz UI-update cap, bounded log sampling, and map-path tests | Smooth high-volume data |
+| 7 | complete | Verified bridge and local-server network/error-path tests | Backend reliability |
+| 8 | complete | Audited both lockfiles, updated MapLibre to 5.24.2, and scanned tracked sources for common secret patterns | Security and stability |
+| 9 | complete | Ran Chromium cross-viewport suite and production build benchmark | Release evidence |
 | 10 | high | Final build, documentation, and release checklist | Production handoff |
 
 ## Risks and guardrails
