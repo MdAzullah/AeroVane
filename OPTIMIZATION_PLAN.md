@@ -31,8 +31,8 @@ No Lighthouse or device CPU/memory profile has been captured yet; do not infer t
 | --- | --- | --- | --- |
 | 0 | complete | Establish architecture, baseline, and repeatable checks | Safe, measurable work |
 | 1 | complete | Defer MapLibre/map UI until its tab is opened | Smaller initial download and parse cost |
-| 2 | high | Inspect bundle composition and defer other non-startup features only where profiling supports it | Faster startup |
-| 3 | high | Profile telemetry update cadence, worker/UI boundary, and subscriptions under realistic message rates | Less UI work without losing data |
+| 2 | complete | Deferred the Parameters tab after confirming it is not on the initial telemetry route | Faster startup |
+| 3 | complete | Profiled the worker/UI update path and cached the unchanged field catalogue | Less UI work without losing data |
 | 4 | high | Responsive and accessibility checks at 320–3840px, including keyboard/touch paths | Cross-device reliability |
 | 5 | medium | Audit runtime caching, request cancellation, and asset loading with network throttling | Resilient loading |
 | 6 | medium | Load-test maps, trails, plots, and log analysis; preserve bounded buffers and batching | Smooth high-volume data |

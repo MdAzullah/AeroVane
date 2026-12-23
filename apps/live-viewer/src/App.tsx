@@ -2,7 +2,6 @@ import { createEffect, lazy, Show, Suspense } from 'solid-js';
 import ThemeProvider from './components/ThemeProvider';
 import Toolbar from './components/Toolbar';
 import TelemetryView from './components/TelemetryView';
-import ParametersView from './components/ParametersView';
 import StatusBar from './components/StatusBar';
 import HelpOverlay from './components/HelpOverlay';
 import DebugConsole from './components/DebugConsole';
@@ -22,6 +21,7 @@ import { RuntimeServicesProvider, saveSettings } from './services';
 import type { AeroVaneSettings } from './services';
 
 const MapView = lazy(() => import('./components/MapView'));
+const ParametersView = lazy(() => import('./components/ParametersView'));
 
 interface AppContentProps {
   settingsReady: () => boolean;
@@ -67,7 +67,9 @@ function AppContent(props: AppContentProps) {
           </Suspense>
         </Show>
         <Show when={appState.activeTab === 'parameters'}>
-          <ParametersView />
+          <Suspense fallback={<div class="flex h-full items-center justify-center" style={{ color: 'var(--text-secondary)' }}>Loading parameters…</div>}>
+            <ParametersView />
+          </Suspense>
         </Show>
       </main>
       <AISafetyPanel />

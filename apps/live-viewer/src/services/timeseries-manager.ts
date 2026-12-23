@@ -29,6 +29,7 @@ export interface TimeSeriesManagerOptions {
 
 export class TimeSeriesDataManager {
   private readonly buffers = new Map<string, RingBuffer>();
+  private availableFields: string[] | undefined;
   private readonly updateEmitter = new EventEmitter<() => void>();
   private readonly bufferCapacity: number;
   private readonly maxFields: number;
@@ -84,7 +85,7 @@ export class TimeSeriesDataManager {
 
   /** Returns all known field keys (sorted for deterministic output). */
   getAvailableFields(): string[] {
-    return Array.from(this.buffers.keys()).sort();
+    return this.availableFields ??= Array.from(this.buffers.keys()).sort();
   }
 
   /**
@@ -113,6 +114,7 @@ export class TimeSeriesDataManager {
       if (this.buffers.size >= this.maxFields) return;
       buffer = new RingBuffer(this.bufferCapacity);
       this.buffers.set(key, buffer);
+      this.availableFields = undefined;
     }
     buffer.push(timestamp, value);
   }
