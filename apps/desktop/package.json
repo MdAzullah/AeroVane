@@ -1,0 +1,26 @@
+{
+  "name": "aerovane-desktop",
+  "productName": "AeroVane",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Live drone telemetry and flight log analysis",
+  "author": "MD Azizullah <md.azizullah.engineer@gmail.com>",
+  "homepage": "https://github.com/MdAzullah/AeroVane",
+  "license": "MIT AND GPL-3.0-or-later",
+  "main": "main.cjs",
+  "desktopName": "aerovane.desktop",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder --config electron-builder.cjs --publish never",
+    "test:packaged": "node test-packaged.mjs"
+  },
+  "dependencies": {
+    "geotiff": "^3.0.5",
+    "pmtiles": "^4.5.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

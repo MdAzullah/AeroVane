@@ -1,5 +1,5 @@
 import { Show, For, createSignal, createMemo, createEffect, createRoot } from 'solid-js';
-import { appState } from '../store';
+import { appState, isWatchOnly } from '../store';
 import { useParameters } from '../hooks';
 import type { ParamWithMeta, ArrayParamGroup } from '../hooks/use-parameters';
 import ParameterGroup from './ParameterGroup';
@@ -91,7 +91,7 @@ export default function ParametersView() {
     setIsSavingAll(false);
   }
 
-  const isConnected = () => appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data';
+  const isConnected = () => !isWatchOnly() && (appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data');
   const state = () => paramState();
 
   // Filter groups by search
@@ -262,9 +262,9 @@ export default function ParametersView() {
           {/* Scrollable list */}
           <div class="flex-1 overflow-y-auto">
             <Show when={isConnected()} fallback={
-              <div class="flex items-center justify-center h-full">
+              <div class="flex items-center justify-center h-full px-4 text-center">
                 <span class="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Connect to view parameters
+                  {isWatchOnly() ? 'Watching a copy from your GCS. View and change parameters in the GCS.' : 'Connect to view parameters'}
                 </span>
               </div>
             }>

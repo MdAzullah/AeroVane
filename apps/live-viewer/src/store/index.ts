@@ -9,6 +9,7 @@ export {
   renamePlotTab,
   reorderPlotTabs,
   setActiveSubTab,
+  isWatchOnly,
   applyFaultEvent,
   acknowledgeFault,
   clearFaultHistory,

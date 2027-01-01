@@ -19,6 +19,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 | `apps/saved-log-viewer` | Plain JavaScript · Web Workers | No framework or build step, except the two esbuild entries `ai-entry.ts` → `ai-analysis.js` and `map-entry.ts` → `map-runtime.js`. |
 | `apps/portal` | Static HTML/CSS | Landing page copied to the root of `dist/`. |
 | `apps/shared` | TypeScript · CSS | Shared maps (`maps/`) and design tokens (`theme/tokens.css`). |
+| `apps/desktop/` | Electron | The downloadable app: a window around the local server. `npm --prefix apps/desktop ci`, `npm run build`, then `npm run desktop` to try it or `npm run desktop:package` to build installers. To release, set the version in `apps/desktop/package.json`, then push a matching tag (`v1.1.0`); GitHub builds a draft release. |
 | `scripts/` | Node.js (no dependencies) | Local server, MAVLink bridge, `dist/` assembly, Linux service installer. |
 | `ml/` | Python | Governed data pipeline and model training; see [`ml/README.md`](ml/README.md). |
 

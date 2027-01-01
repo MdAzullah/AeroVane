@@ -11,6 +11,7 @@ import {
   useBootstrap,
   useSettingsSync,
   useAutoConnect,
+  useTelemetryLink,
   useInterestedFields,
   useLogSession,
   useKeyboardShortcuts,
@@ -32,6 +33,7 @@ interface AppContentProps {
 function AppContent(props: AppContentProps) {
   useSettingsSync(props.settingsReady, props.loadedSettings, props.setLoadedSettings);
   useAutoConnect(props.settingsReady, props.loadedSettings, props.setLoadedSettings);
+  useTelemetryLink();
   useInterestedFields();
   useLogSession();
   useKeyboardShortcuts();

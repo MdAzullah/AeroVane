@@ -3,6 +3,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
+import { createTelemetryLink } from './telemetry-link.mjs';
 
 const directoryIndex = process.argv.indexOf('--directory');
 const defaultDir = 'dist';
@@ -12,6 +13,10 @@ const portIndex = process.argv.indexOf('--port');
 const HASHED_ASSET = /[.-](?=[A-Za-z_-]*\d)(?=[\d_-]*[A-Za-z])[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|png|svg|webp|wasm)$/;
 const port = portIndex >= 0 ? Number(process.argv[portIndex + 1]) : 4173;
 const shouldOpen = process.argv.includes('--open');
+// Opt-in, because it listens on the UDP port a GCS forwards to.
+const withLink = process.argv.includes('--link');
+const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+const OWN_ORIGINS = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
 // Offline map archives live outside the build so rebuilds never delete them.
 const mapsDir = resolve(process.env.AEROVANE_MAPS_DIR || join(import.meta.dirname, '..', 'maps'));
 
@@ -35,12 +40,7 @@ const mimeTypes = {
   '.xml': 'application/xml; charset=utf-8',
 };
 
-/**
- * Offline region downloads for the map pickers (/api/maps/...). The server
- * only listens on 127.0.0.1, but any web page could still post to it, so every
- * call must come from this server's own pages (Origin) and send JSON (which a
- * foreign page cannot do without a CORS preflight this server never answers).
- */
+/** Offline region downloads for the map pickers (/api/maps/...). */
 const jobs = new Map();
 const MAX_BODY = 16 * 1024;
 
@@ -62,18 +62,45 @@ function readJson(request) {
   });
 }
 
-async function handleMapsApi(request, response, pathname) {
-  const allowed = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+/**
+ * The server only listens on 127.0.0.1, but any web page could still post to
+ * it, so every API call must come from this server's own pages (Origin) and
+ * send JSON (which a foreign page cannot do without a CORS preflight this
+ * server never answers). Answers the request and returns true when refused.
+ */
+function refusedApiCall(request, response) {
   // Browsers label every POST/DELETE with Origin; same-origin GETs carry none.
-  // A GET only reads job status, and without CORS headers a foreign page cannot read it.
+  // A GET only reads status, and without CORS headers a foreign page cannot read it.
   const origin = request.headers.origin;
   const changesState = request.method !== 'GET' && request.method !== 'HEAD';
-  if (changesState ? !allowed.includes(origin) : origin !== undefined && !allowed.includes(origin)) {
-    return sendJson(response, 403, { error: 'forbidden origin' });
+  if (changesState ? !OWN_ORIGINS.includes(origin) : origin !== undefined && !OWN_ORIGINS.includes(origin)) {
+    sendJson(response, 403, { error: 'forbidden origin' });
+    return true;
   }
   if (request.method === 'POST' && !String(request.headers['content-type'] || '').startsWith('application/json')) {
-    return sendJson(response, 415, { error: 'JSON required' });
+    sendJson(response, 415, { error: 'JSON required' });
+    return true;
   }
+  return false;
+}
+
+const link = withLink ? createTelemetryLink() : null;
+
+/** GET reads the telemetry link's state, POST changes where it listens. */
+async function handleLinkApi(request, response) {
+  if (refusedApiCall(request, response)) return;
+  if (!link) return sendJson(response, 404, { error: 'telemetry link is off' });
+  if (request.method === 'GET') return sendJson(response, 200, link.status());
+  if (request.method !== 'POST') return sendJson(response, 405, { error: 'method not allowed' });
+  try {
+    sendJson(response, 200, link.configure(await readJson(request)));
+  } catch (error) {
+    sendJson(response, error.status || 500, { error: error.message });
+  }
+}
+
+async function handleMapsApi(request, response, pathname) {
+  if (refusedApiCall(request, response)) return;
   const regions = await import('./maps/regions.mjs');
   const smart = await import('./maps/smart-offline.mjs');
   try {
@@ -128,7 +155,7 @@ async function handleMapsApi(request, response, pathname) {
 
 const server = createServer((request, response) => {
   // A foreign site can point its own host name at 127.0.0.1 to read local data; only local names are served.
-  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(request.headers.host ?? '')) {
+  if (!LOCAL_HOST.test(request.headers.host ?? '')) {
     response.writeHead(403).end('Forbidden');
     return;
   }
@@ -142,6 +169,11 @@ const server = createServer((request, response) => {
 
   if (pathname.startsWith('/api/maps/')) {
     handleMapsApi(request, response, pathname).catch(error => sendJson(response, 500, { error: error.message }));
+    return;
+  }
+
+  if (pathname === '/api/link') {
+    handleLinkApi(request, response).catch(error => sendJson(response, 500, { error: error.message }));
     return;
   }
 
@@ -207,6 +239,21 @@ const server = createServer((request, response) => {
   const stream = createReadStream(file, { start, end });
   stream.on('error', () => response.destroy());
   stream.pipe(response);
+});
+
+// Live telemetry for the Live Viewer. Stricter than the bridge: only this server's own pages.
+server.on('upgrade', (request, socket, head) => {
+  socket.on('error', () => socket.destroy());
+  if (!link || request.url !== '/api/link/stream' || !LOCAL_HOST.test(request.headers.host ?? '') || !OWN_ORIGINS.includes(request.headers.origin)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  link.acceptWebSocket(request, socket, head);
+});
+
+server.on('error', error => {
+  console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is AeroVane already running?` : error.message);
+  process.exit(error.code === 'EADDRINUSE' ? 98 : 1);
 });
 
 server.listen(port, '127.0.0.1', () => {

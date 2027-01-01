@@ -4,7 +4,7 @@ import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
-  MAP_TYPES, missingDetailNote, prefersSeenMap, rememberArea, rememberView, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
+  MAP_TYPES, missingDetailNote, NO_MAP_INSTALLED, prefersSeenMap, rememberArea, rememberView, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -575,7 +575,7 @@ export default function MapView() {
   const offlineNotice = () => {
     if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · streets shown where no photo is saved' : ''}`;
     const maps = offlineMaps();
-    if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+    if (!maps) return NO_MAP_INSTALLED;
     if (shownLayer() === 'terrain' && !maps.worldTerrain && !maps.regions.some(region => region.terrainFile)) {
       return 'Offline terrain data is unavailable for this map package · showing the base map';
     }

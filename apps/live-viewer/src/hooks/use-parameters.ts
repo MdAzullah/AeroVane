@@ -7,7 +7,7 @@ import {
   buildParamGroups,
   type ParamGroup,
 } from '../services/parameter-grouping';
-import { appState } from '../store';
+import { appState, isWatchOnly } from '../store';
 
 export type { ParamWithMeta, ArrayParamGroup, ParamGroup } from '../services/parameter-grouping';
 
@@ -90,7 +90,7 @@ function ensureBridge(bridge: ReturnType<typeof useWorkerBridge>) {
 
       if (isNowConnected && !wasConnected && !appState.logViewerState.isActive) {
         resetParamState();
-        bridge.requestAllParams();
+        if (!isWatchOnly()) bridge.requestAllParams();
       } else if (!isNowConnected && wasConnected) {
         resetParamState();
         setMetadata(null);
@@ -103,7 +103,7 @@ function ensureBridge(bridge: ReturnType<typeof useWorkerBridge>) {
       const wasDone = prevFetchStatus === 'done';
       prevFetchStatus = fetchStatus;
 
-      if (fetchStatus === 'done' && !wasDone && metadata() === null && !appState.logViewerState.isActive) {
+      if (fetchStatus === 'done' && !wasDone && metadata() === null && !appState.logViewerState.isActive && !isWatchOnly()) {
         downloadMetadataFromDevice();
       }
     });
