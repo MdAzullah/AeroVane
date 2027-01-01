@@ -63,6 +63,17 @@ const BUILD_MAV_TYPES: Readonly<Record<number, number>> = { 1: 10, 2: 2, 3: 1, 4
 const FIRMWARE_MAV_TYPES: ReadonlyArray<[RegExp, number]> = [[/^ArduPlane\b/i, 1], [/^ArduCopter\b/i, 2], [/^ArduRover\b/i, 10], [/^ArduSub\b/i, 12]];
 const MAV_TYPE_FAMILIES: Readonly<Record<number, VehicleIdentity['family']>> = { 1: 'fixed_wing', 2: 'multicopter', 10: 'ground_rover', 12: 'submersible', 20: 'vtol_hybrid' };
 
+// ArduPilot LogErrorSubsystem names (libraries/AP_Logger/AP_Logger.h).
+const ERROR_SUBSYSTEMS: Readonly<Record<number, string>> = {
+  1: 'Main loop error', 2: 'Radio receiver error', 3: 'Compass error', 5: 'Radio failsafe', 6: 'Battery failsafe', 7: 'GPS failsafe',
+  8: 'Ground station failsafe', 9: 'Fence failsafe', 10: 'Flight mode change failed', 11: 'GPS glitch', 12: 'Crash detected', 13: 'Flip error',
+  15: 'Parachute error', 16: 'EKF check failed', 17: 'EKF failsafe', 18: 'Barometer error', 19: 'CPU failsafe', 20: 'Air traffic failsafe',
+  21: 'Terrain data error', 22: 'Navigation error', 23: 'Terrain failsafe', 24: 'EKF switched to another sensor set', 25: 'Thrust loss',
+  26: 'Sensor failsafe', 27: 'Leak failsafe', 28: 'Pilot input error', 29: 'Vibration failsafe', 30: 'Internal software error', 31: 'Dead-reckoning failsafe',
+};
+// For these two, the code is a mode or core number, so 0 does not mean "resolved".
+const ERRORS_WITHOUT_RESOLVED_CODE = new Set([10, 24]);
+
 /** Maps ArduPilot DataFlash fields to the source-independent detector schema. */
 export class DataFlashTelemetryAdapter {
   private phase: FlightPhase = 'unknown';
@@ -191,8 +202,10 @@ export class DataFlashTelemetryAdapter {
     } else if (name === 'ERR') {
       const subsystem = numberValue(record, 'Subsys') ?? -1;
       const code = numberValue(record, 'ECode') ?? -1;
-      textValues['status.text'] = `DataFlash error: subsystem ${subsystem}, code ${code}`;
-      values['status.severity'] = 2;
+      const resolved = code === 0 && !ERRORS_WITHOUT_RESOLVED_CODE.has(subsystem);
+      const label = ERROR_SUBSYSTEMS[subsystem] ?? 'Flight controller error';
+      textValues['status.text'] = resolved ? `${label}: resolved` : `${label} (error ${subsystem}/${code})`;
+      values['status.severity'] = resolved ? 6 : 2;
       units['status.severity'] = 'enum';
     }
 

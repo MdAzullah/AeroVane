@@ -16,6 +16,8 @@ import { Chevron } from './icons';
 
 type DisplayStatus = 'normal' | 'unknown' | 'caution' | 'warning' | 'critical';
 
+const SEVERITY_ORDER: Record<FaultSeverity, number> = { critical: 0, warning: 1, caution: 2, info: 3 };
+
 const STATUS_COLORS: Record<DisplayStatus, string> = {
   normal: 'var(--accent-green)', caution: 'var(--accent-yellow)',
   unknown: 'var(--text-secondary)', warning: 'var(--av-severe)', critical: 'var(--accent-red)',
@@ -48,8 +50,12 @@ export default function AISafetyPanel() {
     }
   });
 
+  /** Most serious first, then newest. */
+  const activeFaults = createMemo(() => [...appState.activeFaults]
+    .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.startedAtMs - a.startedAtMs));
+
   const visibleFaults = () => {
-    if (view() === 'active') return appState.activeFaults;
+    if (view() === 'active') return activeFaults();
     if (view() === 'history') return appState.faultHistory;
     return [...appState.faultHistory, ...appState.activeFaults].sort((a, b) => a.startedAtMs - b.startedAtMs);
   };
@@ -70,6 +76,9 @@ export default function AISafetyPanel() {
           <span class="ai-safety-status-dot" aria-hidden="true" />
           <span class="ai-safety-title">AI Safety</span>
           <strong class="ai-safety-status" role="status" aria-live="polite">{status().toUpperCase()}</strong>
+          <Show when={activeFaults()[0]}>
+            {worst => <span class="ai-safety-headline">{presentFaultNotification(worst()).title}</span>}
+          </Show>
           <Show when={appState.activeFaults.length > 0}>
             <span class="ai-safety-count" aria-label={`${appState.activeFaults.length} active faults`}>
               {appState.activeFaults.length}
@@ -96,7 +105,7 @@ export default function AISafetyPanel() {
                 fallback={<span>Analyzing {appState.faultAnalysisRecordCount.toLocaleString()} TLOG records…</span>}
               >
                 <strong>Flight health {selectFaultHealthScore()}/100</strong>
-                <span>{(appState.activeFaults.length + appState.faultHistory.length)} detected fault episodes</span>
+                <span>{problemCount(appState.activeFaults.length + appState.faultHistory.length)} found</span>
                 <span>{appState.faultAnalysisMessageCount.toLocaleString()} MAVLink messages analyzed</span>
                 <button onClick={exportAnalysisJson}>Export JSON</button>
               </Show>
@@ -162,12 +171,11 @@ function FaultCard(props: { fault: AppFaultRecord; history: boolean; logMode: bo
           Details<span aria-hidden="true"> · </span>{presented().sourceLabel}<span aria-hidden="true"> · </span>
           {props.history ? 'Cleared' : props.fault.acknowledged ? 'Acknowledged' : 'Needs attention'}
         </summary>
-        <p class="ai-fault-meta">Confidence {Math.round(props.fault.confidence * 100)}%</p>
+        <p class="ai-fault-meta">{presented().certainty}</p>
         <For each={presented().evidence}>
           {evidence => (
             <p class="ai-fault-evidence">
-              <strong>{evidence.label}:</strong> {formatNumber(evidence.value)} {evidence.unit ?? ''}
-              <Show when={evidence.threshold !== undefined}>; warning level {formatNumber(evidence.threshold!)} {evidence.unit ?? ''}</Show>
+              <strong>{evidence.label}:</strong> {evidence.text}
               <span> — {evidence.description}</span>
             </p>
           )}
@@ -185,6 +193,10 @@ function FaultCard(props: { fault: AppFaultRecord; history: boolean; logMode: bo
       </Show>
     </article>
   );
+}
+
+function problemCount(count: number): string {
+  return `${count} ${count === 1 ? 'problem' : 'problems'}`;
 }
 
 function emptyMessage(view: 'active' | 'history' | 'timeline'): string {
@@ -213,8 +225,4 @@ function exportAnalysisJson(): void {
 
 function formatTime(timestampMs: number): string {
   return new Date(timestampMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }

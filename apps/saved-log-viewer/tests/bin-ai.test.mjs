@@ -158,6 +158,13 @@ test('shared notification presenter provides plain-language action guidance', as
   assert.ok(result.note.includes('not a confirmed fault'));
 });
 
+test('ERR records are named, and resolved ones raise no fault', async () => {
+  const context = await loadRuntime();
+  const faults = vm.runInContext(`AeroVaneAI.analyzeDataFlashRecords([[8, 1], [8, 0], [10, 0]].map(([Subsys, ECode], i) => ({
+    name: 'ERR', instance: null, timestampMs: i * 60000, values: { Subsys, ECode } }))).faults.map(f => f.message).join('|')`, context);
+  assert.equal(faults, 'Ground station failsafe (error 8/1)|Flight mode change failed (error 10/0)');
+});
+
 test('DataFlash canonical extraction preserves missing values and sorts timestamps', async () => {
   const context = await loadRuntime();
   const samples = vm.runInContext(`AeroVaneAI.normalizeDataFlashRecords([

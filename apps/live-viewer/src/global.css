@@ -400,6 +400,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 .ai-safety-title { font-size: var(--av-size-sm); font-weight: 650; }
 .ai-safety-status { color: var(--ai-status-color); font-size: var(--av-size-xs); letter-spacing: 0.09em; }
+.ai-safety-headline { min-width: 0; font-size: var(--av-size-sm); overflow: hidden; color: var(--text-primary); text-overflow: ellipsis; white-space: nowrap; }
 .ai-safety-count {
   min-width: 20px;
   padding: 1px 6px;

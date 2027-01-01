@@ -264,7 +264,7 @@ body:has(#analyzepage[style*="none"]) { padding-bottom: 0; }
     transition: color var(--av-duration-fast), border-color var(--av-duration-fast), background-color var(--av-duration-fast), transform var(--av-duration-fast);
 }
 .report-title { display: flex; align-items: center; gap: 10px; min-width: 280px; }
-.report-title p { max-width: 440px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-title p { max-width: 440px; margin-top: 2px; overflow-wrap: anywhere; }
 .report-status-dot {
     flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%;
     background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 14%, transparent);
@@ -310,7 +310,7 @@ body:has(#analyzepage[style*="none"]) { padding-bottom: 0; }
 .fault-detail > strong, .fault-action-list > strong { display: block; margin-top: 9px; color: var(--ink-soft); font-size: var(--av-size-xs); letter-spacing: .04em; }
 .fault-detail summary { margin-top: 8px; color: var(--ink-muted); font-size: var(--av-size-xs); cursor: pointer; }
 .fault-detail summary:hover { color: var(--brand); }
-.fault-action-list ol { margin: 5px 0 0; padding-left: 20px; }
+.fault-action-list ol { margin: 5px 0 0; padding-left: 20px; font-size: var(--av-size-sm); }
 .fault-action-list li + li { margin-top: 4px; }
 .fault-reading { margin: 4px 0 0 !important; font-family: var(--av-font-mono); font-size: var(--av-size-xs) !important; font-variant-numeric: tabular-nums; }
 .fault-note { margin: 6px 0 0 !important; color: var(--ink-muted) !important; font-size: var(--av-size-xs) !important; font-style: italic; }
@@ -561,7 +561,6 @@ body:has(#analyzepage[style*="none"]) { padding-bottom: 0; }
     .analysis-nav button { flex: 1; padding-inline: 9px; }
     .overview-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .report-title { min-width: 0; flex: 1; }
-    .report-title p { max-width: 220px; }
     .report-metrics { margin: 0; overflow-x: auto; }
     .report-metrics span { padding: 0 7px; }
     .report-actions { width: 100%; }

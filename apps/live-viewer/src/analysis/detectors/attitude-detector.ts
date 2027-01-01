@@ -32,7 +32,7 @@ export class AttitudeFaultDetector implements FaultDetector {
     const monitoring = fresh && (sample.flightPhase === 'flying' || sample.flightPhase === 'landing');
     const state = this.latch.update(monitoring && maximumError >= this.config.warningErrorRad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) return [{ status: 'cleared', key: 'tracking' }];
-    if (!state.active) return [];
+    if (!state.breaching) return [];
     const critical = maximumError >= this.config.criticalErrorRad;
     return [{ status: 'active', key: 'tracking', faultType: critical ? 'ATTITUDE_TRACKING_CRITICAL' : 'ATTITUDE_TRACKING_ERROR', severity: critical ? 'critical' : 'warning', confidence: 0.9, message: 'Vehicle attitude is not following its target', evidence: [{ signal: rollError >= pitchError ? 'attitude.roll_error_rad' : 'attitude.pitch_error_rad', value: maximumError, unit: 'rad', threshold: critical ? this.config.criticalErrorRad : this.config.warningErrorRad, description: 'Maximum roll or pitch tracking error exceeds the configured limit' }], suggestedAction: 'Reduce manoeuvring demand and land if attitude control remains degraded' }];
   }

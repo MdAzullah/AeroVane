@@ -42,7 +42,7 @@ describe('AISafetyPanel', () => {
     await Promise.resolve();
 
     expect(document.body.textContent).toContain('Flight health 88/100');
-    expect(document.body.textContent).toContain('1 detected fault episodes');
+    expect(document.body.textContent).toContain('1 problem found');
     expect(document.body.textContent).toContain('GPS position lost');
     expect(document.body.textContent).toContain('Next step:');
     expect(document.body.textContent).toContain('+0:04');
@@ -70,12 +70,23 @@ describe('AISafetyPanel', () => {
     expect(document.body.textContent).toContain('GPS position lost');
     expect(document.body.textContent).toContain('does not know where it is');
     expect(document.body.textContent).toContain('Do now:');
-    expect(document.body.textContent).toContain('warning level 3 enum');
+    expect(document.body.textContent).toContain('2D only (minimum 3D)');
     expect(document.querySelectorAll('.ai-fault-actions-list li').length).toBeGreaterThan(0);
     const button = Array.from(document.querySelectorAll('button')).find(item => item.textContent?.includes('Acknowledge')) as HTMLButtonElement;
     button.click();
     expect(appState.activeFaults[0].acknowledged).toBe(true);
     expect(document.body.textContent).toContain('Acknowledged');
+    dispose();
+  });
+
+  it('names the most serious fault in the header and lists it first', async () => {
+    const dispose = render(() => <AISafetyPanel />, document.body);
+    createWarning();
+    applyFaultEvent({ type: 'created', fault: { ...appState.activeFaults[0], id: 'fault-2', key: 'low-voltage', detectorId: 'battery',
+      faultType: 'BATTERY_VOLTAGE_CRITICAL', severity: 'critical', evidence: [] } });
+    await Promise.resolve();
+    expect(document.querySelector('.ai-safety-headline')?.textContent).toBe('Battery critically low');
+    expect([...document.querySelectorAll('.ai-fault-card')].map(card => card.getAttribute('data-severity'))).toEqual(['critical', 'warning']);
     dispose();
   });
 

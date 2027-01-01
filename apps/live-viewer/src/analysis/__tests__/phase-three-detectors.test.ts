@@ -59,6 +59,14 @@ describe('BatteryFaultDetector', () => {
     return undefined;
   }
 
+  it('keeps the last bad reading while the fault recovers', () => {
+    const detector = engine();
+    for (const t of [0, 1_000]) detector.processSample(sample(t, { 'battery.voltage_v': 10.3 }));
+    detector.processSample(sample(1_500, { 'battery.voltage_v': 50 }));
+    expect(detector.getActiveFaults()[0].evidence[0].value).toBe(10.3);
+    expect(fault(detector.processSample(sample(2_500, { 'battery.voltage_v': 50 })), 'low-voltage')).toMatchObject({ type: 'cleared', fault: { evidence: [{ value: 10.3 }] } });
+  });
+
   it('detects a sustained rapid voltage drop and ignores missing battery data', () => {
     const detector = engine();
     expect(detector.processSample(sample(0, { 'gps.fix_type': 3 }))).toEqual([]);
@@ -115,7 +123,8 @@ describe('GpsFaultDetector', () => {
     const detector = engine();
     detector.processSample(sample(0, { 'gps.fix_type': 2 }));
     detector.processSample(sample(1_000, { 'gps.fix_type': 2 }));
-    expect(detector.processSample(sample(2_000, { 'gps.fix_type': 3 }))[0]?.type).toBe('updated');
+    expect(detector.processSample(sample(2_000, { 'gps.fix_type': 3 }))).toEqual([]);
+    expect(detector.getActiveFaults()).toHaveLength(1);
     expect(detector.processSample(sample(3_000, { 'gps.fix_type': 3 }))[0]?.type).toBe('cleared');
   });
 });

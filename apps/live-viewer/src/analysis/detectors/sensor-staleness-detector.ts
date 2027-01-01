@@ -3,11 +3,14 @@ import type { TelemetrySample } from '../types';
 import { ConditionLatch } from './condition-latch';
 import { DEFAULT_SENSOR_STALENESS_DETECTOR_CONFIG, type SensorStalenessDetectorConfig } from './config';
 
+const LOG_PAUSE_MS = 1_000;
+
 export class SensorStalenessFaultDetector implements FaultDetector {
   readonly id = 'sensor-staleness';
   private readonly missingLatch = new ConditionLatch();
   private readonly frozenLatch = new ConditionLatch();
   private readonly config: SensorStalenessDetectorConfig;
+  private lastSampleMs?: number;
   private lastReceivedMs?: number;
   private lastChangedMs?: number;
   private lastRoll?: number;
@@ -16,6 +19,14 @@ export class SensorStalenessFaultDetector implements FaultDetector {
   constructor(config: Partial<SensorStalenessDetectorConfig> = {}) { this.config = { ...DEFAULT_SENSOR_STALENESS_DETECTOR_CONFIG, ...config }; }
 
   evaluate(sample: Readonly<TelemetrySample>): readonly DetectorFinding[] {
+    // A log in which every message stops was paused (e.g. disarmed); attitude did not fail on its own.
+    // A running log writes many records per second, even after the 500 ms sampling used for huge files.
+    const gapMs = sample.timestampMs - (this.lastSampleMs ?? sample.timestampMs);
+    this.lastSampleMs = sample.timestampMs;
+    if (sample.source === 'dataflash' && gapMs > LOG_PAUSE_MS) {
+      if (this.lastReceivedMs !== undefined) this.lastReceivedMs += gapMs;
+      if (this.lastChangedMs !== undefined) this.lastChangedMs += gapMs;
+    }
     const roll = sample.values['attitude.roll_rad'];
     const pitch = sample.values['attitude.pitch_rad'];
     if (roll !== undefined || pitch !== undefined) {
@@ -52,12 +63,12 @@ export class SensorStalenessFaultDetector implements FaultDetector {
 
   reset(): void {
     this.missingLatch.reset(); this.frozenLatch.reset();
-    this.lastReceivedMs = this.lastChangedMs = this.lastRoll = this.lastPitch = undefined;
+    this.lastSampleMs = this.lastReceivedMs = this.lastChangedMs = this.lastRoll = this.lastPitch = undefined;
   }
 
   private apply(findings: DetectorFinding[], latch: ConditionLatch, key: string, bad: boolean, timestampMs: number, detail: { faultType: string; severity: 'warning' | 'critical'; confidence: number; message: string; signal: string; value: number; threshold: number; description: string; action: string }): void {
     const state = latch.update(bad, timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) findings.push({ status: 'cleared', key });
-    if (state.active) findings.push({ status: 'active', key, faultType: detail.faultType, severity: detail.severity, confidence: detail.confidence, message: detail.message, evidence: [{ signal: detail.signal, value: detail.value, unit: 'ms', threshold: detail.threshold, description: detail.description }], suggestedAction: detail.action });
+    if (state.breaching) findings.push({ status: 'active', key, faultType: detail.faultType, severity: detail.severity, confidence: detail.confidence, message: detail.message, evidence: [{ signal: detail.signal, value: detail.value, unit: 'ms', threshold: detail.threshold, description: detail.description }], suggestedAction: detail.action });
   }
 }

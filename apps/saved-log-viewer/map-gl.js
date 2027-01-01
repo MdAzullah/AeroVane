@@ -377,7 +377,7 @@ function draw_ai_fault_markers(analysis, bootTimeMs) {
         if (gpsIndex < 0) return;
         const element = marker_element('fault', `${fault.severity} fault`); element.style.setProperty('--marker-color', colors[fault.severity] || colors.info);
         const api = window.AeroVaneMap;
-        const popup = new api.maplibregl.Popup({ offset: 12 }).setHTML(`<strong>${escape_map_html(fault.message)}</strong><br>${escape_map_html(format_ai_time(fault.startedAtMs))}<br><button onclick="show_fault_on_graph(${index})">Show on graph</button>`);
+        const popup = new api.maplibregl.Popup({ offset: 12 }).setHTML(`<strong>${escape_map_html(window.AeroVaneAI.presentFaultNotification(fault, 'post-flight').title)}</strong><br>${escape_map_html(format_ai_time(fault.startedAtMs))}<br><button onclick="show_fault_on_graph(${index})">Show on graph</button>`);
         aiFaultMarkers[index] = new api.maplibregl.Marker({ element }).setLngLat([currentGpsData.lon[gpsIndex], currentGpsData.lat[gpsIndex]]).setPopup(popup).addTo(flightMap);
     });
 }

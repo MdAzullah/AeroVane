@@ -18,7 +18,7 @@ export class MotorImbalanceFaultDetector implements FaultDetector {
     const bad = mean >= this.config.minimumMeanRpm && deviation >= this.config.warningDeviationRatio;
     const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) return [{ status: 'cleared', key: 'rpm' }];
-    if (!state.active) return [];
+    if (!state.breaching) return [];
     const critical = deviation >= this.config.criticalDeviationRatio;
     return [{ status: 'active', key: 'rpm', faultType: critical ? 'MOTOR_IMBALANCE_CRITICAL' : 'MOTOR_ESC_IMBALANCE', severity: critical ? 'critical' : 'warning', confidence: 0.88, message: critical ? 'Motor RPM imbalance is critical' : 'Motor or ESC RPM imbalance detected', evidence: [
       { signal: 'motor.maximum_rpm_deviation_ratio', value: deviation, unit: 'ratio', threshold: critical ? this.config.criticalDeviationRatio : this.config.warningDeviationRatio, description: 'Maximum motor RPM deviation from the group mean exceeds the limit' },

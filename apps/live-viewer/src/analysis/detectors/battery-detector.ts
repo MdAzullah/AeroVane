@@ -37,7 +37,7 @@ export class BatteryFaultDetector implements FaultDetector {
       this.config.recoveryDelayMs,
     );
     if (voltageState.cleared) findings.push({ status: 'cleared', key: 'low-voltage' });
-    if (voltageState.active) {
+    if (voltageState.breaching) {
       const critical = voltageV <= this.config.criticalVoltageV;
       const threshold = critical ? this.config.criticalVoltageV : this.config.warningVoltageV;
       findings.push({
@@ -66,7 +66,7 @@ export class BatteryFaultDetector implements FaultDetector {
         this.config.recoveryDelayMs,
       );
       if (dropState.cleared) findings.push({ status: 'cleared', key: 'rapid-drop' });
-      if (dropState.active) findings.push({
+      if (dropState.breaching) findings.push({
         status: 'active',
         key: 'rapid-drop',
         faultType: 'BATTERY_VOLTAGE_RAPID_DROP',

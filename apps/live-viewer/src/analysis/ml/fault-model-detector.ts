@@ -130,11 +130,11 @@ export class FaultModelDetector implements FaultDetector {
     const calibrated = score.source === 'classifier';
     const evidence: FaultEvidence[] = [
       calibrated
-        ? { signal: 'ml.fault_probability', value: score.probability, unit: 'probability', threshold: model.decision_threshold, description: 'Calibrated probability of a fault in the last 5 s' }
-        : { signal: 'ml.anomaly_probability', value: score.probability, unit: 'probability', threshold: model.normal_model.threshold, description: 'Isolation-forest score (not a calibrated probability)' },
+        ? { signal: 'ml.fault_probability', value: score.probability, unit: 'probability', threshold: model.decision_threshold, description: `Calibrated on past flights, from the last 5 s (model ${model.version})` }
+        : { signal: 'ml.anomaly_probability', value: score.probability, unit: 'probability', threshold: model.normal_model.threshold, description: `How unlike normal flight this is; not a probability (model ${model.version})` },
       ...drivers.map(({ name: feature, value, typical }) => ({
         signal: `ml.feature.${feature}`, value, unit: FEATURE_LABELS[feature].unit,
-        description: `${FEATURE_LABELS[feature].label}; typical in normal flight ≈ ${formatNumber(typical)}`,
+        typical, description: 'Compared with normal flights of this aircraft type',
       })),
     ];
     const because = drivers.map(driver => FEATURE_LABELS[driver.name].label.toLowerCase()).join(', ');
@@ -142,7 +142,7 @@ export class FaultModelDetector implements FaultDetector {
       status: 'active', key: `ml-${score.fault}`, faultType: FAULT_TYPES[score.fault] ?? 'ML_FLIGHT_ANOMALY',
       severity: score.probability >= 0.9 ? 'warning' : 'caution',
       confidence: calibrated ? score.probability : 0.5,
-      message: `Advisory: likely ${name}${because ? ` (unusual ${because})` : ''} [${model.version}]`,
+      message: `Possible ${name}${because ? `: unusual ${because}` : ''}`,
       evidence,
       suggestedAction: 'Cross-check with the rule-based findings and the graphs; land safely for inspection if it persists',
     };
@@ -158,8 +158,4 @@ export function explain(model: PortableFaultModel, features: FeatureVector): Arr
     const typical = model.explanation.median[index];
     return [{ name, value, typical, z: Math.abs(value - typical) / model.explanation.scale[index] }];
   }).sort((a, b) => b.z - a.z).slice(0, 3);
-}
-
-function formatNumber(value: number): string {
-  return String(Number(value.toPrecision(3)));
 }

@@ -87,6 +87,18 @@ describe('SensorStalenessFaultDetector', () => {
     expect(find(engine.processSample(sample(3_000, { 'attitude.roll_rad': 0.2, 'attitude.pitch_rad': 0 })), 'attitude-missing')?.type).toBe('cleared');
   });
 
+  it('treats a pause of a whole log as paused recording, but still detects attitude missing on its own', () => {
+    const engine = new FaultDetectionEngine([new SensorStalenessFaultDetector()]);
+    const log = (timestampMs: number, values: Record<string, number>) => engine.processSample({ ...sample(timestampMs, values), source: 'dataflash' });
+    const attitude = { 'attitude.roll_rad': 0.1, 'attitude.pitch_rad': 0 };
+    log(0, attitude);
+    expect(log(60_000, { 'throttle.pct': 0 })).toEqual([]);
+    log(60_100, attitude);
+    log(60_900, { 'throttle.pct': 50 });
+    log(61_700, { 'throttle.pct': 50 });
+    expect(find(log(62_200, { 'throttle.pct': 50 }), 'attitude-missing')?.type).toBe('created');
+  });
+
   it('detects frozen but still-arriving attitude values', () => {
     const engine = new FaultDetectionEngine([new SensorStalenessFaultDetector({ missingTimeoutMs: 2_000, frozenTimeoutMs: 1_000, recoveryDelayMs: 0 })]);
     engine.processSample(sample(0, { 'attitude.roll_rad': 0, 'attitude.pitch_rad': 0 }));
@@ -135,5 +147,21 @@ describe('StatusTextFaultDetector', () => {
     const alert = engine.processSample(sample(1_000, { 'status.severity': 2 }, 'flying', { 'status.text': 'EKF failsafe' }))[0];
     expect(alert).toMatchObject({ fault: { faultType: 'IMPORTANT_STATUS_TEXT', severity: 'critical', message: 'EKF failsafe' } });
     expect(engine.processSample(sample(2_001, {}))[0]?.type).toBe('cleared');
+  });
+
+  it('ignores routine and problem-over messages unless the vehicle marks them as errors', () => {
+    const run = (text: string, severity = 4) => new FaultDetectionEngine([new StatusTextFaultDetector()])
+      .processSample(sample(0, { 'status.severity': severity }, 'flying', { 'status.text': text })).length;
+    for (const text of ['AHRS: EKF3 active', 'EKF3 IMU1 MAG0 in-flight yaw alignment complete', 'GCS Failsafe Off', 'Radio Failsafe Cleared', 'EKF3 IMU2 is using GPS', 'Battery failsafe: resolved']) expect(run(text)).toBe(0);
+    for (const text of ['Battery Failsafe', 'EKF3 lane switch 1', 'EKF3 not initialised', 'CrashDump data detected']) expect(run(text)).toBe(1);
+    expect(run('GCS Failsafe Off', 3)).toBe(1);
+  });
+
+  it('does not let a milder message downgrade a recent critical one', () => {
+    const engine = new FaultDetectionEngine([new StatusTextFaultDetector()]);
+    const say = (t: number, text: string, severity: number) => engine.processSample(sample(t, { 'status.severity': severity }, 'flying', { 'status.text': text }));
+    say(0, 'Battery failsafe (error 6/1)', 2);
+    say(100, 'Battery Failsafe', 4);
+    expect(engine.getActiveFaults()).toMatchObject([{ severity: 'critical', message: 'Battery failsafe (error 6/1)' }]);
   });
 });
