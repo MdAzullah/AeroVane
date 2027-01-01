@@ -4,7 +4,7 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { StyleSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
-  MAP_TYPES, ONLINE_STYLE, areaTiles, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
+  MAP_TYPES, ONLINE_STYLE, areaTiles, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, missingDetailNote, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
   type MapChoice, type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -264,5 +264,15 @@ describe('Google-like look', () => {
     expect(near.filter(tile => tile.z <= 2)).toHaveLength(21);
     expect(near.length).toBeLessThan(200);
     expect(Math.max(...areaTiles([5, 45, 15, 55]).map(tile => tile.z))).toBeLessThan(10);
+  });
+
+  it('explains an empty close-up offline, but not where an area or overview is installed', () => {
+    const manifest = { ...WITH_BERLIN, worldSatellite: WORLD_ATLASES.worldSatellite };
+    const delhi = { lng: 77.2, lat: 28.6, zoom: 15 };
+    expect(missingDetailNote(delhi, 'map', manifest)).toContain('no close-up map');
+    expect(missingDetailNote({ ...delhi, zoom: 7 }, 'map', manifest)).toBeNull();
+    const berlin = { lng: 13.4, lat: 52.5, zoom: 16 };
+    expect(missingDetailNote(berlin, 'map', manifest)).toBeNull();
+    expect(missingDetailNote(berlin, 'satellite', manifest)).toContain('no close-up satellite photo');
   });
 });

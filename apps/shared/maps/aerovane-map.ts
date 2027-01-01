@@ -158,6 +158,16 @@ export function localZoomLimit(manifest: OfflineManifest | null | undefined, lon
   return limit;
 }
 
+/** Offline on the local maps: says so when this place has no close-up data, instead of leaving an empty screen unexplained. */
+export function missingDetailNote(view: { lng: number; lat: number; zoom: number }, choice: MapChoice, manifest: OfflineManifest | null): string | null {
+  if (!manifest?.world) return null;
+  const photo = choice === 'satellite' && !manifest.regions.some(({ bbox, satellite }) => satellite && view.lng >= bbox[0] && view.lng <= bbox[2] && view.lat >= bbox[1] && view.lat <= bbox[3]);
+  const limit = photo ? manifest.worldSatellite?.maxzoom ?? 0 : localZoomLimit(manifest, view.lng, view.lat);
+  // Overview data still reads well when enlarged a little.
+  if (view.zoom < limit + 4) return null;
+  return `Offline · no close-up ${photo ? 'satellite photo' : 'map'} saved for this place · zoom out, or go online and use Download area`;
+}
+
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 
 /** Attribution HTML reduced to text and plain http(s) links; everything else is escaped. */
@@ -563,6 +573,7 @@ export function watchConnectivity(onChange: (online: boolean) => void, { probeUr
 // The service worker (scripts/root-service-worker.js) saves every OpenFreeMap tile it
 // passes on, under an address without the weekly map version.
 const SEEN_CACHE = 'aerovane-map-openfreemap';
+const LOCAL_CACHE = 'aerovane-local-maps-v1';
 const ONLINE_TILES_MAX_ZOOM = 14;
 const seenTileUrl = (z: number, x: number, y: number) => `https://tiles.openfreemap.org/planet/${z}/${x}/${y}.pbf`;
 
@@ -625,8 +636,9 @@ export async function rememberArea(bbox: [number, number, number, number], manif
 
 /**
  * Offline: whether to keep the detailed online map, drawn from saved tiles. Yes where the
- * view was seen before, or when the local maps cannot be reached either (browser
- * developer tools set to "Offline" also block the local server). A downloaded area wins.
+ * view was seen before, or when there are no local maps to show instead: not from the local
+ * server (developer tools set to "Offline" block it too), nor the service worker's copy.
+ * A downloaded area wins.
  */
 export async function prefersSeenMap(view: { lng: number; lat: number; zoom: number }, choice: MapChoice, manifest: OfflineManifest | null, origin = location.origin): Promise<boolean> {
   if (typeof caches === 'undefined') return false;
@@ -636,7 +648,8 @@ export async function prefersSeenMap(view: { lng: number; lat: number; zoom: num
   const downloaded = manifest?.regions.some(({ bbox, satellite }) => view.lng >= bbox[0] && view.lng <= bbox[2] && view.lat >= bbox[1] && view.lat <= bbox[3]
     && (choice !== 'satellite' || satellite));
   if (local && downloaded) return false;
-  if (!local) return true;
+  const stored = !local && manifest?.world && await (await caches.open(LOCAL_CACHE)).match(`${origin}/maps/${manifest.world.file}`);
+  if (!local && !stored) return true;
   const z = Math.min(ONLINE_TILES_MAX_ZOOM, Math.max(0, Math.floor(view.zoom)));
   const { x, y } = tileAt(view.lng, view.lat, z);
   return Boolean(await cache.match(seenTileUrl(z, x, y), { ignoreVary: true }));

@@ -4,7 +4,7 @@ import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
-  MAP_TYPES, prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
+  MAP_TYPES, missingDetailNote, prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -112,6 +112,7 @@ export default function MapView() {
   const [online, setOnline] = createSignal(navigator.onLine);
   /** Offline, but this view was opened before: its saved detailed map stays on screen. */
   const [seenOffline, setSeenOffline] = createSignal(false);
+  const [view, setView] = createSignal({ lng: appState.mapCenterLon, lat: appState.mapCenterLat, zoom: appState.mapZoom });
   const showsOnlineMap = () => online() || seenOffline();
   const [connectionKnown, setConnectionKnown] = createSignal(false);
   const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
@@ -271,7 +272,8 @@ export default function MapView() {
   }
 
   function rememberFlightArea(area: [number, number, number, number]) {
-    if (online()) void rememberArea(area, manifest);
+    // Areas beyond the screen are fetched only with the consent given in Settings; viewed tiles are saved anyway.
+    if (online() && appState.smartOfflineConsent) void rememberArea(area, manifest);
   }
 
   /** After a region download or removal: re-read the manifest and redraw. */
@@ -409,7 +411,7 @@ export default function MapView() {
       persistViewportCenter();
     });
     map.on('moveend', persistViewportCenter);
-    map.on('moveend', () => { void checkSeenMap().then(changed => { if (changed) applyStyle(); }); });
+    map.on('moveend', () => { setView({ ...map!.getCenter(), zoom: map!.getZoom() }); void checkSeenMap().then(changed => { if (changed) applyStyle(); }); });
     map.on('dragstart', () => { setAppState('mapAutoCenter', false); setFitFlight(false); });
     // Only zooming by hand carries an original event; the fit's own zooming does not.
     map.on('zoomstart', event => { if (event.originalEvent) setFitFlight(false); });
@@ -568,12 +570,14 @@ export default function MapView() {
   });
 
   const offlineNotice = () => {
-    if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · satellite photos may be less sharp' : ''}`;
+    if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · close-up photos need internet or Download area' : ''}`;
     const maps = offlineMaps();
     if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
     if (shownLayer() === 'terrain' && !maps.worldTerrain && !maps.regions.some(region => region.terrainFile)) {
       return 'Offline terrain data is unavailable for this map package · showing the base map';
     }
+    const missing = missingDetailNote(view(), shownLayer(), maps);
+    if (missing) return missing;
     return maps.regions.length
       ? `Offline map · ${maps.regions.length} downloaded region${maps.regions.length > 1 ? 's' : ''}`
       : 'Offline map · world overview';

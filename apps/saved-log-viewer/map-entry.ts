@@ -2,7 +2,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
-  prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
+  missingDetailNote, prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../shared/maps/region-picker';
@@ -17,6 +17,7 @@ const mapApi = {
   loadOfflineManifest,
   watchConnectivity,
   registerMapProtocols: (manifest: OfflineManifest | null) => registerMapProtocols(maplibregl, manifest),
+  missingDetailNote,
   prefersSeenMap,
   rememberArea,
   reportSmartMapUsage,

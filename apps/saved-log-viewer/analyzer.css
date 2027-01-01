@@ -497,7 +497,7 @@ body:has(#analyzepage[style*="none"]) { padding-bottom: 0; }
     background-size: 42px 42px;
 }
 .offline-map-notice {
-    position: absolute; z-index: 5; left: 12px; top: 12px; padding: 8px 11px;
+    position: absolute; z-index: 5; left: 12px; top: 12px; padding: 8px 11px; max-width: calc(100% - 76px);
     border: 1px solid rgba(72, 199, 238, .3); border-radius: var(--radius-control);
     background: rgba(8, 19, 29, .86); color: #9dc6d6;
     font: var(--av-size-xs) var(--av-font-mono); backdrop-filter: blur(8px);

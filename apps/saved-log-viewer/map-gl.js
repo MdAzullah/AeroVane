@@ -90,8 +90,10 @@ function set_map_offline_status(offline) {
     let notice = document.getElementById('offline-map-notice');
     if (!offline) { notice?.remove(); return; }
     if (!notice) { notice = document.createElement('div'); notice.id = 'offline-map-notice'; notice.className = 'offline-map-notice'; map.appendChild(notice); }
-    notice.textContent = seenMapOffline
-        ? `Offline · saved map of areas you opened before${effective_map_layer() === 'satellite' ? ' · satellite photos may be less sharp' : ''}`
+    const view = flightMap && { lng: flightMap.getCenter().lng, lat: flightMap.getCenter().lat, zoom: flightMap.getZoom() };
+    const missing = !seenMapOffline && view && window.AeroVaneMap?.missingDetailNote?.(view, effective_map_layer(), offlineManifest);
+    notice.textContent = missing ? missing : seenMapOffline
+        ? `Offline · saved map of areas you opened before${effective_map_layer() === 'satellite' ? ' · close-up photos need internet or Download area' : ''}`
         : offlineManifest
         ? effective_map_layer() === 'satellite' && !offlineManifest.worldSatellite && !offlineManifest.regions?.some(region => region.satellite)
             ? 'Offline satellite imagery is unavailable for this map package · showing the base map'
@@ -200,7 +202,11 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
         tileFailureCount += 1;
         if (tileFailureCount >= 4) { tileFailureCount = 0; connectivity?.recheck(); }
     });
-    flightMap.on('moveend', async () => { if (!mapOnline && await check_seen_map()) apply_map_style(); });
+    flightMap.on('moveend', async () => {
+        if (mapOnline) return;
+        if (await check_seen_map()) apply_map_style();
+        else set_map_offline_status(connectionKnown && !mapOnline);
+    });
     flightMap.on('data', event => { if (event.dataType === 'source' && event.isSourceLoaded) tileFailureCount = 0; });
     return flightMap;
 }
@@ -339,7 +345,8 @@ function draw_flight_map(gpsds) {
     update_route_legend();
     const area = [Math.min(...gpsds.lon), Math.min(...gpsds.lat), Math.max(...gpsds.lon), Math.max(...gpsds.lat)];
     window.AeroVaneMap?.reportSmartMapUsage?.(area, true);
-    if (mapOnline) void window.AeroVaneMap?.rememberArea?.(area, offlineManifest);
+    // With a custom map style the public map service is not used, so it must not learn the flight area either.
+    if (mapOnline && !window.AEROVANE_MAP_STYLE_URL) void window.AeroVaneMap?.rememberArea?.(area, offlineManifest);
     const map = init_or_get_map(gpsds.cenlat, gpsds.cenlon);
     if (!map._aerovaneRouteClickBound) {
         map._aerovaneRouteClickBound = true;
