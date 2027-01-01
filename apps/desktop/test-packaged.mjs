@@ -23,6 +23,8 @@ let timer;
 // CI machines have no graphics card, and on Linux no setuid sandbox helper; real installs need neither flag.
 const ciFlags = process.env.CI ? ['--enable-unsafe-swiftshader', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])] : [];
 let appOutput = '';
+let page;
+const pageLog = [];
 const app = await playwright._electron.launch({ executablePath, args: [`--port=${port}`, `--user-data-dir=${profile}`, ...ciFlags] });
 for (const stream of [app.process().stdout, app.process().stderr]) stream.on('data', chunk => { appOutput = (appOutput + chunk).slice(-1500); });
 /** page.screenshot() hangs in Electron; its own capture does not. */
@@ -32,7 +34,9 @@ async function screenshot(name) {
   await writeFile(join(process.env.SCREENSHOTS, `${name}.png`), png, 'base64');
 }
 try {
-  const page = await app.firstWindow();
+  page = await app.firstWindow();
+  page.on('console', message => pageLog.push(message.text()));
+  page.on('pageerror', error => pageLog.push(`error: ${error.message}`));
   page.setDefaultTimeout(15_000);
   await page.waitForURL(`http://127.0.0.1:${port}/`);
   // Loads the map tools, with their native image library, from inside the package.
@@ -68,7 +72,11 @@ try {
   console.log('Packaged app: GCS link, watch only, disconnect and saved log all work.');
 } catch (error) {
   // GitHub shows ::error lines without a login; the full log needs one.
-  const report = `${error.stack}\n--- app output\n${appOutput}`;
+  const shown = await page?.evaluate(async () => [
+    location.href, `${innerWidth}x${innerHeight}`, document.body.innerText.slice(0, 400),
+    await fetch('/api/link').then(response => response.text(), String),
+  ].join('\n')).catch(String);
+  const report = `${error.stack}\n--- page\n${shown}\n--- page log\n${pageLog.slice(-15).join('\n').slice(-1500)}\n--- app output\n${appOutput.slice(-600)}`;
   console.log(process.env.CI ? `::error title=Packaged app test::${report.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A')}` : report);
   process.exitCode = 1;
 } finally {

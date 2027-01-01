@@ -161,7 +161,7 @@ export class ParameterManager {
     const vehicle = this.getVehicleId();
     // System 0 would address every drone on the link.
     const refused = vehicle.systemId === 0 ? 'No drone is known yet. Nothing was sent.'
-      : readId !== undefined && readId !== this.readId ? 'The parameters were read again. Check the value, then set it again.' : null;
+      : readId !== undefined && (readId === null || readId !== this.readId) ? 'The parameters were read again. Check the value, then set it again.' : null;
     if (refused) {
       this.setResultEmitter.emit({ paramId, success: false, requestedValue: value, actualValue: 0, error: refused });
       return;
