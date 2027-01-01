@@ -122,6 +122,16 @@ export {
   type DebugConsoleSource,
 } from './debug-console';
 export {
+  configureLink,
+  fetchLinkStatus,
+  linkStreamUrl,
+  rememberLink,
+  rememberedLink,
+  shouldJoinLink,
+  type LinkConfig,
+  type LinkStatus,
+} from './telemetry-link';
+export {
   getCachedMetadataByCrc,
   putCachedMetadata,
   clearCachedMetadataByCrc,

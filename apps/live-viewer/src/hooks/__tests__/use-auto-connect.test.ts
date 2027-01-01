@@ -45,6 +45,9 @@ describe('useAutoConnect', () => {
 
     setAppState('isReady', true);
     setAppState('autoConnect', true);
+    setAppState('linkKnown', true);
+    setAppState('linkStatus', null);
+    setAppState('linkUsb', false);
     setAppState('autoDetectBaud', true);
     setAppState('baudRate', 115200);
     setAppState('lastPortVendorId', 11);
@@ -259,6 +262,22 @@ describe('useAutoConnect', () => {
         lastBaudRate: 57600,
       });
 
+      dispose();
+    });
+  });
+
+  it('leaves USB ports to the GCS until the user chooses USB', async () => {
+    setAppState('linkStatus', { mode: 'gcs', lan: false, address: '127.0.0.1:14445', sharePort: null, watchOnly: true, receiving: false, otherSender: null, error: null });
+    await createRoot(async dispose => {
+      const [settingsReady] = createSignal(true);
+      const [loadedSettings, setLoadedSettings] = createSignal<MavDeckSettings>({ ...DEFAULT_SETTINGS });
+      useAutoConnect(settingsReady, loadedSettings, setLoadedSettings);
+      await Promise.resolve();
+      expect(serialController.syncAutoConnect).not.toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+
+      setAppState('linkUsb', true);
+      await Promise.resolve();
+      expect(serialController.syncAutoConnect).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
       dispose();
     });
   });

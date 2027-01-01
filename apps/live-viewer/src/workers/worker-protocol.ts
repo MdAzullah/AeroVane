@@ -58,7 +58,7 @@ export type WorkerCommand =
   | { type: 'stopAutoConnect' }
   | { type: 'portsChanged' }
   | { type: 'paramRequestAll' }
-  | { type: 'paramSet'; paramId: string; value: number }
+  | { type: 'paramSet'; paramId: string; value: number; readId: number | null }
   | { type: 'ftpDownloadMetadata' };
 
 // ---------------------------------------------------------------------------

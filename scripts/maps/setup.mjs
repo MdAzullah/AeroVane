@@ -11,6 +11,7 @@
  */
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { extract, fileSource, inspect, urlSource } from './pmtiles-extract.mjs';
 
 export const MAPS_DIR = resolve(process.env.AEROVANE_MAPS_DIR || join(import.meta.dirname, '..', '..', 'maps'));
@@ -138,7 +139,8 @@ async function main() {
   console.log(`Saved ${saved.path} (${(saved.bytes / 1e6).toFixed(1)} MB). Map data © OpenStreetMap contributors, Protomaps.`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// pathToFileURL: a plain file:// prefix never matches on Windows or in folders with spaces.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
     console.error(`maps:setup failed: ${error.message}`);
     process.exitCode = 1;

@@ -53,7 +53,8 @@ import {
   FaultDetectionEngine,
   MavlinkTelemetryNormalizer,
 } from '../analysis';
-import { isAutopilotHeartbeat } from '../analysis/vehicle-family';
+import { VehicleLock } from '../mavlink/vehicle-lock';
+import type { MavlinkMessage } from '../mavlink/decoder';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,7 +76,6 @@ interface PipelineState {
   updateUnsub: (() => void) | null;
   statustextUnsub: (() => void) | null;
   packetUnsub: (() => void) | null;
-  vehicleTrackUnsub: (() => void) | null;
   paramMessageUnsub: (() => void) | null;
   ftpMessageUnsub: (() => void) | null;
   analysisMessageUnsub: (() => void) | null;
@@ -92,12 +92,6 @@ interface SerialState {
   suspendedStatus: 'connected' | 'no_data' | null;
 }
 
-interface VehicleIdentity {
-  systemId: number;
-  componentId: number;
-  lastHeartbeatMs: number;
-}
-
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -105,12 +99,14 @@ interface VehicleIdentity {
 const DEFAULT_BUFFER_CAPACITY = 2000;
 const NO_DATA_TIMEOUT_MS = 30_000;
 const GCS_SYSTEM_ID = 255;
-const GCS_COMPONENT_ID = 190;
+/**
+ * MAV_COMP_ID_USER18. A GCS on the same link is 255/190; with its ID the drone's
+ * file transfer replies to one program would also be taken by the other.
+ */
+const GCS_COMPONENT_ID = 42;
 const LOG_FLUSH_INTERVAL_MS = 1000;
 const LOG_FLUSH_BYTES = 256 * 1024;
 const LOG_GRACE_PERIOD_MS = 30_000;
-const DEFAULT_VEHICLE_SYSTEM_ID = 1;
-const DEFAULT_VEHICLE_COMPONENT_ID = 1;
 /** Commands that create or tear down the data source run strictly one after another. */
 const LIFECYCLE_COMMANDS: ReadonlySet<WorkerCommand['type']> = new Set([
   'init', 'connect', 'disconnect', 'suspendLiveForLog', 'resumeSuspendedLive', 'unloadLog',
@@ -141,6 +137,12 @@ export function findPortByIdentity(ports: SerialPort[], identity: SerialPortIden
 // WorkerController
 // ---------------------------------------------------------------------------
 
+/** A GCS's own file transfers pass by on a shared link; some firmware leaves the component at 0. */
+function isForUs(msg: MavlinkMessage): boolean {
+  const component = msg.values['target_component'];
+  return msg.values['target_system'] === GCS_SYSTEM_ID && (component === GCS_COMPONENT_ID || component === 0);
+}
+
 export class WorkerController {
   private readonly postEvent: PostEventFn;
 
@@ -152,7 +154,22 @@ export class WorkerController {
   private paramManager: ParameterManager | null = null;
   private metadataDownloader: MetadataFtpDownloader | null = null;
   private sendSequence = 0;
-  private activeVehicle: VehicleIdentity | null = null;
+  private readonly vehicle = new VehicleLock(
+    (target, previous) => {
+      if (previous) this.paramManager?.cancelSet('The drone on this link changed. Nothing more was sent.');
+      if (previous && previous.systemId !== target.systemId) {
+        this.telemetryNormalizer.reset();
+        this.faultEngine.reset();
+        this.postEvent({ type: 'faultReset' });
+        this.postLinkNote(`Now showing drone ${target.systemId}. Drone ${previous.systemId} stopped sending.`);
+      }
+      // Parameters asked for before the first heartbeat, or read from the previous drone.
+      if (this.paramManager?.isRequested) this.paramManager.requestAll();
+    },
+    (systemId, target) => this.postLinkNote(
+      `Drone ${systemId} is also on this link. Showing only drone ${target.systemId}.`,
+    ),
+  );
   private lifecycleQueue: Promise<void> = Promise.resolve();
   private lifecycleGeneration = 0;
   private serialConnectAbort: AbortController | null = null;
@@ -172,7 +189,6 @@ export class WorkerController {
     updateUnsub: null,
     statustextUnsub: null,
     packetUnsub: null,
-    vehicleTrackUnsub: null,
     paramMessageUnsub: null,
     ftpMessageUnsub: null,
     analysisMessageUnsub: null,
@@ -288,7 +304,7 @@ export class WorkerController {
           );
         } else if (config.type === 'websocket') {
           source = this.pipeline.websocketSource = new WebSocketByteSource(config.url, event => {
-            this.postEvent({ type: 'websocketDiagnostic', ...event, lastHeartbeatAt: this.activeVehicle?.lastHeartbeatMs ?? null });
+            this.postEvent({ type: 'websocketDiagnostic', ...event, lastHeartbeatAt: this.vehicle.target?.lastHeartbeatMs ?? null });
             this.postEvent({ type: 'statusChange', status: event.state === 'reconnecting' ? 'reconnecting' : event.state === 'failed' ? 'error' : 'connected' });
           });
         } else {
@@ -316,7 +332,7 @@ export class WorkerController {
 
       case 'disconnect': {
         this.cancelLogGraceTimer();
-        this.activeVehicle = null;
+        this.vehicle.reset();
         await this.cleanupService();
         await this.cleanupSerial();
         this.telemetryNormalizer.setConnected(false);
@@ -534,7 +550,7 @@ export class WorkerController {
       }
 
       case 'paramSet': {
-        this.paramManager?.setValue(msg.paramId, msg.value);
+        this.paramManager?.setValue(msg.paramId, msg.value, msg.readId);
         break;
       }
 
@@ -576,10 +592,12 @@ export class WorkerController {
     this.faultEngine.reset();
     this.postEvent({ type: 'faultReset' });
     this.telemetryNormalizer.reset();
+    this.vehicle.reset();
     this.stopAnalysisWatchdog();
     this.pipeline.tracker = new GenericMessageTracker();
     this.pipeline.timeseriesManager = new TimeSeriesDataManager({ bufferCapacity: this.pipeline.bufferCapacity });
-    this.pipeline.service = new MavlinkService(this.registry!, source, this.pipeline.tracker, this.pipeline.timeseriesManager);
+    this.pipeline.service = new MavlinkService(this.registry!, source, this.pipeline.tracker, this.pipeline.timeseriesManager,
+      msg => this.vehicle.accept(msg, Date.now()));
     clearStatusTextAssembly(this.pipeline.statusTextAssembly);
 
     this.pipeline.statsUnsub = this.pipeline.tracker.onStats(stats => {
@@ -592,17 +610,6 @@ export class WorkerController {
 
     this.pipeline.statustextUnsub = this.pipeline.service.onMessage(msg => {
       forwardStatusText(this.pipeline.statusTextAssembly, msg, Date.now(), this.postEvent);
-    });
-
-    this.pipeline.vehicleTrackUnsub = this.pipeline.service.onMessage(msg => {
-      // Only a flight controller becomes the PARAM/FTP target, never a gimbal or GCS.
-      if (msg.name === 'HEARTBEAT' && isAutopilotHeartbeat(msg.values)) {
-        this.activeVehicle = {
-          systemId: msg.systemId,
-          componentId: msg.componentId,
-          lastHeartbeatMs: Date.now(),
-        };
-      }
     });
 
     this.pipeline.analysisMessageUnsub = this.pipeline.service.onMessage(msg => {
@@ -625,7 +632,7 @@ export class WorkerController {
       () => this.getVehicleTarget(),
     );
     this.pipeline.paramMessageUnsub = this.pipeline.service.onMessage(msg => {
-      this.paramManager?.handleMessage(msg);
+      if (this.vehicle.isTarget(msg)) this.paramManager?.handleMessage(msg);
     });
     this.paramManager.onStateChange(state => {
       this.postEvent({ type: 'paramState', state });
@@ -640,7 +647,7 @@ export class WorkerController {
       progress => { this.postEvent({ type: 'ftpMetadataProgress', progress }); },
     );
     this.pipeline.ftpMessageUnsub = this.pipeline.service.onMessage(msg => {
-      if (msg.name === 'FILE_TRANSFER_PROTOCOL') {
+      if (msg.name === 'FILE_TRANSFER_PROTOCOL' && this.vehicle.isTarget(msg) && isForUs(msg)) {
         this.metadataDownloader?.handleMessage(msg);
       }
     });
@@ -659,7 +666,6 @@ export class WorkerController {
     this.pipeline.updateUnsub = null;
     this.pipeline.statustextUnsub = null;
     this.pipeline.packetUnsub = null;
-    this.pipeline.vehicleTrackUnsub = null;
     this.pipeline.paramMessageUnsub = null;
     this.pipeline.ftpMessageUnsub = null;
     this.pipeline.analysisMessageUnsub = null;
@@ -674,7 +680,6 @@ export class WorkerController {
     this.pipeline.updateUnsub?.();
     this.pipeline.statustextUnsub?.();
     this.pipeline.packetUnsub?.();
-    this.pipeline.vehicleTrackUnsub?.();
     this.pipeline.paramMessageUnsub?.();
     this.pipeline.ftpMessageUnsub?.();
     this.pipeline.analysisMessageUnsub?.();
@@ -682,7 +687,6 @@ export class WorkerController {
     this.pipeline.updateUnsub = null;
     this.pipeline.statustextUnsub = null;
     this.pipeline.packetUnsub = null;
-    this.pipeline.vehicleTrackUnsub = null;
     this.pipeline.paramMessageUnsub = null;
     this.pipeline.ftpMessageUnsub = null;
     this.pipeline.analysisMessageUnsub = null;
@@ -1034,7 +1038,8 @@ export class WorkerController {
     values: Record<string, number | string | number[]>,
   ): void {
     const source = this.serial.serialSource ?? this.pipeline.externalSource ?? this.pipeline.websocketSource ?? this.pipeline.spoofSource;
-    if (!source || !this.frameBuilder) return;
+    // Never guess which drone is meant; PARAM/FTP retry once its first heartbeat is in.
+    if (!source || !this.frameBuilder || !this.vehicle.target) return;
     const frame = this.frameBuilder.buildFrame({
       messageName,
       values,
@@ -1048,12 +1053,13 @@ export class WorkerController {
     });
   }
 
+  /** Component 0 addresses nobody in particular; sends are dropped while no drone is known. */
   private getVehicleTarget(): { systemId: number; componentId: number } {
-    if (this.activeVehicle) {
-      return { systemId: this.activeVehicle.systemId, componentId: this.activeVehicle.componentId };
-    }
-    console.warn('[worker] No HEARTBEAT received yet — using default vehicle target (sysid=1, compid=1)');
-    return { systemId: DEFAULT_VEHICLE_SYSTEM_ID, componentId: DEFAULT_VEHICLE_COMPONENT_ID };
+    return this.vehicle.target ?? { systemId: 0, componentId: 0 };
+  }
+
+  private postLinkNote(text: string): void {
+    this.postEvent({ type: 'statustext', severity: 5, text: `AeroVane: ${text}`, timestamp: Date.now() });
   }
 
   private postFtpMetadataProgress(progress: FtpMetadataProgressEvent): void {

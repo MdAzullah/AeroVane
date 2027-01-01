@@ -254,8 +254,8 @@ export class MavlinkWorkerBridge {
   }
 
   /** Set a parameter value on the vehicle. */
-  setParam(paramId: string, value: number): void {
-    this.postCommand({ type: 'paramSet', paramId, value });
+  setParam(paramId: string, value: number, readId: number | null): void {
+    this.postCommand({ type: 'paramSet', paramId, value, readId });
   }
 
   /** Subscribe to parameter state updates. */

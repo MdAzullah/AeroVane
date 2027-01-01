@@ -4,7 +4,9 @@
 
 ### Real-time drone telemetry and post-flight log analysis — entirely in your browser
 
-**Monitor live MAVLink telemetry, analyze 500 MB+ ArduPilot DataFlash logs, and get advisory fault warnings — with no cloud uploads, no accounts, and no install beyond Node.js.**
+**Monitor live MAVLink telemetry, analyze 500 MB+ ArduPilot DataFlash logs, and get advisory fault warnings — with no cloud uploads and no accounts.**
+
+### [⬇️ Download for Windows or Linux](https://github.com/MdAzullah/AeroVane/releases/latest)
 
 [![CI](https://github.com/MdAzullah/AeroVane/actions/workflows/ci.yml/badge.svg)](https://github.com/MdAzullah/AeroVane/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -14,7 +16,7 @@
 [![MAVLink](https://img.shields.io/badge/MAVLink-v1%20%7C%20v2-2E7D32)](https://mavlink.io/)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20local-success)](docs/USER_GUIDE.md)
 
-[Quick start](#-quick-start) · [Features](#-features) · [Architecture](#-architecture) · [User guide](docs/USER_GUIDE.md) · [Contributing](CONTRIBUTING.md)
+[Download](#-download-and-use) · [Use with your GCS](#-use-aerovane-beside-your-gcs) · [For developers](#-for-developers-run-from-source) · [Features](#-features) · [Architecture](#-architecture) · [User guide](docs/USER_GUIDE.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -36,7 +38,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 |---|---|
 | Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. (With internet, the map loads tiles for the area on screen from public map services, see the [Maps guide](docs/MAPS.md).) |
 | Browser tabs freeze on large logs | **Two-phase, off-thread parsing.** Charts and map appear within seconds; deep safety analysis continues in a Web Worker. |
-| Heavy desktop GCS installs | **Just Node.js and a browser.** Works on Windows, macOS, and Linux. |
+| Complicated setup | **One download.** An installer for Windows and Linux; from source it needs only Node.js and a browser (also on macOS). |
 | No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA, and both viewers switch to local PMTiles maps when the connection drops: no API keys, online or offline. |
 | Manually hunting for faults | **Built-in detectors.** Rule-based detectors plus small embedded models flag battery, GPS, EKF, vibration, motor, and link issues as *advisories*. |
 
@@ -137,7 +139,40 @@ flowchart LR
 
 ---
 
-## 🚀 Quick start
+## ⬇️ Download and use
+
+Open the [latest release](https://github.com/MdAzullah/AeroVane/releases/latest) and download one file:
+
+| System | File | How to start |
+|---|---|---|
+| Windows 10/11 | `AeroVane-Setup-….exe` | Double-click, install, open AeroVane from the Start menu |
+| Ubuntu / Debian | `AeroVane-…-amd64.deb` | Double-click to install, or `sudo apt install ./AeroVane-…-amd64.deb` |
+| Other Linux | `AeroVane-…-x86_64.AppImage` | Allow it to run as a program (file properties), then double-click. Needs FUSE 2. |
+
+No Git, Node.js or terminal is needed. macOS is planned; until then, [run it from source](#-for-developers-run-from-source).
+
+**Windows says "Windows protected your PC"?** The installer is not signed with a paid certificate yet. Click **More info**, then **Run anyway**. Only do this for a file from this repository's Releases page.
+
+**No internet in the field?** Places you viewed online stay on the map. For the whole world, choose **Maps → Download world map** in the app (about 190 MB).
+
+---
+
+## 🤝 Use AeroVane beside your GCS
+
+Your GCS keeps flying the drone; AeroVane shows a copy of the same data. This works for USB, UDP and TCP drones.
+
+1. Connect the drone to your GCS as usual.
+2. Turn on forwarding in the GCS, to **`127.0.0.1:14445`**:
+   - **QGroundControl:** Application Settings → MAVLink (or Telemetry) → MAVLink forwarding.
+   - **Mission Planner:** `Ctrl+F` → Mavlink → UDP Client → connect, then enter the address and port. You may need to do this again after restarting it.
+   - **Other GCS:** look for MAVLink forwarding, mirror or UDP output.
+3. Open AeroVane's **Live Viewer**. The data appears by itself.
+
+AeroVane only watches: it sends nothing to the drone through this link. The **Connect** button also offers a direct USB, UDP or TCP connection, and a GCS on another computer. Details: [User guide](docs/USER_GUIDE.md#use-aerovane-beside-a-gcs).
+
+---
+
+## 🚀 For developers: run from source
 
 ### Prerequisites
 
@@ -279,6 +314,7 @@ AeroVane/
 │       ├── map-entry.ts      #    → map-runtime.js (esbuild)
 │       └── tests/
 ├── scripts/                  # 🌉 Bridge, local server, build & install scripts
+├── apps/desktop/             #    Windows and Linux app (Electron window around the local server)
 ├── bridge/                   #    Optional legacy Linux bridge binary
 ├── ml/                       # 🧠 Governed ML pipeline: ingestion, training, export
 ├── docs/USER_GUIDE.md        # 📖 End-user guide

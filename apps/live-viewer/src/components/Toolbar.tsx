@@ -1,8 +1,9 @@
-import { lazy, Show, Suspense } from 'solid-js';
+import { createSignal, lazy, Show, Suspense } from 'solid-js';
 import { appState, setAppState } from '../store';
-import { useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
+import { rememberLink, useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
 import { STATUS_COLORS } from '../models';
 import InstallPrompt from './InstallPrompt';
+import ConnectPanel from './ConnectPanel';
 
 const SettingsModal = lazy(() => import('./SettingsModal'));
 
@@ -15,6 +16,8 @@ export default function Toolbar(props: ToolbarProps) {
   const logViewerService = useLogViewerService();
   const connectionManager = useConnectionManager();
 
+  const [connectOpen, setConnectOpen] = createSignal(false);
+
   const wsActive = () => appState.websocketAutoReconnect;
 
   function handleConnectWebSocket() {
@@ -26,6 +29,7 @@ export default function Toolbar(props: ToolbarProps) {
     }
     if (!appState.websocketUrl.trim()) return;
     setAppState('websocketAutoReconnect', true);
+    setAppState('linkJoined', false);
     connectionManager.connect({ type: 'websocket', url: appState.websocketUrl.trim() });
   }
 
@@ -48,6 +52,26 @@ export default function Toolbar(props: ToolbarProps) {
     serialSessionController.disconnectLiveSession();
   }
 
+  /** Ends any live connection and keeps the telemetry link from rejoining by itself. */
+  function handleDisconnectAll() {
+    setAppState('linkPaused', true);
+    setAppState('linkJoined', false);
+    setAppState('linkUsb', false);
+    setAppState('websocketAutoReconnect', false);
+    handleDisconnectSerial();
+  }
+
+  async function handleChooseUsb() {
+    handleDisconnectAll();
+    await serialSessionController.connectManual({
+      baudRate: appState.baudRate,
+      autoDetectBaud: appState.autoDetectBaud,
+      lastBaudRate: appState.lastSuccessfulBaudRate,
+    });
+    setAppState('linkUsb', true);
+    rememberLink({ mode: 'usb' });
+  }
+
   async function handleGrantAccess() {
     if (!appState.isReady) return;
     await serialSessionController.grantAccess();
@@ -64,6 +88,27 @@ export default function Toolbar(props: ToolbarProps) {
     serialSessionController.backend === 'webusb'
       ? appState.webusbAvailability === 'needs_grant' || appState.webusbAvailability === 'needs_regrant_android'
       : !isConnected();
+
+  // WebSocket connection (network MAVLink bridge, e.g. mavlink-server wsserver://)
+  const webSocketControls = () => (
+    <>
+      <input
+        type="text"
+        value={appState.websocketUrl}
+        onInput={(e) => setAppState('websocketUrl', e.currentTarget.value)}
+        disabled={wsActive()}
+        placeholder="ws://localhost:9988"
+        class="ui-field toolbar-address w-44 font-mono"
+        aria-label="WebSocket address"
+      />
+      <button
+        onClick={handleConnectWebSocket}
+        class="ui-button"
+      >
+        {wsActive() ? 'Disconnect WS' : 'Connect WS'}
+      </button>
+    </>
+  );
 
   return (
     <header
@@ -102,8 +147,22 @@ export default function Toolbar(props: ToolbarProps) {
           style={{ 'background-color': STATUS_COLORS[appState.connectionStatus] }}
         />
 
+        {/* With the telemetry link, one button opens every way to connect. */}
+        <Show when={appState.linkStatus && !appState.logViewerState.isActive}>
+          <Show when={isConnected() || appState.connectionStatus === 'reconnecting'}>
+            <button onClick={handleDisconnectAll} class="ui-button">Disconnect</button>
+          </Show>
+          <button onClick={() => setConnectOpen(true)} class="ui-button" aria-haspopup="dialog">
+            {isConnected() ? 'Connection' : 'Connect'}
+          </button>
+          {/* Only after choosing USB; while waiting for a GCS the USB search is noise. */}
+          <Show when={appState.linkPaused && appState.probeStatus && !isConnected()}>
+            <span class="text-xs" style={{ color: 'var(--text-secondary)' }}>{appState.probeStatus}</span>
+          </Show>
+        </Show>
+
         {/* Serial connection */}
-        <Show when={isSerialSupported() && !appState.logViewerState.isActive}>
+        <Show when={!appState.linkStatus && isSerialSupported() && !appState.logViewerState.isActive}>
           <Show when={!appState.autoConnect} fallback={
             /* Auto-connect mode: only grant access + probe status */
             <>
@@ -146,22 +205,7 @@ export default function Toolbar(props: ToolbarProps) {
           </Show>
         </Show>
 
-        {/* WebSocket connection (network MAVLink bridge, e.g. mavlink-server wsserver://) */}
-        <input
-          type="text"
-          value={appState.websocketUrl}
-          onInput={(e) => setAppState('websocketUrl', e.currentTarget.value)}
-          disabled={wsActive()}
-          placeholder="ws://localhost:9988"
-          class="ui-field toolbar-address w-44 font-mono"
-          aria-label="WebSocket address"
-        />
-        <button
-          onClick={handleConnectWebSocket}
-          class="ui-button"
-        >
-          {wsActive() ? 'Disconnect WS' : 'Connect WS'}
-        </button>
+        <Show when={!appState.linkStatus}>{webSocketControls()}</Show>
 
         {/* Pause/Resume — only when connected */}
         <Show when={(appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data') && !appState.logViewerState.isActive}>
@@ -201,6 +245,14 @@ export default function Toolbar(props: ToolbarProps) {
 
       <Show when={appState.isSettingsOpen}>
         <Suspense><SettingsModal onClose={() => setAppState('isSettingsOpen', false)} /></Suspense>
+      </Show>
+      <Show when={connectOpen()}>
+        <ConnectPanel
+          onClose={() => setConnectOpen(false)}
+          onChooseUsb={() => void handleChooseUsb()}
+          onDisconnect={handleDisconnectAll}
+          advanced={webSocketControls()}
+        />
       </Show>
     </header>
   );

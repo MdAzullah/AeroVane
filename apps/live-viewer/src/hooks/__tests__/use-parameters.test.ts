@@ -5,6 +5,7 @@ import type { ParamDef } from '../../models/parameter-metadata';
 
 function makeState(params: Array<{ paramId: string; value?: number; paramType?: number; paramIndex: number }>): ParameterStateSnapshot {
   return {
+    readId: 1,
     params: Object.fromEntries(params.map(p => [p.paramId, {
       paramId: p.paramId,
       value: p.value ?? 0,

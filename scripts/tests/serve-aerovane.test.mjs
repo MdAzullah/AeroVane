@@ -126,3 +126,10 @@ test('map API validates input before touching the network', async t => {
   const unknownJob = await fetch(`${base}/api/maps/jobs/does-not-exist`, { headers: { Origin: base } });
   assert.equal(unknownJob.status, 404);
 });
+
+test('the telemetry link is off unless asked for, and foreign pages cannot reach it', async t => {
+  const { base } = await startServer(t);
+  assert.equal((await fetch(`${base}/api/link`)).status, 404);
+  const response = await fetch(`${base}/api/link`, { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"mode":"gcs"}' });
+  assert.equal(response.status, 403);
+});

@@ -4,6 +4,7 @@ import { connect } from 'node:net';
 import { createServer } from 'node:net';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { heartbeatFrame } from '../mavlink-bridge.mjs';
 
 const BRIDGE = fileURLToPath(new URL('../mavlink-bridge.mjs', import.meta.url));
 
@@ -159,4 +160,15 @@ test('survives a UDP output that cannot be reached', async t => {
   socket.write(clientFrame('ping'));
   await new Promise(resolve => setTimeout(resolve, 1500));
   assert.equal(bridge.child.exitCode, null, bridge.output());
+});
+
+test('the test heartbeat carries the checksum MAVLink expects', () => {
+  // Reference: CRC-16/MCRF4XX over the frame from the length byte on, plus HEARTBEAT's CRC_EXTRA (50).
+  const frame = heartbeatFrame(7);
+  let crc = 0xffff;
+  for (const byte of [...frame.subarray(1, -2), 50]) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >> 1) ^ 0x8408 : crc >> 1;
+  }
+  assert.equal(frame.readUInt16LE(frame.length - 2), crc);
 });

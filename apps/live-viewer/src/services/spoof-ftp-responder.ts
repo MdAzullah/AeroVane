@@ -223,7 +223,7 @@ export class SpoofFtpResponder {
       values: {
         target_network: 0,
         target_system: 255,     // GCS
-        target_component: 190,  // GCS component
+        target_component: 0,
         payload: ftpPayload,
       },
       systemId: this.systemId,

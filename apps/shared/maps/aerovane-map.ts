@@ -159,6 +159,9 @@ export function localZoomLimit(manifest: OfflineManifest | null | undefined, lon
 }
 
 /** Offline on the local maps: says so when this place has no close-up data, instead of leaving an empty screen unexplained. */
+/** Shown offline while no world map is on this computer; the desktop app has a menu item for it. */
+export const NO_MAP_INSTALLED = `Offline · no map installed (${/Electron/.test(globalThis.navigator?.userAgent ?? '') ? 'use Maps, Download world map' : 'run npm run maps:setup'}) · flight path and coordinates remain available`;
+
 export function missingDetailNote(view: { lng: number; lat: number; zoom: number }, choice: MapChoice, manifest: OfflineManifest | null): string | null {
   if (!manifest?.world) return null;
   const photo = choice === 'satellite' && !manifest.regions.some(({ bbox, satellite }) => satellite && view.lng >= bbox[0] && view.lng <= bbox[2] && view.lat >= bbox[1] && view.lat <= bbox[3]);

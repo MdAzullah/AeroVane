@@ -109,4 +109,20 @@ describe('Toolbar', () => {
 
     dispose();
   });
+
+  it('offers one Connect button when the local server has a telemetry link', () => {
+    setAppState('linkStatus', { mode: 'gcs', lan: false, address: '127.0.0.1:14445', sharePort: null, watchOnly: true, receiving: false, otherSender: null, error: null });
+
+    const dispose = render(() => <Toolbar onSelectTab={() => {}} />, document.body);
+    const connect = [...document.querySelectorAll('button')].filter(button => button.textContent?.includes('Connect'));
+    expect(connect.map(button => button.textContent?.trim())).toEqual(['Connect']);
+    connect[0].click();
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('127.0.0.1:14445');
+    expect(dialog?.textContent).toContain('Waiting for your GCS');
+
+    dispose();
+    setAppState('linkStatus', null);
+  });
 });

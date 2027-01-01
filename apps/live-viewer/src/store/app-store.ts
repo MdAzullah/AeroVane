@@ -9,6 +9,7 @@ import type {
   AeroVaneSettings,
 } from '../services';
 import { DEFAULT_SETTINGS } from '../services';
+import type { LinkStatus } from '../services/telemetry-link';
 import type { PlotTab, TimeWindow } from '../models';
 import { DEFAULT_TIME_WINDOW } from '../models';
 import type { FaultEvent, FaultRecord, FaultSeverity } from '../analysis';
@@ -73,6 +74,16 @@ export interface AppState {
   lastSuccessfulBaudRate: BaudRate | null;
   websocketUrl: string;
   websocketAutoReconnect: boolean;
+  /** The local server's telemetry link; null where it does not exist. */
+  linkStatus: LinkStatus | null;
+  /** The user disconnected, so the link must not connect again by itself. */
+  linkPaused: boolean;
+  /** Whether the local server offers a telemetry link has been answered. */
+  linkKnown: boolean;
+  /** The user chose USB, so AeroVane may look for the drone on USB ports. */
+  linkUsb: boolean;
+  /** The latest WebSocket connection is the telemetry link. */
+  linkJoined: boolean;
   connectedBaudRate: BaudRate | null;
   throughputBytesPerSec: number;
   updateAvailable: boolean;
@@ -132,6 +143,11 @@ export function createInitialAppState(): AppState {
     pendingConnectionSourceType: null,
     probeStatus: null,
     webusbAvailability: 'unknown',
+    linkStatus: null,
+    linkPaused: false,
+    linkKnown: false,
+    linkUsb: false,
+    linkJoined: false,
     connectedBaudRate: null,
     throughputBytesPerSec: 0,
     updateAvailable: false,
@@ -146,6 +162,16 @@ export function createInitialAppState(): AppState {
     faultNavigationTargetMs: null,
     faultNavigationRequest: 0,
   };
+}
+
+/** Searching opens every permitted USB port, which would keep a GCS from using its drone. */
+export function maySearchUsb(): boolean {
+  return appState.linkKnown && (appState.linkStatus === null || appState.linkUsb);
+}
+
+/** True while watching a GCS's copy: nothing can be asked of or sent to the vehicle. */
+export function isWatchOnly(): boolean {
+  return appState.linkJoined && appState.connectionSourceType === null && appState.linkStatus?.watchOnly === true;
 }
 
 const MAX_FAULT_HISTORY = 200;

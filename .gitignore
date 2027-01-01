@@ -79,3 +79,6 @@ ml/.build/
 
 # Offline map archives (npm run maps:setup / maps:download); never committed
 /maps/
+
+# Desktop installers (npm run desktop:package)
+apps/desktop/release/

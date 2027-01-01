@@ -14,6 +14,11 @@ export interface ParameterValue {
 export type ParamFetchStatus = 'idle' | 'fetching' | 'done' | 'error';
 
 export interface ParameterStateSnapshot {
+  /**
+   * Number of the read these values come from; null before the first. A new
+   * connection or drone means a new read. MAVLink IDs cannot tell: many drones keep ID 1.
+   */
+  readId: number | null;
   params: Record<string, ParameterValue>;
   totalCount: number;
   receivedCount: number;

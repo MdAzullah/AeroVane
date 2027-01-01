@@ -100,7 +100,7 @@ function set_map_offline_status(offline) {
             : effective_map_layer() === 'terrain' && !offlineManifest.worldTerrain && !offlineManifest.regions?.some(region => region.terrainFile)
             ? 'Offline terrain data is unavailable for this map package · showing the base map'
             : `Offline map${offlineManifest.regions?.length ? ` · ${offlineManifest.regions.length} downloaded region${offlineManifest.regions.length > 1 ? 's' : ''}` : ' · world overview'}`
-        : 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+        : window.AeroVaneMap?.NO_MAP_INSTALLED ?? 'Offline · no map installed';
 }
 
 function toggle_map_terrain(enabled) {

@@ -155,7 +155,30 @@ npm run bridge -- fakesource:// wsserver://127.0.0.1:9988
 
 If the bridge stops, Live Viewer shows **Reconnecting** and retries with a controlled 1–10 second backoff. Restart the bridge and telemetry resumes automatically. Clicking **Disconnect WS** cancels all retries. If the bridge remains open but SITL becomes silent, the viewer reports **No Data** without treating the socket as closed.
 
-## Use Mission Planner and AeroVane together
+## Use AeroVane beside a GCS
+
+In the desktop app and with `npm start`, AeroVane waits for a copy of your GCS's telemetry on UDP `127.0.0.1:14445`. Nothing else has to be started.
+
+1. Connect the drone to the GCS as usual (USB, UDP or TCP).
+2. Turn on MAVLink forwarding in the GCS to `127.0.0.1:14445`. The **Connect** button in Live Viewer shows the address and the steps.
+3. Live Viewer connects when data arrives, and again after an interruption. **Disconnect** stops this until you choose **Connect → Show this data** or open the page again.
+
+- **Watch only.** AeroVane's server drops everything that would go to the drone on this link, so parameters are viewed and changed in the GCS.
+- **GCS on another computer.** Tick the box in **Connect** and use the address it shows. AeroVane then accepts telemetry from your network, and the firewall may ask for permission.
+- **USB without a GCS.** Choose **Connect → USB**. A USB drone can be used by one program at a time. On Linux your user must be in the `dialout` group: `sudo usermod -aG dialout $USER`, then log in again.
+- **Network drone without forwarding.** Choose **Connect → Network** and enter the drone's UDP port or TCP address. AeroVane keeps a second copy on the local UDP port it shows, where a GCS can connect. This link works both ways, and it stops when AeroVane closes.
+
+### How AeroVane stays out of the way
+
+- **USB ports.** AeroVane does not open any USB port until you choose **Connect → USB**, so your GCS can always take the drone. If you chose USB last time, AeroVane looks for that drone again at the next start; choose **With my GCS** to stop this.
+- **Own identity.** AeroVane uses MAVLink ID 255/42. GCS programs use 255/190, so the drone's file transfers to one are not taken by the other.
+- **Several drones on one link.** AeroVane shows one drone and talks only to that one. It names the others in the **Status** list, and moves on only when the first has been silent for 10 seconds. Give every drone its own ID (`SYSID_THISMAV` or `MAV_SYSID`); two drones with the same ID cannot be told apart.
+- **One sender per port.** Data from a second device on the same port is ignored, and **Connect** shows its address. In **Network**, enter the drone's IP address to accept only that one.
+- **Network safety.** UDP and TCP telemetry has no password, so use a direct connection only on a network you trust.
+
+## Use Mission Planner and AeroVane together with the bridge
+
+This is the manual way, for setups the **Connect** button does not cover.
 
 Connect the Ethernet ground-station antenna before takeoff. The bridge receives its MAVLink stream and sends a copy to both applications.
 
