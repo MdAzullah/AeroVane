@@ -94,7 +94,7 @@ export default defineConfig({
       },
     }),
   ],
-  base: process.env.GITHUB_ACTIONS ? '/MavDeck/' : '/live/',
+  base: '/live/',
   // The map setup is shared with the Log Analyser (apps/shared/maps).
   // Imported inside a worker, so Vite finds it late and reloads the page (and restarts a running simulator).
   optimizeDeps: { include: ['xz-decompress'] },
