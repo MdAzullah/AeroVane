@@ -93,8 +93,14 @@ export default function ParametersView() {
     setIsSavingAll(false);
   }
 
-  // A new read can mean another drone; unsaved edits must never reach it.
-  createEffect(() => { if (paramState().fetchStatus === 'fetching') setPendingEdits(new Map()); });
+  // Unsaved edits belong to one drone. They survive a short link loss, never a change of drone.
+  let editedDrone: number | null = null;
+  createEffect(() => {
+    const drone = paramState().systemId;
+    if (!drone || drone === editedDrone) return;
+    if (editedDrone !== null) setPendingEdits(new Map());
+    editedDrone = drone;
+  });
 
   const isConnected = () => !isWatchOnly() && (appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data');
   const state = () => paramState();

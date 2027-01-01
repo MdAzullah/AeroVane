@@ -265,4 +265,11 @@ describe('ParameterManager', () => {
     expect(sendFrame).toHaveBeenCalledTimes(2);
     expect(results.map(result => [result.paramId, result.success])).toEqual([['PARAM_A', false], ['PARAM_B', false]]);
   });
+
+  it('sends no change while the drone is unknown, because system 0 means every drone', () => {
+    getVehicleId.mockReturnValue({ systemId: 0, componentId: 0 });
+    manager.setValue('PARAM_A', 5, 0);
+    vi.advanceTimersByTime(5000);
+    expect(sendFrame).not.toHaveBeenCalled();
+  });
 });

@@ -154,10 +154,11 @@ export class ParameterManager {
     }
 
     const vehicle = this.getVehicleId();
-    if (systemId !== undefined && systemId !== vehicle.systemId) {
-      this.setResultEmitter.emit({
-        paramId, success: false, requestedValue: value, actualValue: 0, error: 'The drone on this link changed. Nothing was sent.',
-      });
+    // System 0 would address every drone on the link.
+    const refused = vehicle.systemId === 0 ? 'No drone is known yet. Nothing was sent.'
+      : systemId !== undefined && systemId !== vehicle.systemId ? 'The drone on this link changed. Nothing was sent.' : null;
+    if (refused) {
+      this.setResultEmitter.emit({ paramId, success: false, requestedValue: value, actualValue: 0, error: refused });
       return;
     }
     const cached = this.params.get(paramId);
