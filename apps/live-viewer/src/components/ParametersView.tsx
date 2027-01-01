@@ -1,4 +1,4 @@
-import { Show, For, createSignal, createMemo, createEffect, createRoot } from 'solid-js';
+import { Show, For, createSignal, createMemo, createEffect, createRoot, on } from 'solid-js';
 import { appState, isWatchOnly } from '../store';
 import { useParameters } from '../hooks';
 import type { ParamWithMeta, ArrayParamGroup } from '../hooks/use-parameters';
@@ -68,11 +68,11 @@ export default function ParametersView() {
   async function saveAllPending() {
     const edits = Array.from(pendingEdits().entries());
     if (edits.length === 0) return;
-    const drone = paramState().systemId;
+    const read = paramState().readId;
     setIsSavingAll(true);
     for (const [paramId, value] of edits) {
-      if (paramState().systemId !== drone) break;
-      setParam(paramId, value, drone);
+      if (paramState().readId !== read) break;
+      setParam(paramId, value, read);
       // Wait for this param's result before sending next (with 5s timeout)
       await new Promise<void>(resolve => {
         let disposeRoot: (() => void) | undefined;
@@ -93,14 +93,9 @@ export default function ParametersView() {
     setIsSavingAll(false);
   }
 
-  // Unsaved edits belong to one drone. They survive a short link loss, never a change of drone.
-  let editedDrone: number | null = null;
-  createEffect(() => {
-    const drone = paramState().systemId;
-    if (!drone || drone === editedDrone) return;
-    if (editedDrone !== null) setPendingEdits(new Map());
-    editedDrone = drone;
-  });
+  // Unsaved edits belong to the values they were made on, never to another connection or drone.
+  const readId = createMemo(() => paramState().readId);
+  createEffect(on(readId, () => setPendingEdits(new Map())));
 
   const isConnected = () => !isWatchOnly() && (appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data');
   const state = () => paramState();

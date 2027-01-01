@@ -31,7 +31,12 @@ export class VehicleLock {
     if (message.name === 'HEARTBEAT' && isAutopilotHeartbeat(message.values)) {
       const current = this.target;
       if (current && current.systemId === systemId && (current.componentId === componentId || componentId !== AUTOPILOT_COMPONENT)) {
-        if (current.componentId === componentId) current.lastHeartbeatMs = nowMs;
+        if (current.componentId === componentId) {
+          const returned = nowMs - current.lastHeartbeatMs > SILENCE_MS;
+          this.target = { systemId, componentId, lastHeartbeatMs: nowMs };
+          // After a long silence the same ID can be another drone, so it counts as new.
+          if (returned) this.onTarget(this.target, current);
+        }
       } else if (!current || current.systemId === systemId || nowMs - current.lastHeartbeatMs > SILENCE_MS) {
         this.target = { systemId, componentId, lastHeartbeatMs: nowMs };
         this.others.delete(systemId);

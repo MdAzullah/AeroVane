@@ -156,8 +156,8 @@ export class WorkerController {
   private sendSequence = 0;
   private readonly vehicle = new VehicleLock(
     (target, previous) => {
+      if (previous) this.paramManager?.cancelSet('The drone on this link changed. Nothing more was sent.');
       if (previous && previous.systemId !== target.systemId) {
-        this.paramManager?.cancelSet('The drone on this link changed. Nothing more was sent.');
         this.telemetryNormalizer.reset();
         this.faultEngine.reset();
         this.postEvent({ type: 'faultReset' });
@@ -550,7 +550,7 @@ export class WorkerController {
       }
 
       case 'paramSet': {
-        this.paramManager?.setValue(msg.paramId, msg.value, msg.systemId);
+        this.paramManager?.setValue(msg.paramId, msg.value, msg.readId);
         break;
       }
 

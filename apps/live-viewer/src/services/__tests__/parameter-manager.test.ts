@@ -254,21 +254,27 @@ describe('ParameterManager', () => {
     const results: ParamSetResult[] = [];
     manager.onSetResult(result => results.push(result));
 
-    manager.setValue('PARAM_A', 5, 1);
+    manager.requestAll();
+    const { readId } = manager.getSnapshot();
+    sendFrame.mockClear();
+    manager.setValue('PARAM_A', 5, readId);
     getVehicleId.mockReturnValue({ systemId: 2, componentId: 1 });
     vi.advanceTimersByTime(1000);
     expect(sendFrame.mock.calls.map(([, values]) => values.target_system)).toEqual([1, 1]);
 
+    // A new read: also what happens when a second drone with the same ID is connected.
     manager.cancelSet('changed');
-    manager.setValue('PARAM_B', 6, 1);
-    vi.advanceTimersByTime(5000);
-    expect(sendFrame).toHaveBeenCalledTimes(2);
+    manager.requestAll();
+    sendFrame.mockClear();
+    manager.setValue('PARAM_B', 6, readId);
+    vi.advanceTimersByTime(1000);
+    expect(sendFrame).not.toHaveBeenCalled();
     expect(results.map(result => [result.paramId, result.success])).toEqual([['PARAM_A', false], ['PARAM_B', false]]);
   });
 
   it('sends no change while the drone is unknown, because system 0 means every drone', () => {
     getVehicleId.mockReturnValue({ systemId: 0, componentId: 0 });
-    manager.setValue('PARAM_A', 5, 0);
+    manager.setValue('PARAM_A', 5);
     vi.advanceTimersByTime(5000);
     expect(sendFrame).not.toHaveBeenCalled();
   });

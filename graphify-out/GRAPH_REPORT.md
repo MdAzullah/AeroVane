@@ -1,17 +1,17 @@
 # Graph Report - AeroVane  (2027-01-02)
 
 ## Corpus Check
-- 413 files · ~259,787 words
+- 413 files · ~260,016 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 27 file(s) not represented in the graph (top: .xml 9, (none) 7, .woff2 6)
 
 ## Summary
-- 3315 nodes · 8495 edges · 149 communities (128 shown, 21 thin omitted)
+- 3316 nodes · 8496 edges · 148 communities (128 shown, 20 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 410 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d8d6d98a`
+- Built from commit: `3fd98e4a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -78,7 +78,7 @@
 - serve-aerovane.mjs
 - PlotChart.tsx
 - scripts
-- json
+- RegistryValidationTests
 - satellite.mjs
 - argparse
 - MavlinkFrameParser
@@ -88,7 +88,7 @@
 - debug-console.ts
 - train.py
 - serve-aerovane.py
-- validate_canonical.py
+- argparse
 - TimeSeriesDataManager
 - hashlib
 - WorkerSerialByteSource
@@ -102,7 +102,6 @@
 - mavlink-bridge.test.mjs
 - compilerOptions
 - ParserState
-- build_batch_labels.py
 - select_candidates.py
 - check-package.cjs
 - Toolbar.tsx
@@ -190,7 +189,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (149 total, 21 thin omitted)
+## Communities (148 total, 20 thin omitted)
 
 ### Community 0 - "GpsFaultDetector"
 Cohesion: 0.14
@@ -202,7 +201,7 @@ Nodes (16): compare(), decide(), flight_channels(), folds(), main(), name_fault(
 
 ### Community 2 - "with"
 Cohesion: 0.05
-Nodes (46): GH_TOKEN, executable, os, jobs, package, release, web, include (+38 more)
+Nodes (47): GH_TOKEN, executable, os, jobs, package, release, web, include (+39 more)
 
 ### Community 3 - "spoof-ftp-responder.test.ts"
 Cohesion: 0.16
@@ -290,14 +289,14 @@ Nodes (16): AeroVane Local User Guide, Analyze a saved flight log, Appearance, A
 
 ### Community 26 - "prepare_flights.py"
 Cohesion: 0.11
-Nodes (13): _message(), write_minimal_ulog(), alfa(), _assign_alfa_splits(), convert_ulog(), hashed_split(), main(), _merge() (+5 more)
+Nodes (12): _message(), write_minimal_ulog(), alfa(), _assign_alfa_splits(), hashed_split(), main(), _merge(), own_fleet() (+4 more)
 
 ### Community 27 - "solid-js"
 Cohesion: 0.10
 Nodes (31): App(), AppContent(), handleSelectTab(), MapView, ParametersView, HelpOverlay(), FALLBACK_POPULAR_FIELDS, DetailDivider() (+23 more)
 
 ### Community 28 - "build_cumulative_manifests.py"
-Cohesion: 0.20
+Cohesion: 0.19
 Nodes (7): _assert_same(), combine(), _load_cohort(), main(), _unique(), cohort(), CumulativeManifestTests
 
 ### Community 29 - "map-gl.js"
@@ -349,8 +348,8 @@ Cohesion: 0.18
 Nodes (13): balance_table(), coverage_table(), duplicates(), flights_table(), leakage(), load(), main(), quality_lines() (+5 more)
 
 ### Community 42 - "normalize_datasets"
-Cohesion: 0.14
-Nodes (13): FakeDataset, ULogAdapterTests, ULogParserIntegrationTests, _add_attitude(), Dataset, _finite(), _frame_metadata(), _infer_flight_phases() (+5 more)
+Cohesion: 0.13
+Nodes (14): FakeDataset, ULogAdapterTests, ULogParserIntegrationTests, _add_attitude(), Dataset, _finite(), _frame_metadata(), _infer_flight_phases() (+6 more)
 
 ### Community 43 - "services/index.ts"
 Cohesion: 0.07
@@ -428,16 +427,16 @@ Nodes (22): cursorTooltipPlugin(), setCursor(), formatValue(), getChartColors(),
 Cohesion: 0.05
 Nodes (47): author, dependencies, @protomaps/basemaps@5.7.2, description, devDependencies, geotiff@^3.0.5, maplibre-gl@^5.24.0, pmtiles@^4.5.0 (+39 more)
 
-### Community 62 - "json"
-Cohesion: 0.11
-Nodes (7): load(), _index(), main(), validate(), RegistryValidationTests, main(), validate()
+### Community 62 - "RegistryValidationTests"
+Cohesion: 0.21
+Nodes (3): RegistryValidationTests, main(), validate()
 
 ### Community 63 - "satellite.mjs"
 Cohesion: 0.35
 Nodes (10): clipGeoTiff(), EARTH_SEARCH, estimateSentinelImage(), findSentinelScene(), importGeoTiffImage(), installSentinelImage(), lonLatToUtm(), nativeMaxZoom() (+2 more)
 
 ### Community 64 - "argparse"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (6): main(), validate_private_mapping(), PilotAuthorizationTests, main(), validate_authorization(), validate_proposal_binding()
 
 ### Community 65 - "MavlinkFrameParser"
@@ -464,9 +463,9 @@ Nodes (27): [consoleHeight, setConsoleHeight], DebugConsole(), [isExpanded, setI
 Cohesion: 0.11
 Nodes (8): Trees, balanced_features(), main(), robust_reference(), round_floats(), source_balanced_weights(), train_classifier(), train_family()
 
-### Community 72 - "validate_canonical.py"
-Cohesion: 0.20
-Nodes (6): CanonicalValidationTests, _finite_number(), main(), _mapping(), validate_jsonl(), validate_sample()
+### Community 72 - "argparse"
+Cohesion: 0.10
+Nodes (12): build(), canonical_bounds(), convert_annotation(), main(), source_key(), BatchLabelTests, CanonicalValidationTests, _finite_number() (+4 more)
 
 ### Community 73 - "TimeSeriesDataManager"
 Cohesion: 0.12
@@ -515,10 +514,6 @@ Nodes (14): compilerOptions, esModuleInterop, forceConsistentCasingInFileNames, 
 ### Community 85 - "ParserState"
 Cohesion: 0.13
 Nodes (15): ParserState, ReadingCompatFlags, ReadingComponentId, ReadingCrcHigh, ReadingCrcLow, ReadingIncompatFlags, ReadingLength, ReadingMessageIdHigh (+7 more)
-
-### Community 86 - "build_batch_labels.py"
-Cohesion: 0.23
-Nodes (6): build(), canonical_bounds(), convert_annotation(), main(), source_key(), BatchLabelTests
 
 ### Community 87 - "select_candidates.py"
 Cohesion: 0.25
@@ -571,6 +566,10 @@ Nodes (8): 1. Connecting with USB, 2. Launching with UDP (e.g. ArduPilot / SITL 
 ### Community 100 - "worker-controller.ts"
 Cohesion: 0.11
 Nodes (27): MessageStats, StatsCallback, encodeTlogRecord(), controller, appendPacketToLog(), flushLogChunk(), flushPendingLogChunk(), INITIAL_LOG_STATE (+19 more)
+
+### Community 101 - "SplitValidationTests"
+Cohesion: 0.21
+Nodes (5): load(), SplitValidationTests, _index(), main(), validate()
 
 ### Community 102 - "ParametersView.tsx"
 Cohesion: 0.21
@@ -649,7 +648,7 @@ Cohesion: 0.25
 Nodes (8): Bugs found on the way (and why they matter), Feature design: relative, not absolute, Labelling windows, Phase 2: One parser path, one feature definition, Resampling: why a 5 Hz grid, Splitting without leakage, Why training must use the app's own code, Windows
 
 ### Community 123 - "typing"
-Cohesion: 0.29
+Cohesion: 0.26
 Nodes (4): decide(), main(), DecideTest, entry()
 
 ### Community 125 - "PULL_REQUEST_TEMPLATE.md"
@@ -706,23 +705,23 @@ Nodes (28): BAUD_PROBE_ORDER, BaudRate, PROBE_TIMEOUT_MS, AutoConnectStartConfig
 
 ## Knowledge Gaps
 - **21 isolated node(s):** `WaitingForStx`, `ReadingLength`, `ReadingIncompatFlags`, `ReadingCompatFlags`, `ReadingSequence` (+16 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1013 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1014 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `🛸 AeroVane` connect `🛸 AeroVane` to `ml/README.md`?**
-  _High betweenness centrality (0.224) - this node is a cross-community bridge._
+  _High betweenness centrality (0.230) - this node is a cross-community bridge._
 - **What connects `WaitingForStx`, `ReadingLength`, `ReadingIncompatFlags` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `GpsFaultDetector` be split into smaller, more focused modules?**
   _Cohesion score 0.1383399209486166 - nodes in this community are weakly interconnected._
-- **Why does `🛠️ Development` connect `🛸 AeroVane` to `build_batch_labels.py`?**
-  _High betweenness centrality (0.220) - this node is a cross-community bridge._
+- **Why does `🛠️ Development` connect `🛸 AeroVane` to `argparse`?**
+  _High betweenness centrality (0.226) - this node is a cross-community bridge._
 - **Should `experiment.py` be split into smaller, more focused modules?**
   _Cohesion score 0.12299465240641712 - nodes in this community are weakly interconnected._
-- **Why does `build()` connect `build_batch_labels.py` to `🛸 AeroVane`?**
-  _High betweenness centrality (0.220) - this node is a cross-community bridge._
+- **Why does `build()` connect `argparse` to `🛸 AeroVane`?**
+  _High betweenness centrality (0.226) - this node is a cross-community bridge._
 - **Should `with` be split into smaller, more focused modules?**
-  _Cohesion score 0.04995374653098982 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04875886524822695 - nodes in this community are weakly interconnected._

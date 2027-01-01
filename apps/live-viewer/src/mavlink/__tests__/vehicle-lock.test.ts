@@ -43,4 +43,13 @@ describe('VehicleLock', () => {
     expect(onTarget).toHaveBeenLastCalledWith(expect.objectContaining({ systemId: 2 }), expect.objectContaining({ systemId: 1 }));
     expect(lock.accept(message('ATTITUDE', 1), 11_100)).toBe(false);
   });
+
+  it('treats the same ID after a long silence as a new drone', () => {
+    const { lock, onTarget } = setup();
+    lock.accept(heartbeat(1), 0);
+    lock.accept(heartbeat(1), 5_000);
+    expect(onTarget).toHaveBeenCalledTimes(1);
+    lock.accept(heartbeat(1), 16_000);
+    expect(onTarget).toHaveBeenCalledTimes(2);
+  });
 });

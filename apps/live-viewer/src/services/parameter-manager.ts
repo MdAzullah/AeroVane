@@ -32,6 +32,9 @@ const MAX_SET_RETRIES = 3;
 /** Minimum interval between state emissions in ms. */
 const STATE_EMIT_THROTTLE_MS = 100;
 
+/** Shared by all managers, so a read of an earlier connection never matches. */
+let nextReadId = 1;
+
 interface PendingSet {
   /** Retries go to the drone the change was made for, never to a newer one. */
   vehicle: { systemId: number; componentId: number };
@@ -45,6 +48,7 @@ export class ParameterManager {
   private readonly params = new Map<string, ParameterValue>();
   private readonly receivedIndices = new Set<number>();
   private totalCount = 0;
+  private readId: number | null = null;
   private fetchStatus: ParamFetchStatus = 'idle';
   private error: string | null = null;
   private pendingSet: PendingSet | null = null;
@@ -114,6 +118,7 @@ export class ParameterManager {
 
   /** Request all parameters from the vehicle. */
   requestAll(): void {
+    this.readId = nextReadId++;
     this.params.clear();
     this.receivedIndices.clear();
     this.totalCount = 0;
@@ -140,8 +145,8 @@ export class ParameterManager {
     this.setResultEmitter.emit({ paramId, success: false, requestedValue, actualValue: 0, error });
   }
 
-  /** Set a parameter value, only if `systemId` (when given) is still the drone on the link. */
-  setValue(paramId: string, value: number, systemId?: number | null): void {
+  /** Set a parameter value, only if `readId` (when given) is still the latest read. */
+  setValue(paramId: string, value: number, readId?: number | null): void {
     if (this.pendingSet) {
       this.setResultEmitter.emit({
         paramId,
@@ -156,7 +161,7 @@ export class ParameterManager {
     const vehicle = this.getVehicleId();
     // System 0 would address every drone on the link.
     const refused = vehicle.systemId === 0 ? 'No drone is known yet. Nothing was sent.'
-      : systemId !== undefined && systemId !== vehicle.systemId ? 'The drone on this link changed. Nothing was sent.' : null;
+      : readId !== undefined && readId !== this.readId ? 'The parameters were read again. Check the value, then set it again.' : null;
     if (refused) {
       this.setResultEmitter.emit({ paramId, success: false, requestedValue: value, actualValue: 0, error: refused });
       return;
@@ -188,7 +193,7 @@ export class ParameterManager {
       params[key] = val;
     }
     return {
-      systemId: this.getVehicleId().systemId,
+      readId: this.readId,
       params,
       totalCount: this.totalCount,
       receivedCount: this.receivedIndices.size,
