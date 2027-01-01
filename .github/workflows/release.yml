@@ -32,7 +32,9 @@ jobs:
       - run: npm ci
       - run: npm --prefix apps/live-viewer ci
       - run: npm run build
+      - run: node apps/desktop/check-package.cjs dist
       - run: npm test
+      - run: node apps/desktop/check-package.cjs dist
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -58,6 +60,7 @@ jobs:
         with:
           name: dist
           path: dist/
+      - run: node apps/desktop/check-package.cjs dist
       - run: npm ci
         working-directory: apps/desktop
       - run: npm run package

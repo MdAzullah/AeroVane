@@ -36,6 +36,7 @@ async function screenshot(name) {
 try {
   page = await app.firstWindow();
   page.on('console', message => pageLog.push(message.text()));
+  page.on('response', response => { if (response.status() >= 400) pageLog.push(`${response.status()} ${response.url()}`); });
   page.on('pageerror', error => pageLog.push(`error: ${error.message}`));
   page.setDefaultTimeout(15_000);
   await page.waitForURL(`http://127.0.0.1:${port}/`);
@@ -69,6 +70,7 @@ try {
   await page.locator('input[type=file]').first().setInputFiles(resolve(import.meta.dirname, '../saved-log-viewer/sample_flight.bin'));
   await page.waitForFunction(() => typeof flightMap !== 'undefined' && flightMap?.queryRenderedFeatures().some(feature => feature.source === 'flight-route'), null, { timeout: 30_000 });
   await screenshot('log');
+  if (process.env.VERBOSE) console.log(pageLog.join('\n'));
   console.log('Packaged app: GCS link, watch only, disconnect and saved log all work.');
 } catch (error) {
   // GitHub shows ::error lines without a login; the full log needs one.
