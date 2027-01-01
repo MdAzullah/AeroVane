@@ -240,10 +240,12 @@ export function selectFaultHealthScore(): number {
 export function selectSafetyStatus(): FaultSeverity | 'normal' | 'unknown' {
   if (appState.logViewerState.isActive) {
     if (appState.faultAnalysisStatus !== 'complete') return 'unknown';
-  } else if (appState.connectionStatus !== 'connected') {
-    return 'unknown';
+    // A finished flight is judged by every fault in it, also those that cleared before landing.
+    return selectHighestFaultSeverity([...appState.faultHistory, ...appState.activeFaults]);
   }
-  return selectHighestFaultSeverity();
+  // A known fault stays visible when the link drops.
+  const active = selectHighestFaultSeverity();
+  return active === 'normal' && appState.connectionStatus !== 'connected' ? 'unknown' : active;
 }
 
 export function buildFaultAnalysisExport(): object {
@@ -268,10 +270,10 @@ const FAULT_SEVERITY_RANK: Record<FaultSeverity, number> = {
   info: 0, caution: 1, warning: 2, critical: 3,
 };
 
-export function selectHighestFaultSeverity(): FaultSeverity | 'normal' {
+export function selectHighestFaultSeverity(faults: readonly AppFaultRecord[] = appState.activeFaults): FaultSeverity | 'normal' {
   let highest: FaultSeverity | 'normal' = 'normal';
   let rank = -1;
-  for (const fault of appState.activeFaults) {
+  for (const fault of faults) {
     const nextRank = FAULT_SEVERITY_RANK[fault.severity];
     if (nextRank > rank) {
       highest = fault.severity;

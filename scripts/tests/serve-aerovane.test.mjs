@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ async function startServer(t) {
   await writeFile(join(dir, 'secret.txt'), 'outside both roots');
   const bytes = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
   await writeFile(join(maps, 'world.pmtiles'), bytes);
+  await writeFile(join(maps, 'smart-offline.json'), '{}');
   const port = await freePort();
   const child = spawn(process.execPath, [SERVER, '--directory', site, '--port', String(port)], {
     env: { ...process.env, AEROVANE_MAPS_DIR: maps }, stdio: ['ignore', 'pipe', 'pipe'],
@@ -85,6 +87,14 @@ test('the maps route cannot escape its folder', async t => {
   const response = await fetch(`${base}/maps/%2e%2e/secret.txt`);
   assert.ok([403, 404].includes(response.status), `status ${response.status}`);
   assert.notEqual(await response.text(), 'outside both roots');
+});
+
+test('keeps the record of places flown private and refuses foreign host names', async t => {
+  const { base } = await startServer(t);
+  assert.equal((await fetch(`${base}/maps/smart-offline.json`)).status, 404);
+  const status = host => new Promise((resolve, reject) => get(`${base}/`, { headers: { Host: host } }, response => { response.resume(); resolve(response.statusCode); }).on('error', reject));
+  assert.equal(await status('evil.example:4173'), 403);
+  assert.equal(await status('localhost:4173'), 200);
 });
 
 test('map API refuses calls from other web sites and non-JSON posts', async t => {

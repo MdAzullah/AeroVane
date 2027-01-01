@@ -81,6 +81,17 @@ describe('fault application state', () => {
     expect(selectSafetyStatus()).toBe('normal');
   });
 
+  it('never hides a fault: cleared ones count in a finished log, active ones survive a lost link', () => {
+    setAppState('logViewerState', { isActive: true, sourceName: 'flight.tlog', durationSec: 1, recordCount: 1 });
+    completeFaultAnalysis({ faults: [record({ severity: 'critical', state: 'cleared', clearedAtMs: 2_000 })], analyzedMessages: 1, startedAtMs: 0, endedAtMs: 3_000 });
+    expect(selectSafetyStatus()).toBe('critical');
+
+    completeFaultAnalysis({ faults: [record({ severity: 'critical' })], analyzedMessages: 1, startedAtMs: 0, endedAtMs: 3_000 });
+    setAppState('logViewerState', 'isActive', false);
+    setAppState('connectionStatus', 'no_data');
+    expect(selectSafetyStatus()).toBe('critical');
+  });
+
   it('replaces state with a completed saved-log timeline and health summary', () => {
     beginFaultAnalysis(2_000);
     expect(appState.faultAnalysisStatus).toBe('analyzing');

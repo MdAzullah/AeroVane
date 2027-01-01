@@ -90,6 +90,7 @@ export async function configureSmartOffline(input = {}) {
 export async function recordUsage(input = {}) {
   const bbox = normalizeBbox(input.bbox);
   const state = await readState();
+  if (!state.consent) return publicState(state); // places flown are recorded only with consent
   const manifest = await readManifest();
   const key = bbox.join(',');
   const existing = state.usage.find(item => item.key === key);

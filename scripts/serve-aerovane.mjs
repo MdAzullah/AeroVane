@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { basename, extname, join, normalize, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 
 const directoryIndex = process.argv.indexOf('--directory');
@@ -127,6 +127,11 @@ async function handleMapsApi(request, response, pathname) {
 }
 
 const server = createServer((request, response) => {
+  // A foreign site can point its own host name at 127.0.0.1 to read local data; only local names are served.
+  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(request.headers.host ?? '')) {
+    response.writeHead(403).end('Forbidden');
+    return;
+  }
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname);
@@ -146,6 +151,12 @@ const server = createServer((request, response) => {
   const candidate = resolve(base, `.${normalize(isMap ? pathname.slice('/maps'.length) : pathname)}`);
   if (candidate !== base && !candidate.startsWith(`${base}${sep}`)) {
     response.writeHead(403).end('Forbidden');
+    return;
+  }
+
+  // Holds the places flown; the pages read it through /api/maps/smart/status.
+  if (isMap && basename(candidate).startsWith('smart-offline.json')) {
+    response.writeHead(404).end('Not found');
     return;
   }
 
