@@ -77,6 +77,8 @@ export class MavlinkTelemetryNormalizer {
         this.readBatteryStatus(message, values, units);
         break;
       case 'PARAM_VALUE': {
+        // Only the autopilot's own settings count, not those of a gimbal or camera.
+        if (this.vehicles.get(message.systemId)?.componentId !== message.componentId) return null;
         const id = message.values['param_id'];
         const limit = typeof id === 'string' ? batteryLimitValues(id, numericField(message, 'param_value')) : undefined;
         if (!limit) return null;

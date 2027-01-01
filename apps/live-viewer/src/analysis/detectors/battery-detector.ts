@@ -12,6 +12,8 @@ const PACK_CELLS = [3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24];
 const MAX_CELL_V = 4.36;
 /** An aircraft limit below this per cell is a leftover default (ArduPilot: 10.5 V), not a real setting for the pack. */
 const MIN_PLAUSIBLE_LIMIT_CELL_V = 2.7;
+/** A limit at or above a full cell would always alarm. */
+const MAX_PLAUSIBLE_LIMIT_CELL_V = 4.2;
 /** Below this no pack is connected, e.g. a flight controller running from USB. */
 const MIN_PACK_V = 2;
 
@@ -132,7 +134,7 @@ class BatteryPack {
     const { warningCellV, criticalCellV } = this.config;
     // shortcut: a pack connected part-used can look one size smaller, so the warning comes late; add a cell-count setting if users need it without parameters.
     const cells = PACK_CELLS.find(count => this.peakV <= count * MAX_CELL_V) ?? Math.ceil(this.peakV / MAX_CELL_V);
-    const plausible = (limitV: number | undefined) => (limitV !== undefined && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V ? limitV : undefined);
+    const plausible = (limitV: number | undefined) => (limitV !== undefined && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V && limitV < cells * MAX_PLAUSIBLE_LIMIT_CELL_V ? limitV : undefined);
     const low = plausible(this.aircraftLowV);
     const critical = plausible(this.aircraftCriticalV);
     const ratio = criticalCellV / warningCellV;

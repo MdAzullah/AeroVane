@@ -78,6 +78,7 @@ describe('BatteryFaultDetector', () => {
     expect(lowFaults([25, 20, 20], { 'battery.low_limit_v': 18, 'battery.critical_limit_v': 17 })).toEqual([]);
     expect(lowFaults([50, 45, 45], { 'battery.low_limit_v': 45.6 })[0].evidence[0]).toMatchObject({ threshold: 45.6, description: expect.stringContaining('BATT_LOW_VOLT') });
     expect(lowFaults([25, 20.5, 20.5], { 'battery.low_limit_v': 10.5 })[0].evidence[0].threshold).toBe(21);
+    expect(lowFaults([25, 24, 24], { 'battery.low_limit_v': 45.6 })).toEqual([]);
   });
 
   it('ignores USB power, and one noisy reading does not change the pack size', () => {

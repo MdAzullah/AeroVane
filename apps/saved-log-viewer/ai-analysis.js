@@ -355,6 +355,7 @@
   var PACK_CELLS = [3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24];
   var MAX_CELL_V = 4.36;
   var MIN_PLAUSIBLE_LIMIT_CELL_V = 2.7;
+  var MAX_PLAUSIBLE_LIMIT_CELL_V = 4.2;
   var MIN_PACK_V = 2;
   var BatteryFaultDetector = class {
     constructor(config = {}) {
@@ -465,7 +466,7 @@
     limits() {
       const { warningCellV, criticalCellV } = this.config;
       const cells = PACK_CELLS.find((count) => this.peakV <= count * MAX_CELL_V) ?? Math.ceil(this.peakV / MAX_CELL_V);
-      const plausible = (limitV) => limitV !== void 0 && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V ? limitV : void 0;
+      const plausible = (limitV) => limitV !== void 0 && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V && limitV < cells * MAX_PLAUSIBLE_LIMIT_CELL_V ? limitV : void 0;
       const low = plausible(this.aircraftLowV);
       const critical = plausible(this.aircraftCriticalV);
       const ratio2 = criticalCellV / warningCellV;
