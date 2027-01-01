@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { once } from 'node:events';
 import test from 'node:test';
+import { createBridge } from '../mavlink-bridge.mjs';
 import { createTelemetryLink, validateLink } from '../telemetry-link.mjs';
 
 const FRAME = Buffer.from([0xfe, 9, 0, 1, 1, 0, 0, 0, 0, 0, 2, 3, 0, 3, 3, 0, 0]);
@@ -60,14 +61,11 @@ test('a GCS copy reaches the viewer and nothing goes back to the vehicle', async
 });
 
 test('traffic that is not MAVLink does not count as a vehicle', async t => {
-  const { link, gcsPort, connect } = await startLink(t);
-  const viewer = await connect();
+  const { link, gcsPort } = await startLink(t);
   const sender = await udpSocket(t);
-  const received = once(viewer, 'message');
   sender.send('hello', gcsPort, '127.0.0.1');
-  await received;
+  await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal(link.status().receiving, false);
-  viewer.close();
 });
 
 test('a direct TCP link works both ways and survives switching back', async t => {
@@ -106,4 +104,49 @@ test('bad settings are refused and keep the link running', () => {
     assert.throws(() => validateLink(bad), { status: 400 });
   }
   assert.deepEqual(validateLink({ mode: 'gcs', lan: 'yes' }), { mode: 'gcs', lan: false });
+});
+
+test('another sender cannot take the place of the vehicle', async t => {
+  const { link, connect } = await startLink(t);
+  const port = await freeUdpPort();
+  link.configure({ mode: 'udp', port });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const viewer = await connect();
+  const got = [];
+  viewer.addEventListener('message', event => got.push(Buffer.from(event.data)));
+  const vehicle = await udpSocket(t);
+  const intruder = await udpSocket(t);
+  let stolen = 0;
+  intruder.on('message', () => { stolen += 1; });
+  vehicle.send(FRAME, port, '127.0.0.1');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  intruder.send(Buffer.concat([FRAME, FRAME]), port, '127.0.0.1');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const command = once(vehicle, 'message');
+  viewer.send(FRAME);
+  assert.deepEqual((await command)[0], FRAME);
+  assert.deepEqual([got.length, stolen], [1, 0]);
+  viewer.close();
+});
+
+test('only the GCS a copy is sent to can answer it', async t => {
+  const gcs = await udpSocket(t);
+  const input = await freeUdpPort();
+  const bridge = createBridge();
+  t.after(() => bridge.close());
+  bridge.start(`udpserver://127.0.0.1:${input}`);
+  bridge.start(`udpclient://127.0.0.1:${gcs.address().port}`);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const vehicle = await udpSocket(t);
+  const commands = [];
+  vehicle.on('message', data => commands.push(data));
+  const copy = once(gcs, 'message');
+  vehicle.send(FRAME, input, '127.0.0.1');
+  const [, from] = await copy;
+  const intruder = await udpSocket(t);
+  intruder.send('bad', from.port, '127.0.0.1');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  gcs.send(FRAME, from.port, '127.0.0.1');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(commands, [FRAME]);
 });

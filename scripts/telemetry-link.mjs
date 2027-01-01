@@ -46,6 +46,7 @@ export function createTelemetryLink({ gcsPort = GCS_PORT } = {}) {
     error = null;
     bridge = createBridge({
       watchOnly: config.mode === 'gcs',
+      onePeer: true,
       // 0xFE and 0xFD start a MAVLink 1 or 2 frame; other traffic is not a vehicle.
       onData: data => { if (data.includes(0xfd) || data.includes(0xfe)) { lastData = Date.now(); error = null; } },
       onError: message => { error = message; console.error(message); },

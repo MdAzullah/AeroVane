@@ -2,12 +2,15 @@
 import { createHash } from 'node:crypto';
 import { createServer as createTcpServer, connect as connectTcp } from 'node:net';
 import { createSocket } from 'node:dgram';
+import { lookup } from 'node:dns';
 import { createServer as createHttpServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 // MAVLink frames are under 300 bytes; anything far larger is an attack or a bug.
 const MAX_MESSAGE_BYTES = 64 * 1024;
+/** With onePeer, another sender may take over after this much silence (a rebooted vehicle can change port). */
+const PEER_SILENCE_MS = 5000;
 
 const parse = value => {
   const match = /^(\w+):\/\/(.*)$/.exec(value);
@@ -49,11 +52,12 @@ export function heartbeatFrame(sequence = 0) {
 
 /**
  * Routes MAVLink bytes between endpoints. With `watchOnly`, nothing a browser
- * sends reaches the vehicle. `onData` sees what arrives on the incoming side
+ * sends reaches the vehicle. With `onePeer`, a udpserver listens to one sender
+ * at a time, so nobody else on the network can take the vehicle's place. `onData` sees what arrives on the incoming side
  * (udpserver, tcpclient), not on the copies sent out to another GCS;
  * `onError` gets connection problems (default: the console).
  */
-export function createBridge({ allowedOrigins = new Set(), watchOnly = false, onData, onError = message => console.error(message) } = {}) {
+export function createBridge({ allowedOrigins = new Set(), watchOnly = false, onePeer = false, onData, onError = message => console.error(message) } = {}) {
   const outputs = new Set();
   const closers = new Set();
   let closed = false;
@@ -148,20 +152,37 @@ export function createBridge({ allowedOrigins = new Set(), watchOnly = false, on
     const socket = createSocket('udp4');
     closers.add(() => socket.close());
     let remote;
+    let lastSeen = 0;
     const output = { send: data => remote && socket.send(data, remote.port, remote.address, reportSendError) };
     outputs.add(output);
     socket.on('error', error => report(`UDP input: ${error.message}`));
-    socket.on('message', (data, sender) => { remote = sender; receive(data, output); });
+    socket.on('message', (data, sender) => {
+      if (!sender.port) return; // Replying to port 0 would throw.
+      if (onePeer) {
+        const samePeer = remote?.address === sender.address && remote.port === sender.port;
+        if (!samePeer && (Date.now() - lastSeen < PEER_SILENCE_MS || (data[0] !== 0xfd && data[0] !== 0xfe))) return;
+        lastSeen = Date.now();
+      }
+      remote = sender;
+      receive(data, output);
+    });
     socket.bind(endpoint.port, endpoint.host, () => console.log(`UDP input: ${endpoint.host}:${endpoint.port}`));
   }
 
   function startUdpClient(endpoint) {
     const socket = createSocket('udp4');
     closers.add(() => socket.close());
-    const output = { send: data => socket.send(data, endpoint.port, endpoint.host, reportSendError) };
+    const output = { send: data => peer && socket.send(data, endpoint.port, peer, reportSendError) };
     outputs.add(output);
     socket.on('error', error => report(`UDP output: ${error.message}`));
-    socket.on('message', data => route(data, output));
+    // Only the program this copy is sent to may answer; anyone else could command the vehicle.
+    let peer;
+    lookup(endpoint.host, 4, (error, address) => {
+      if (error) return report(`UDP output: ${error.message}`);
+      peer = address;
+      if (!closed) socket.bind(0, address.startsWith('127.') ? '127.0.0.1' : undefined);
+    });
+    socket.on('message', (data, sender) => { if (sender.address === peer && sender.port === endpoint.port) route(data, output); });
     console.log(`UDP output: ${endpoint.host}:${endpoint.port}`);
   }
 
