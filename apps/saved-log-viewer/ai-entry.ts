@@ -1,4 +1,5 @@
 import { FaultDetectionEngine, createDefaultFaultDetectors, presentFaultNotification } from '../live-viewer/src/analysis';
+import { batteryLimitValues } from '../live-viewer/src/analysis/battery-limits';
 import type { FaultRecord, FlightPhase, FrameMetadata, TelemetrySample, VehicleIdentity } from '../live-viewer/src/analysis';
 
 export interface DataFlashRecord {
@@ -100,8 +101,11 @@ export class DataFlashTelemetryAdapter {
         else if (key === 'Q_FRAME_CLASS') this.frame.vtolFrameClass = parameterValue;
         else if (key === 'Q_FRAME_TYPE') this.frame.vtolFrameType = parameterValue;
         else if (key === 'Q_ENABLE') this.quadPlane = parameterValue === 1;
+        else Object.assign(values, batteryLimitValues(key, parameterValue));
       }
     } else if (name === 'BAT' || name === 'CURR') {
+      const index = Number(record.instance ?? numberValue(record, 'Instance', 'Inst') ?? 0);
+      if (index > 0) values['battery.index'] = index;
       put(values, units, 'battery.voltage_v', numberValue(record, 'Volt', 'Voltage'), 'V');
       put(values, units, 'battery.current_a', numberValue(record, 'Curr', 'Current'), 'A');
       put(values, units, 'battery.temperature_c', numberValue(record, 'Temp'), '°C');

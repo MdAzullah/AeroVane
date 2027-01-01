@@ -57,6 +57,19 @@ describe('MavlinkTelemetryNormalizer', () => {
     });
   });
 
+  it('adds cells 11 to 14 and names a second battery', () => {
+    const sample = new MavlinkTelemetryNormalizer().normalize(message('BATTERY_STATUS', { id: 1, voltages: Array(10).fill(4_000), voltages_ext: [4_000, 4_000, 0, 0] }), 1)!;
+    expect(sample.values['battery.voltage_v']).toBeCloseTo(48);
+    expect(sample.values['battery.index']).toBe(1);
+  });
+
+  it('reads the low-battery limits set on the aircraft and ignores other parameters', () => {
+    const read = (param_id: string, param_value: number) => new MavlinkTelemetryNormalizer().normalize(message('PARAM_VALUE', { param_id, param_value }), 1)?.values;
+    expect(read('BATT_LOW_VOLT', 42.5)).toEqual({ 'battery.low_limit_v': 42.5 });
+    expect(read('BATT2_CRT_VOLT\0', 17.5)).toEqual({ 'battery.critical_limit_v': 17.5, 'battery.index': 1 });
+    expect(read('BATT_CAPACITY', 4200)).toBeUndefined();
+  });
+
   it('normalizes GPS position, accuracy, and speed', () => {
     const normalizer = new MavlinkTelemetryNormalizer('tlog');
     const sample = normalizer.normalize(message('GPS_RAW_INT', {

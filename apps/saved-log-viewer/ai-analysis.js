@@ -227,6 +227,16 @@
     };
   }
 
+  // apps/live-viewer/src/analysis/battery-limits.ts
+  function batteryLimitValues(parameter, value) {
+    const match = /^BATT([2-9]?)_(LOW|CRT)_VOLT$/.exec(parameter.replace(/\0/g, "").trim().toUpperCase());
+    if (!match || value === void 0 || !Number.isFinite(value) || value < 0) return void 0;
+    return {
+      [match[2] === "LOW" ? "battery.low_limit_v" : "battery.critical_limit_v"]: value,
+      ...match[1] ? { "battery.index": Number(match[1]) - 1 } : {}
+    };
+  }
+
   // apps/live-viewer/src/analysis/telemetry-normalizer.ts
   var DEG_TO_RAD = Math.PI / 180;
 
@@ -268,8 +278,8 @@
   var DEFAULT_BATTERY_DETECTOR_CONFIG = {
     activationDelayMs: 3e3,
     recoveryDelayMs: 5e3,
-    warningVoltageV: 10.5,
-    criticalVoltageV: 9.9,
+    warningCellV: 3.5,
+    criticalCellV: 3.3,
     rapidDropVPerSecond: 0.15,
     rapidDropWindowMs: 1e4,
     rapidDropSmoothingMs: 2e3,
@@ -342,34 +352,69 @@
   };
 
   // apps/live-viewer/src/analysis/detectors/battery-detector.ts
+  var PACK_CELLS = [3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24];
+  var MAX_CELL_V = 4.36;
+  var MIN_PLAUSIBLE_LIMIT_CELL_V = 2.7;
+  var MIN_PACK_V = 2;
   var BatteryFaultDetector = class {
     constructor(config = {}) {
       __publicField(this, "id", "battery");
+      __publicField(this, "packs", /* @__PURE__ */ new Map());
+      __publicField(this, "config");
+      this.config = { ...DEFAULT_BATTERY_DETECTOR_CONFIG, ...config };
+    }
+    evaluate(sample) {
+      const index = sample.values["battery.index"] ?? 0;
+      let pack = this.packs.get(index);
+      if (!pack) this.packs.set(index, pack = new BatteryPack(this.config));
+      const findings = pack.evaluate(sample);
+      if (index === 0) return findings;
+      return findings.map((finding) => finding.status === "cleared" ? { ...finding, key: `${finding.key}-${index + 1}` } : {
+        ...finding,
+        key: `${finding.key}-${index + 1}`,
+        message: `Battery ${index + 1}: ${finding.message}`,
+        evidence: finding.evidence.map((item) => ({ ...item, description: `Battery ${index + 1}. ${item.description}` }))
+      });
+    }
+    reset() {
+      this.packs.clear();
+    }
+  };
+  var BatteryPack = class {
+    constructor(config) {
+      __publicField(this, "config", config);
       __publicField(this, "voltageLatch", new ConditionLatch());
       __publicField(this, "dropLatch", new ConditionLatch());
       /** Raw samples from the last smoothing interval. */
       __publicField(this, "recent", []);
       /** Smoothed values over the drop window. */
       __publicField(this, "smoothed", []);
-      __publicField(this, "config");
-      this.config = { ...DEFAULT_BATTERY_DETECTOR_CONFIG, ...config };
+      /** Highest smoothed voltage seen; one noisy reading must not change the estimated cell count. */
+      __publicField(this, "peakV", 0);
+      __publicField(this, "aircraftLowV");
+      __publicField(this, "aircraftCriticalV");
     }
     evaluate(sample) {
+      this.aircraftLowV = sample.values["battery.low_limit_v"] ?? this.aircraftLowV;
+      this.aircraftCriticalV = sample.values["battery.critical_limit_v"] ?? this.aircraftCriticalV;
       const voltageV = sample.values["battery.voltage_v"];
-      if (voltageV === void 0 || !(voltageV > 0)) return [];
+      if (voltageV === void 0 || !(voltageV > 0) || this.peakV === 0 && voltageV < MIN_PACK_V) return [];
       const rawCurrentA = sample.values["battery.current_a"];
       const currentA = rawCurrentA !== void 0 && rawCurrentA >= 0 ? rawCurrentA : void 0;
+      const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
+      this.peakV = Math.max(this.peakV, this.smoothed.at(-1).voltageV);
+      const limits = this.limits();
       const findings = [];
       const voltageState = this.voltageLatch.update(
-        voltageV <= this.config.warningVoltageV,
+        voltageV <= limits.warningV,
         sample.timestampMs,
         this.config.activationDelayMs,
         this.config.recoveryDelayMs
       );
       if (voltageState.cleared) findings.push({ status: "cleared", key: "low-voltage" });
       if (voltageState.breaching) {
-        const critical = voltageV <= this.config.criticalVoltageV;
-        const threshold = critical ? this.config.criticalVoltageV : this.config.warningVoltageV;
+        const critical = voltageV <= limits.criticalV;
+        const threshold = critical ? limits.criticalV : limits.warningV;
         findings.push({
           status: "active",
           key: "low-voltage",
@@ -382,12 +427,11 @@
             value: voltageV,
             unit: "V",
             threshold,
-            description: `Battery voltage is at or below the configured ${critical ? "critical" : "warning"} limit`
+            description: limits.source
           }],
           suggestedAction: critical ? "Land immediately in the nearest safe area" : "Prepare to land and monitor battery voltage"
         });
       }
-      const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
       if (drop !== void 0) {
         const dropRate = drop.rateVPerSecond;
         const loadSag = drop.currentRiseA !== void 0 && drop.currentRiseA >= this.config.rapidDropCurrentRiseA;
@@ -417,11 +461,26 @@
       }
       return findings;
     }
-    reset() {
-      this.voltageLatch.reset();
-      this.dropLatch.reset();
-      this.recent.length = 0;
-      this.smoothed.length = 0;
+    /** The aircraft's own low-battery settings when known, otherwise an estimate from the cell count. */
+    limits() {
+      const { warningCellV, criticalCellV } = this.config;
+      const cells = PACK_CELLS.find((count) => this.peakV <= count * MAX_CELL_V) ?? Math.ceil(this.peakV / MAX_CELL_V);
+      const plausible = (limitV) => limitV !== void 0 && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V ? limitV : void 0;
+      const low = plausible(this.aircraftLowV);
+      const critical = plausible(this.aircraftCriticalV);
+      const ratio2 = criticalCellV / warningCellV;
+      if (low !== void 0 || critical !== void 0) {
+        return {
+          warningV: low ?? roundV(critical / ratio2),
+          criticalV: critical ?? roundV(low * ratio2),
+          source: "Limit set on the aircraft (BATT_LOW_VOLT, BATT_CRT_VOLT)"
+        };
+      }
+      return {
+        warningV: roundV(cells * warningCellV),
+        criticalV: roundV(cells * criticalCellV),
+        source: `Limit estimated for a ${cells}-cell battery. Load the aircraft parameters to use its own limit`
+      };
     }
     /**
      * Drop rate of the smoothed voltage over the drop window, and how much the
@@ -451,6 +510,9 @@
       };
     }
   };
+  function roundV(value) {
+    return Number(value.toFixed(2));
+  }
 
   // apps/live-viewer/src/analysis/detectors/gps-detector.ts
   var GpsFaultDetector = class {
@@ -1906,8 +1968,11 @@
           else if (key === "Q_FRAME_CLASS") this.frame.vtolFrameClass = parameterValue;
           else if (key === "Q_FRAME_TYPE") this.frame.vtolFrameType = parameterValue;
           else if (key === "Q_ENABLE") this.quadPlane = parameterValue === 1;
+          else Object.assign(values, batteryLimitValues(key, parameterValue));
         }
       } else if (name === "BAT" || name === "CURR") {
+        const index = Number(record.instance ?? numberValue(record, "Instance", "Inst") ?? 0);
+        if (index > 0) values["battery.index"] = index;
         put(values, units, "battery.voltage_v", numberValue(record, "Volt", "Voltage"), "V");
         put(values, units, "battery.current_a", numberValue(record, "Curr", "Current"), "A");
         put(values, units, "battery.temperature_c", numberValue(record, "Temp"), "\xB0C");
