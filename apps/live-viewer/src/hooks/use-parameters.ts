@@ -22,7 +22,7 @@ export interface MetadataStatus {
 
 // Module-level state — persists across tab switches (component mount/unmount cycles)
 const [paramState, setParamState] = createSignal<ParameterStateSnapshot>({
-  params: {}, totalCount: 0, receivedCount: 0, fetchStatus: 'idle', error: null,
+  systemId: null, params: {}, totalCount: 0, receivedCount: 0, fetchStatus: 'idle', error: null,
 });
 const [metadata, setMetadata] = createSignal<Map<string, ParamDef> | null>(null);
 const [lastSetResult, setLastSetResult] = createSignal<ParamSetResult | null>(null);
@@ -111,7 +111,7 @@ function ensureBridge(bridge: ReturnType<typeof useWorkerBridge>) {
 }
 
 function resetParamState() {
-  setParamState({ params: {}, totalCount: 0, receivedCount: 0, fetchStatus: 'idle', error: null });
+  setParamState({ systemId: null, params: {}, totalCount: 0, receivedCount: 0, fetchStatus: 'idle', error: null });
 }
 
 // Metadata lookup (flat map by name) — now just returns the parsed Map directly
@@ -131,8 +131,9 @@ function requestAll() {
   bridgeRef?.requestAllParams();
 }
 
-function setParam(paramId: string, value: number) {
-  bridgeRef?.setParam(paramId, value);
+/** Refused by the worker when `systemId` is no longer the drone on the link. */
+function setParam(paramId: string, value: number, systemId = paramState().systemId) {
+  bridgeRef?.setParam(paramId, value, systemId);
 }
 
 async function loadMetadataFromUrl(url: string) {

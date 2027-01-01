@@ -68,9 +68,11 @@ export default function ParametersView() {
   async function saveAllPending() {
     const edits = Array.from(pendingEdits().entries());
     if (edits.length === 0) return;
+    const drone = paramState().systemId;
     setIsSavingAll(true);
     for (const [paramId, value] of edits) {
-      setParam(paramId, value);
+      if (paramState().systemId !== drone) break;
+      setParam(paramId, value, drone);
       // Wait for this param's result before sending next (with 5s timeout)
       await new Promise<void>(resolve => {
         let disposeRoot: (() => void) | undefined;

@@ -33,6 +33,8 @@ const MAX_SET_RETRIES = 3;
 const STATE_EMIT_THROTTLE_MS = 100;
 
 interface PendingSet {
+  /** Retries go to the drone the change was made for, never to a newer one. */
+  vehicle: { systemId: number; componentId: number };
   paramId: string;
   requestedValue: number;
   retries: number;
@@ -129,8 +131,17 @@ export class ParameterManager {
     this.scheduleStateEmit();
   }
 
-  /** Set a parameter value on the vehicle. */
-  setValue(paramId: string, value: number): void {
+  /** Ends a change that is still waiting for its answer. */
+  cancelSet(error: string): void {
+    if (!this.pendingSet) return;
+    const { paramId, requestedValue, timer } = this.pendingSet;
+    clearTimeout(timer);
+    this.pendingSet = null;
+    this.setResultEmitter.emit({ paramId, success: false, requestedValue, actualValue: 0, error });
+  }
+
+  /** Set a parameter value, only if `systemId` (when given) is still the drone on the link. */
+  setValue(paramId: string, value: number, systemId?: number | null): void {
     if (this.pendingSet) {
       this.setResultEmitter.emit({
         paramId,
@@ -143,6 +154,12 @@ export class ParameterManager {
     }
 
     const vehicle = this.getVehicleId();
+    if (systemId !== undefined && systemId !== vehicle.systemId) {
+      this.setResultEmitter.emit({
+        paramId, success: false, requestedValue: value, actualValue: 0, error: 'The drone on this link changed. Nothing was sent.',
+      });
+      return;
+    }
     const cached = this.params.get(paramId);
     const paramType = cached?.paramType ?? MAV_PARAM_TYPE_REAL32;
 
@@ -155,6 +172,7 @@ export class ParameterManager {
     });
 
     this.pendingSet = {
+      vehicle: { systemId: vehicle.systemId, componentId: vehicle.componentId },
       paramId,
       requestedValue: value,
       retries: 0,
@@ -169,6 +187,7 @@ export class ParameterManager {
       params[key] = val;
     }
     return {
+      systemId: this.getVehicleId().systemId,
       params,
       totalCount: this.totalCount,
       receivedCount: this.receivedIndices.size,
@@ -313,7 +332,7 @@ export class ParameterManager {
     }
 
     // Retry
-    const vehicle = this.getVehicleId();
+    const { vehicle } = this.pendingSet;
     const cached = this.params.get(this.pendingSet.paramId);
     const paramType = cached?.paramType ?? MAV_PARAM_TYPE_REAL32;
 

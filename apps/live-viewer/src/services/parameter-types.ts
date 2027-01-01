@@ -14,6 +14,8 @@ export interface ParameterValue {
 export type ParamFetchStatus = 'idle' | 'fetching' | 'done' | 'error';
 
 export interface ParameterStateSnapshot {
+  /** The drone these parameters belong to. */
+  systemId: number | null;
   params: Record<string, ParameterValue>;
   totalCount: number;
   receivedCount: number;

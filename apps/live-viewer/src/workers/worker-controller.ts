@@ -156,15 +156,15 @@ export class WorkerController {
   private sendSequence = 0;
   private readonly vehicle = new VehicleLock(
     (target, previous) => {
-      const requested = this.paramManager?.isRequested === true;
       if (previous && previous.systemId !== target.systemId) {
+        this.paramManager?.cancelSet('The drone on this link changed. Nothing more was sent.');
         this.telemetryNormalizer.reset();
         this.faultEngine.reset();
         this.postEvent({ type: 'faultReset' });
         this.postLinkNote(`Now showing drone ${target.systemId}. Drone ${previous.systemId} stopped sending.`);
       }
       // Parameters asked for before the first heartbeat, or read from the previous drone.
-      if (requested) this.paramManager?.requestAll();
+      if (this.paramManager?.isRequested) this.paramManager.requestAll();
     },
     (systemId, target) => this.postLinkNote(
       `Drone ${systemId} is also on this link. Showing only drone ${target.systemId}.`,
@@ -550,7 +550,7 @@ export class WorkerController {
       }
 
       case 'paramSet': {
-        this.paramManager?.setValue(msg.paramId, msg.value);
+        this.paramManager?.setValue(msg.paramId, msg.value, msg.systemId);
         break;
       }
 

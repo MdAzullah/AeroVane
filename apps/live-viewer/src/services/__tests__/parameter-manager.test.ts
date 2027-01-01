@@ -249,4 +249,20 @@ describe('ParameterManager', () => {
     expect(snapshot.fetchStatus).toBe('error');
     expect(snapshot.error).toContain('Missing');
   });
+
+  it('never sends a change to another drone than the one it was made for', () => {
+    const results: ParamSetResult[] = [];
+    manager.onSetResult(result => results.push(result));
+
+    manager.setValue('PARAM_A', 5, 1);
+    getVehicleId.mockReturnValue({ systemId: 2, componentId: 1 });
+    vi.advanceTimersByTime(1000);
+    expect(sendFrame.mock.calls.map(([, values]) => values.target_system)).toEqual([1, 1]);
+
+    manager.cancelSet('changed');
+    manager.setValue('PARAM_B', 6, 1);
+    vi.advanceTimersByTime(5000);
+    expect(sendFrame).toHaveBeenCalledTimes(2);
+    expect(results.map(result => [result.paramId, result.success])).toEqual([['PARAM_A', false], ['PARAM_B', false]]);
+  });
 });
