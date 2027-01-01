@@ -6,6 +6,7 @@
  *   tcp  this computer connects to the vehicle.
  * In udp and tcp mode a second copy goes to a local port a GCS can listen on.
  */
+import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { createBridge } from './mavlink-bridge.mjs';
 
@@ -24,7 +25,12 @@ export function validateLink({ mode, host, port, lan } = {}) {
   if (mode === 'gcs') return { mode, lan: lan === true };
   if (mode !== 'udp' && mode !== 'tcp') fail('mode must be gcs, udp or tcp');
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail('Port must be a number from 1 to 65535.');
-  if (mode === 'udp') return { mode, port };
+  if (mode === 'udp') {
+    // QGroundControl may forward here as well; with the shared copy that would send the data round in circles.
+    if (port === GCS_PORT) fail(`Port ${GCS_PORT} is for copies from a GCS. Choose "With my GCS", or use another port.`);
+    if (host !== undefined && !isIPv4(host)) fail('Enter the drone\'s IP address, for example 192.168.1.10, or leave it empty.');
+    return { mode, port, host };
+  }
   if (typeof host !== 'string' || !/^[a-z0-9.-]{1,253}$/i.test(host)) fail('Enter the drone\'s IP address or host name.');
   return { mode, host, port };
 }
@@ -38,15 +44,19 @@ export function createTelemetryLink({ gcsPort = GCS_PORT } = {}) {
   let bridge;
   let lastData = 0;
   let error = null;
+  let other = null;
 
   function configure(next) {
     config = validateLink(next);
     bridge?.close();
     lastData = 0;
     error = null;
+    other = null;
     bridge = createBridge({
       watchOnly: config.mode === 'gcs',
       onePeer: true,
+      peerHost: config.mode === 'udp' ? config.host : undefined,
+      onIgnored: address => { other = { address, at: Date.now() }; },
       // 0xFE and 0xFD start a MAVLink 1 or 2 frame; other traffic is not a vehicle.
       onData: data => { if (data.includes(0xfd) || data.includes(0xfe)) { lastData = Date.now(); error = null; } },
       onError: message => { error = message; console.error(message); },
@@ -66,6 +76,7 @@ export function createTelemetryLink({ gcsPort = GCS_PORT } = {}) {
       sharePort: config.mode === 'gcs' ? null : sharePort(config.port),
       watchOnly: config.mode === 'gcs',
       receiving: Date.now() - lastData < RECEIVING_MS,
+      otherSender: other && Date.now() - other.at < RECEIVING_MS ? other.address : null,
       error,
     };
   }

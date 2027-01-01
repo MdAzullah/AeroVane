@@ -21,10 +21,10 @@ const MUTED = { color: 'var(--text-secondary)' };
 
 export default function ConnectPanel(props: ConnectPanelProps) {
   const link = () => appState.linkStatus;
-  const [tab, setTab] = createSignal<(typeof TABS)[number]['id']>(link()?.mode === 'gcs' ? 'gcs' : 'network');
+  const [tab, setTab] = createSignal<(typeof TABS)[number]['id']>(appState.linkUsb ? 'usb' : link()?.mode === 'gcs' ? 'gcs' : 'network');
   const initial = link();
   const [protocol, setProtocol] = createSignal<'udp' | 'tcp'>(initial?.mode === 'tcp' ? 'tcp' : 'udp');
-  const [host, setHost] = createSignal(initial?.mode === 'tcp' ? initial.host : '');
+  const [host, setHost] = createSignal(initial && initial.mode !== 'gcs' ? initial.host ?? '' : '');
   const [port, setPort] = createSignal(initial && initial.mode !== 'gcs' ? initial.port : 14550);
   const [formError, setFormError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal(false);
@@ -49,7 +49,14 @@ export default function ConnectPanel(props: ConnectPanelProps) {
 
   function chooseTab(id: (typeof TABS)[number]['id']) {
     setTab(id);
-    if (id === 'gcs' && link()?.mode !== 'gcs') void apply({ mode: 'gcs', lan: false });
+    if (id === 'gcs' && (link()?.mode !== 'gcs' || appState.linkUsb)) void apply({ mode: 'gcs', lan: false });
+  }
+
+  function resume() {
+    const status = link();
+    if (status?.mode === 'gcs') void apply({ mode: 'gcs', lan: status.lan });
+    else if (status?.mode === 'udp') void apply({ mode: 'udp', port: status.port, host: status.host });
+    else if (status) void apply({ mode: 'tcp', port: status.port, host: status.host });
   }
 
   async function copyAddress() {
@@ -77,9 +84,16 @@ export default function ConnectPanel(props: ConnectPanelProps) {
       {state().text}
     </p>
   );
+  const OtherSender = () => (
+    <Show when={link()?.otherSender}>
+      <p class="text-sm" role="status" style={{ color: 'var(--accent-yellow)' }}>
+        {link()?.otherSender} also sends data here. AeroVane ignores it.
+      </p>
+    </Show>
+  );
   const Resume = () => (
     <Show when={appState.linkPaused}>
-      <button class="ui-button primary" onClick={() => { props.onDisconnect(); setAppState('linkPaused', false); }}>Show this data</button>
+      <button class="ui-button primary" onClick={resume}>Show this data</button>
     </Show>
   );
 
@@ -139,6 +153,7 @@ export default function ConnectPanel(props: ConnectPanelProps) {
               My GCS runs on another computer in this network
             </label>
             <StatusLine />
+            <OtherSender />
             <p class="text-xs" style={MUTED}>Watch only: AeroVane sends nothing to the drone. Your GCS stays in control.</p>
             <Resume />
           </Show>
@@ -155,7 +170,7 @@ export default function ConnectPanel(props: ConnectPanelProps) {
               class="flex flex-wrap items-end gap-2"
               onSubmit={event => {
                 event.preventDefault();
-                void apply(protocol() === 'udp' ? { mode: 'udp', port: port() } : { mode: 'tcp', host: host().trim(), port: port() });
+                void apply(protocol() === 'udp' ? { mode: 'udp', port: port(), host: host().trim() || undefined } : { mode: 'tcp', host: host().trim(), port: port() });
               }}
             >
               <label class="text-xs font-medium" style={MUTED}>
@@ -165,12 +180,10 @@ export default function ConnectPanel(props: ConnectPanelProps) {
                   <option value="tcp">TCP</option>
                 </select>
               </label>
-              <Show when={protocol() === 'tcp'}>
-                <label class="flex-1 text-xs font-medium" style={MUTED}>
-                  Drone address
-                  <input class="ui-field mt-1 block w-full font-mono" value={host()} placeholder="192.168.1.10" required onInput={event => setHost(event.currentTarget.value)} />
-                </label>
-              </Show>
+              <label class="flex-1 text-xs font-medium" style={MUTED}>
+                {protocol() === 'tcp' ? 'Drone address' : 'Drone address (optional)'}
+                <input class="ui-field mt-1 block w-full font-mono" value={host()} placeholder="192.168.1.10" required={protocol() === 'tcp'} onInput={event => setHost(event.currentTarget.value)} />
+              </label>
               <label class="text-xs font-medium" style={MUTED}>
                 Port
                 <input class="ui-field mt-1 block w-24 font-mono" type="number" min="1" max="65535" required value={port()} onInput={event => setPort(event.currentTarget.valueAsNumber)} />
@@ -179,7 +192,9 @@ export default function ConnectPanel(props: ConnectPanelProps) {
             </form>
             <Show when={link()?.sharePort}>
               <StatusLine />
+              <OtherSender />
               <p class="text-xs" style={MUTED}>
+                <Show when={link()?.mode === 'udp' && !link()?.otherSender}>Enter the drone's address to ignore every other device on the network. </Show>
                 A GCS on this computer can use the same drone: connect it to UDP port {link()?.sharePort}. Change parameters from one program only.
               </p>
               <Resume />

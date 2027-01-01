@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 // MAVLink frames are under 300 bytes; anything far larger is an attack or a bug.
 const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_BACKLOG_BYTES = 4 * 1024 * 1024;
 /** With onePeer, another sender may take over after this much silence (a rebooted vehicle can change port). */
 const PEER_SILENCE_MS = 5000;
 
@@ -42,9 +43,9 @@ function crcAccumulate(byte, crc) {
 }
 
 /** A MAVLink 1 HEARTBEAT from a simulated ArduPilot quadcopter, for tests and fakesource. */
-export function heartbeatFrame(sequence = 0) {
+export function heartbeatFrame(sequence = 0, systemId = 1) {
   const payload = Buffer.from([0, 0, 0, 0, 2, 3, 0, 3, 3]);
-  const header = Buffer.from([0xfe, payload.length, sequence & 0xff, 1, 1, 0]);
+  const header = Buffer.from([0xfe, payload.length, sequence & 0xff, systemId, 1, 0]);
   let crc = 0xffff;
   for (const byte of Buffer.concat([header.subarray(1), payload, Buffer.from([50])])) crc = crcAccumulate(byte, crc);
   return Buffer.concat([header, payload, Buffer.from([crc & 0xff, crc >> 8])]);
@@ -53,11 +54,12 @@ export function heartbeatFrame(sequence = 0) {
 /**
  * Routes MAVLink bytes between endpoints. With `watchOnly`, nothing a browser
  * sends reaches the vehicle. With `onePeer`, a udpserver listens to one sender
- * at a time, so nobody else on the network can take the vehicle's place. `onData` sees what arrives on the incoming side
+ * at a time (from `peerHost`, when given), so nobody else on the network can take
+ * the vehicle's place; `onIgnored` gets the address of anyone else. `onData` sees what arrives on the incoming side
  * (udpserver, tcpclient), not on the copies sent out to another GCS;
  * `onError` gets connection problems (default: the console).
  */
-export function createBridge({ allowedOrigins = new Set(), watchOnly = false, onePeer = false, onData, onError = message => console.error(message) } = {}) {
+export function createBridge({ allowedOrigins = new Set(), watchOnly = false, onePeer = false, peerHost, onIgnored, onData, onError = message => console.error(message) } = {}) {
   const outputs = new Set();
   const closers = new Set();
   let closed = false;
@@ -75,7 +77,8 @@ export function createBridge({ allowedOrigins = new Set(), watchOnly = false, on
     let fragments = [];
     let fragmentBytes = 0;
     const tooBig = () => { socket.end(websocketFrame(Buffer.from([0x03, 0xf1]), 8)); buffer = Buffer.alloc(0); };
-    const output = { send: data => socket.writable && socket.write(websocketFrame(data)) };
+    // A page that stopped reading (frozen tab) must not fill this computer's memory.
+    const output = { send: data => socket.writable && socket.writableLength < MAX_BACKLOG_BYTES && socket.write(websocketFrame(data)) };
     outputs.add(output);
     const destroy = () => socket.destroy();
     closers.add(destroy);
@@ -160,7 +163,11 @@ export function createBridge({ allowedOrigins = new Set(), watchOnly = false, on
       if (!sender.port) return; // Replying to port 0 would throw.
       if (onePeer) {
         const samePeer = remote?.address === sender.address && remote.port === sender.port;
-        if (!samePeer && (Date.now() - lastSeen < PEER_SILENCE_MS || (data[0] !== 0xfd && data[0] !== 0xfe))) return;
+        const isMavlink = data[0] === 0xfd || data[0] === 0xfe;
+        if ((peerHost && sender.address !== peerHost) || (!samePeer && (Date.now() - lastSeen < PEER_SILENCE_MS || !isMavlink))) {
+          if (isMavlink) onIgnored?.(sender.address);
+          return;
+        }
         lastSeen = Date.now();
       }
       remote = sender;

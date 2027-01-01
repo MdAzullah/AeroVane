@@ -100,7 +100,7 @@ test('a busy port is reported instead of crashing the server', async t => {
 });
 
 test('bad settings are refused and keep the link running', () => {
-  for (const bad of [{}, { mode: 'udp', port: 0 }, { mode: 'udp', port: '14550' }, { mode: 'tcp', port: 5760, host: 'a/b' }]) {
+  for (const bad of [{}, { mode: 'udp', port: 0 }, { mode: 'udp', port: '14550' }, { mode: 'udp', port: 14445 }, { mode: 'udp', port: 14550, host: 'drone' }, { mode: 'tcp', port: 5760, host: 'a/b' }]) {
     assert.throws(() => validateLink(bad), { status: 400 });
   }
   assert.deepEqual(validateLink({ mode: 'gcs', lan: 'yes' }), { mode: 'gcs', lan: false });
@@ -126,6 +126,13 @@ test('another sender cannot take the place of the vehicle', async t => {
   viewer.send(FRAME);
   assert.deepEqual((await command)[0], FRAME);
   assert.deepEqual([got.length, stolen], [1, 0]);
+  assert.equal(link.status().otherSender, '127.0.0.1');
+
+  link.configure({ mode: 'udp', port, host: '192.0.2.1' });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  vehicle.send(FRAME, port, '127.0.0.1');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(link.status().receiving, false);
   viewer.close();
 });
 

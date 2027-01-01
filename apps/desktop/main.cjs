@@ -165,6 +165,8 @@ function createWindow() {
       // Warnings must keep working while the GCS window is in front.
       backgroundThrottling: false,
       autoplayPolicy: 'no-user-gesture-required',
+      // The spell checker downloads dictionaries from Google; AeroVane contacts only the map services.
+      spellcheck: false,
     },
   });
   window.on('closed', () => { window = undefined; });

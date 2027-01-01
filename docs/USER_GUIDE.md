@@ -168,6 +168,14 @@ In the desktop app and with `npm start`, AeroVane waits for a copy of your GCS's
 - **USB without a GCS.** Choose **Connect → USB**. A USB drone can be used by one program at a time. On Linux your user must be in the `dialout` group: `sudo usermod -aG dialout $USER`, then log in again.
 - **Network drone without forwarding.** Choose **Connect → Network** and enter the drone's UDP port or TCP address. AeroVane keeps a second copy on the local UDP port it shows, where a GCS can connect. This link works both ways, and it stops when AeroVane closes.
 
+### How AeroVane stays out of the way
+
+- **USB ports.** AeroVane does not open any USB port until you choose **Connect → USB**, so your GCS can always take the drone. If you chose USB last time, AeroVane looks for that drone again at the next start; choose **With my GCS** to stop this.
+- **Own identity.** AeroVane uses MAVLink ID 255/42. GCS programs use 255/190, so the drone's file transfers to one are not taken by the other.
+- **Several drones on one link.** AeroVane shows one drone and talks only to that one. It names the others in the **Status** list, and moves on only when the first has been silent for 10 seconds. Give every drone its own ID (`SYSID_THISMAV` or `MAV_SYSID`); two drones with the same ID cannot be told apart.
+- **One sender per port.** Data from a second device on the same port is ignored, and **Connect** shows its address. In **Network**, enter the drone's IP address to accept only that one.
+- **Network safety.** UDP and TCP telemetry has no password, so use a direct connection only on a network you trust.
+
 ## Use Mission Planner and AeroVane together with the bridge
 
 This is the manual way, for setups the **Connect** button does not cover.

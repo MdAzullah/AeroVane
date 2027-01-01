@@ -48,6 +48,8 @@ export class MavlinkService {
     byteSource: IByteSource,
     tracker: GenericMessageTracker,
     timeseriesManager: TimeSeriesDataManager,
+    /** Messages it refuses are not shown or analysed (recordings keep the raw packets). */
+    private readonly accept: (msg: MavlinkMessage) => boolean = () => true,
   ) {
     this.parser = new MavlinkFrameParser(registry);
     this.decoder = new MavlinkMessageDecoder(registry);
@@ -75,7 +77,7 @@ export class MavlinkService {
       this.packetEmitter.emit(frame.rawPacket, nowUs);
 
       const msg = this.decoder.decode(frame);
-      if (!msg) return;
+      if (!msg || !this.accept(msg)) return;
 
       if (!CONTROL_PLANE_MESSAGES.has(msg.name)) {
         this.tracker.trackMessage(msg);

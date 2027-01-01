@@ -16,10 +16,16 @@ export function useTelemetryLink(): void {
       if (stopped) return;
       if (!status) return; // This server has no link; stop asking.
       const saved = appState.linkStatus ? null : rememberedLink();
-      const restore = saved && (saved.mode !== status.mode || (saved.mode === 'gcs' && saved.lan));
-      setAppState('linkStatus', restore ? await configureLink(saved).catch(() => status) : status);
+      if (saved?.mode === 'usb') {
+        setAppState({ linkUsb: true, linkPaused: true, linkStatus: status });
+      } else {
+        const restore = saved && (saved.mode !== status.mode || (saved.mode === 'gcs' && saved.lan));
+        setAppState('linkStatus', restore ? await configureLink(saved).catch(() => status) : status);
+      }
     } catch {
       // The local server is restarting; the next poll finds it again.
+    } finally {
+      setAppState('linkKnown', true);
     }
     if (!stopped) timer = setTimeout(() => void poll(), POLL_MS);
   }

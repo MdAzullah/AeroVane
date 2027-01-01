@@ -125,6 +125,7 @@ export {
   configureLink,
   fetchLinkStatus,
   linkStreamUrl,
+  rememberLink,
   rememberedLink,
   shouldJoinLink,
   type LinkConfig,

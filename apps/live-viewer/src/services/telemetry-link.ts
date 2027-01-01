@@ -8,8 +8,12 @@ import type { ConnectionStatus } from './worker-bridge';
 
 export type LinkConfig =
   | { mode: 'gcs'; lan: boolean }
-  | { mode: 'udp'; port: number }
+  /** Without a host, the first drone that sends is taken. */
+  | { mode: 'udp'; port: number; host?: string }
   | { mode: 'tcp'; host: string; port: number };
+
+/** What the user picked last in the Connect panel; USB is handled by the browser, not the server. */
+export type LinkChoice = LinkConfig | { mode: 'usb' };
 
 export type LinkStatus = LinkConfig & {
   /** Where a GCS must forward to; null for a direct connection. */
@@ -19,6 +23,8 @@ export type LinkStatus = LinkConfig & {
   /** The server drops everything sent to the vehicle. */
   watchOnly: boolean;
   receiving: boolean;
+  /** Address of another sender on the same port; its data is ignored. */
+  otherSender: string | null;
   error: string | null;
 };
 
@@ -40,14 +46,18 @@ export async function configureLink(config: LinkConfig): Promise<LinkStatus> {
   });
   const body = await response.json() as LinkStatus & { error: string | null };
   if (!response.ok) throw new Error(body.error ?? 'Could not change the connection.');
-  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch { /* Remembering the choice is optional. */ }
+  rememberLink(config);
   return body;
 }
 
+export function rememberLink(choice: LinkChoice): void {
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(choice)); } catch { /* Remembering the choice is optional. */ }
+}
+
 /** The choice from last time; the server itself always starts waiting for a GCS. */
-export function rememberedLink(): LinkConfig | null {
+export function rememberedLink(): LinkChoice | null {
   try {
-    return JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null') as LinkConfig | null;
+    return JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null') as LinkChoice | null;
   } catch {
     return null;
   }

@@ -6,8 +6,8 @@
  * log playback is active.
  */
 
-import { createEffect, onCleanup } from 'solid-js';
-import { appState } from '../store';
+import { createEffect, createMemo, onCleanup } from 'solid-js';
+import { appState, maySearchUsb } from '../store';
 import { useSerialSessionController, getSerialBackend, type AeroVaneSettings } from '../services';
 import type { Accessor, Setter } from 'solid-js';
 
@@ -17,6 +17,8 @@ export function useAutoConnect(
   _setLoadedSettings: Setter<AeroVaneSettings>,
 ): void {
   const serialController = useSerialSessionController();
+
+  const searchUsb = createMemo(() => appState.autoConnect && maySearchUsb());
 
   createEffect(() => {
     if (!appState.isReady || !settingsReady()) return;
@@ -33,7 +35,7 @@ export function useAutoConnect(
       : null;
 
     const autoConnectOptions = {
-      enabled: appState.autoConnect,
+      enabled: searchUsb(),
       autoBaud: appState.autoDetectBaud,
       manualBaudRate: appState.baudRate,
       lastPortIdentity,

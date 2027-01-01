@@ -111,7 +111,7 @@ describe('Toolbar', () => {
   });
 
   it('offers one Connect button when the local server has a telemetry link', () => {
-    setAppState('linkStatus', { mode: 'gcs', lan: false, address: '127.0.0.1:14445', sharePort: null, watchOnly: true, receiving: false, error: null });
+    setAppState('linkStatus', { mode: 'gcs', lan: false, address: '127.0.0.1:14445', sharePort: null, watchOnly: true, receiving: false, otherSender: null, error: null });
 
     const dispose = render(() => <Toolbar onSelectTab={() => {}} />, document.body);
     const connect = [...document.querySelectorAll('button')].filter(button => button.textContent?.includes('Connect'));

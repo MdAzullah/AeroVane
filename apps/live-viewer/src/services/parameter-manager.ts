@@ -105,6 +105,11 @@ export class ParameterManager {
     this.scheduleStateEmit();
   }
 
+  /** True once parameters were asked for on this connection. */
+  get isRequested(): boolean {
+    return this.fetchStatus !== 'idle';
+  }
+
   /** Request all parameters from the vehicle. */
   requestAll(): void {
     this.params.clear();

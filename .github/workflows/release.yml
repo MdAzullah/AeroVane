@@ -1,10 +1,12 @@
 name: Desktop app
 
 # A version tag (v1.1.0) builds the installers and puts them in a draft release.
-# Pull requests that touch the app build and test it without releasing.
+# Pull requests and the app's own branch build and test it without releasing;
+# the installers are then under Actions, in the run's artifacts.
 on:
   push:
     tags: ['v*']
+    branches: ['feat/desktop-app']
   pull_request:
     paths: ['apps/desktop/**', 'scripts/*.mjs', '.github/workflows/release.yml']
   workflow_dispatch:

@@ -1,6 +1,6 @@
 import { createSignal, lazy, Show, Suspense } from 'solid-js';
 import { appState, setAppState } from '../store';
-import { useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
+import { rememberLink, useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
 import { STATUS_COLORS } from '../models';
 import InstallPrompt from './InstallPrompt';
 import ConnectPanel from './ConnectPanel';
@@ -56,6 +56,7 @@ export default function Toolbar(props: ToolbarProps) {
   function handleDisconnectAll() {
     setAppState('linkPaused', true);
     setAppState('linkJoined', false);
+    setAppState('linkUsb', false);
     setAppState('websocketAutoReconnect', false);
     handleDisconnectSerial();
   }
@@ -67,6 +68,8 @@ export default function Toolbar(props: ToolbarProps) {
       autoDetectBaud: appState.autoDetectBaud,
       lastBaudRate: appState.lastSuccessfulBaudRate,
     });
+    setAppState('linkUsb', true);
+    rememberLink({ mode: 'usb' });
   }
 
   async function handleGrantAccess() {

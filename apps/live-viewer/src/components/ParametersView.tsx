@@ -91,6 +91,9 @@ export default function ParametersView() {
     setIsSavingAll(false);
   }
 
+  // A new read can mean another drone; unsaved edits must never reach it.
+  createEffect(() => { if (paramState().fetchStatus === 'fetching') setPendingEdits(new Map()); });
+
   const isConnected = () => !isWatchOnly() && (appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data');
   const state = () => paramState();
 
