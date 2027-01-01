@@ -344,14 +344,13 @@ attitude-tracking rule (which caught 2/2 control-surface failures on validation)
 ```bash
 python3 ml/acquisition/px4_review_logs.py download ml/manifests/px4_review_normal_v1.json data/raw/px4-review
 python3 ml/pipeline/prepare_flights.py          # flight list, labels, splits, ULog → JSONL
-npm run ml:extract -- --out-dir data/interim/v2/windows --list data/interim/v2/flights.tsv
+npm run ml:extract -- --out-dir data/interim/v3/windows --list data/interim/v3/flights.tsv
 python3 ml/pipeline/build_dataset.py            # windows + labels → dataset.npz (dedupes)
-python3 ml/pipeline/eda.py                      # Phase 3 report; fails on leakage/duplicates
-python3 ml/pipeline/train.py                    # Phase 4 models → ml/models/v2/
-python3 ml/pipeline/evaluate.py --split validation
-python3 ml/pipeline/evaluate.py --split test --out ml/models/v2/test-report.json   # once
-python3 ml/pipeline/release.py ml/models/v2/test-report.json
-python3 ml/pipeline/export_parity_fixture.py    # then run the app tests
+python3 ml/pipeline/eda.py                      # data report; fails on leakage/duplicates
+python3 ml/pipeline/experiment.py compare --family multicopter   # old trees, new trees, CNN, ensemble
+python3 ml/pipeline/experiment.py compare --family fixed_wing
+python3 ml/pipeline/experiment.py train --family multicopter     # once the comparison is settled
+python3 ml/pipeline/experiment.py test --family multicopter      # the locked flights: once
 ```
 
 Everything is seeded (`SEED = 20261030`) and splits are hashes of group IDs,

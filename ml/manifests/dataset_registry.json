@@ -91,6 +91,79 @@
       "citation": "https://zenodo.org/records/22671839", "provenance": "Zenodo record 22671839; flight01.zip md5 bacd1f0afe2211212c1bceb30815d852, flight02.zip md5 187dd906591293c961b80594b7498d99, plus the record's SHA256SUMS.txt.",
       "vehicle_families": ["vtol_hybrid"], "allowed_uses": ["parser_testing", "evaluation"],
       "checks": { "license": true, "provenance": true, "privacy": true, "integrity": true, "schema": true, "duplicates": true }
+    },
+    {
+      "id": "uav-sead-batches-031-034",
+      "name": "UAV-SEAD labelled batches 031-034",
+      "decision": "approved",
+      "decision_reason": "Approved 2027-01-01 for the 20 payloads pinned by the four batch inventories (SHA-256 per file). Five flights share a collection group with reviewed v1 and follow that group; the other 15 are the locked final check and are never trained on.",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "reference": "https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset",
+        "commercial_use": "allowed"
+      },
+      "license_audit": {
+        "reviewed_at": "2027-01-01",
+        "evidence": [
+          "https://huggingface.co/datasets/aykutkabaoglu/uav-flight-anomaly-dataset",
+          "https://creativecommons.org/licenses/by/4.0/legalcode.txt"
+        ],
+        "finding": "Same source, revision and CC BY 4.0 license as uav-sead-reviewed-v1."
+      },
+      "citation": "https://arxiv.org/abs/2602.13900",
+      "provenance": "20 hash-pinned flights of aykutkabaoglu/uav-flight-anomaly-dataset at revision 774a336a1d1d06b248927a35c2ea1f6869e9e1a4; see ml/manifests/uav-sead-774a336a-batch-03*-inventory.json.",
+      "vehicle_families": [
+        "multicopter"
+      ],
+      "allowed_uses": [
+        "parser_testing",
+        "training",
+        "evaluation"
+      ],
+      "checks": {
+        "license": true,
+        "provenance": true,
+        "privacy": true,
+        "integrity": true,
+        "schema": true,
+        "duplicates": true
+      }
+    },
+    {
+      "id": "own-fleet",
+      "name": "Project owner's own flight logs",
+      "decision": "approved",
+      "decision_reason": "Approved 2027-01-01 by the project owner, who owns the aircraft and the logs, for evaluation only. Files stay local and are never committed or uploaded.",
+      "license": {
+        "spdx": null,
+        "reference": null,
+        "commercial_use": "allowed"
+      },
+      "license_audit": {
+        "reviewed_at": "2027-01-01",
+        "evidence": [
+          "owner statement"
+        ],
+        "finding": "The owner permits use in this project. No locations, serial numbers, file names or flight times are recorded in Git."
+      },
+      "citation": "Private; not published.",
+      "provenance": "Logs recorded by the project owner's aircraft; kept in the Git-ignored data/ folder.",
+      "vehicle_families": [
+        "multicopter",
+        "vtol_hybrid"
+      ],
+      "allowed_uses": [
+        "parser_testing",
+        "evaluation"
+      ],
+      "checks": {
+        "license": true,
+        "provenance": true,
+        "privacy": true,
+        "integrity": true,
+        "schema": true,
+        "duplicates": true
+      }
     }
   ]
 }

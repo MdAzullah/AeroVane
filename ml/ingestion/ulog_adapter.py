@@ -59,6 +59,16 @@ TOPIC_SIGNALS: dict[str, dict[str, tuple[str, str, float]]] = {
         "vy": ("velocity.east_mps", "m/s", 1.0),
         "vz": ("velocity.down_mps", "m/s", 1.0),
     },
+    "vehicle_local_position_setpoint": {
+        "x": ("position.target_north_m", "m", 1.0),
+        "y": ("position.target_east_m", "m", 1.0),
+        "z": ("position.target_down_m", "m", 1.0),
+    },
+    "vehicle_rates_setpoint": {
+        "roll": ("attitude.target_rollspeed_rad_per_s", "rad/s", 1.0),
+        "pitch": ("attitude.target_pitchspeed_rad_per_s", "rad/s", 1.0),
+        "yaw": ("attitude.target_yawspeed_rad_per_s", "rad/s", 1.0),
+    },
     "vehicle_status": {
         "arming_state": ("flight.arming_state", "enum", 1.0),
         "nav_state": ("flight.nav_state", "enum", 1.0),

@@ -31,7 +31,7 @@ from eda import load
 from train import STRIDE_MS, alerts, previous_window
 
 ROOT = Path(__file__).resolve().parents[2]
-V2 = ROOT / "data" / "interim" / "v2"
+WORK = ROOT / "data" / "interim" / "v3"
 GATE = {"recall": 0.80, "false_warning": 0.05, "ece": 0.05, "median_ttw_s": 5.0}
 
 
@@ -81,7 +81,7 @@ def wilson(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
 def rule_onsets(flight_ids: set[str]) -> dict[str, list[float]]:
     onsets: dict[str, list[float]] = defaultdict(list)
     for flight in flight_ids:
-        path = V2 / "windows" / f"{flight}.rules.jsonl"
+        path = WORK / "windows" / f"{flight}.rules.jsonl"
         if path.exists():
             onsets[flight] = [json.loads(line)["startedAtMs"] for line in path.read_text().splitlines() if line.strip()]
     return onsets
@@ -176,8 +176,8 @@ def evaluate(split: str) -> dict[str, Any]:
     d = load()
     report: dict[str, Any] = {"split": split, "gate": GATE, "families": {}}
     for family in ("multicopter", "fixed_wing", "vtol_hybrid"):
-        model = json.loads((ROOT / "ml" / "models" / "v2" / f"{family}.json").read_text())
-        scores = np.load(V2 / f"scores-{family}.npz")
+        model = json.loads((ROOT / "ml" / "models" / "v3" / f"{family}.json").read_text())
+        scores = np.load(WORK / f"scores-{family}.npz")
         rows = (d["family"] == family) & (d["split"] == split)
         anomaly_alert = alerts(np.nan_to_num(scores["anomaly"], nan=-1), previous_window(d["flight_id"], d["end_ms"]), model["normal_model"]["threshold"]) & rows
         started = rule_windows(d, rows)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the v2 flight list: one row per flight with source, family, split and labels.
 
-Outputs (under data/interim/v2/):
+Outputs (under data/interim/v3/):
   flights.json  full metadata, including label segments, for build_dataset.py
   flights.tsv   "<flight_id>\\t<path>" for `npm run ml:extract`
   jsonl/        canonical samples for every ULog (PX4 has no parser in the app)
@@ -24,10 +24,15 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "interim" / "v2"
+OUT = ROOT / "data" / "interim" / "v3"
 sys.path.insert(0, str(ROOT / "ml" / "ingestion"))
 
+OWN_FLEET = ROOT / "data" / "realdronelogs"
 ULOG_RATE_HZ = 10.0
+# Labelled flights no v2/v3 model has seen: the final check, scored once.
+UAV_SEAD_LOCKED_BATCHES = ("031", "032", "033", "034")
+# SHA-256 prefix -> why the owner should look at the flight first.
+OWN_FLEET_NEEDS_REVIEW = {"88d1b6c642": "autopilot reported thrust loss (ERR 25/1) at the end of the flight"}
 # UAV-SEAD source classes -> project taxonomy fault families.
 UAV_SEAD_FAMILIES = {
     "External Position": "navigation_state_estimation",
@@ -85,8 +90,17 @@ def uav_sead() -> list[dict[str, Any]]:
     # labels pin each flight by SHA-256, so locate files by content hash.
     by_hash = {hashlib.sha256(path.read_bytes()).hexdigest(): path
                for path in (RAW / "uav-sead").rglob("*.ulg")}
-    labels = {r["flight_id"]: r for r in json.loads((ROOT / "ml/manifests/uav-sead-reviewed-v1-labels.json").read_text())["records"]}
-    splits = json.loads((ROOT / "ml/manifests/uav-sead-reviewed-v1-splits.json").read_text())["records"]
+    manifests = ROOT / "ml" / "manifests"
+    def read(name: str) -> list[dict[str, Any]]:
+        return json.loads((manifests / f"{name}.json").read_text())["records"]
+    labels = {r["flight_id"]: r for r in read("uav-sead-reviewed-v1-labels")}
+    splits = read("uav-sead-reviewed-v1-splits")
+    known_groups = {r["group_id"]: r["split"] for r in splits}
+    for batch in UAV_SEAD_LOCKED_BATCHES:
+        labels |= {r["flight_id"]: r for r in read(f"uav-sead-774a336a-batch-{batch}-labels")}
+        # A flight from a collection session we already use follows that session; the rest stay unseen.
+        splits += [{**r, "split": known_groups.get(r["group_id"], "locked")}
+                   for r in read(f"uav-sead-774a336a-batch-{batch}-groups")]
     flights = []
     for record in splits:
         label = labels.get(record["flight_id"])
@@ -100,6 +114,24 @@ def uav_sead() -> list[dict[str, Any]]:
             "raw_path": str(path), "group": record["group_id"], "split": record["split"],
             "label": "normal" if label["window_label"] == "normal" else "anomalous",
             "label_provenance": "expert_review", "fault_ranges": ranges,
+        })
+    return flights
+
+
+def own_fleet() -> list[dict[str, Any]]:
+    """The owner's private logs: never trained on, only used to count false warnings on real aircraft."""
+    flights = []
+    for path in sorted([*OWN_FLEET.glob("*.bin"), *OWN_FLEET.glob("*.BIN")]):
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        # shortcut: every ArduPlane aircraft in this fleet is a VTOL; read Q_ENABLE when a plain fixed-wing joins.
+        family = "multicopter" if b"ArduCopter V" in data else "vtol_hybrid"
+        flights.append({
+            "flight_id": f"own-{digest[:10]}", "source": "own-fleet", "family": family, "raw_path": str(path),
+            "group": f"own-fleet-{family}", "split": "locked",
+            # A flight that may hold a real fault must not count as normal: its windows become "unknown".
+            "label": "anomalous" if digest[:10] in OWN_FLEET_NEEDS_REVIEW else "normal",
+            "label_provenance": "owner_assumed_normal",
         })
     return flights
 
@@ -220,7 +252,7 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=8)
     args = parser.parse_args()
     (OUT / "jsonl").mkdir(parents=True, exist_ok=True)
-    flights = px4_review() + uav_sead() + alfa() + pinpoint()
+    flights = px4_review() + uav_sead() + alfa() + pinpoint() + own_fleet()
     jobs = []
     for flight in flights:
         if flight["raw_path"].endswith(".ulg"):

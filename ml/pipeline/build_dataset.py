@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Join extracted feature windows with flight labels into one training table.
 
-Input:  data/interim/v2/flights.json and windows/<flight_id>.windows.csv
-Output: data/interim/v2/dataset.npz with
+Input:  data/interim/v3/flights.json and windows/<flight_id>.windows.csv
+Output: data/interim/v3/dataset.npz with
   X                float32 [windows, features], NaN = missing
   feature_names    feature column names (from the TypeScript extractor)
   meta columns     flight_id, source, family, split, group, end_ms, label,
@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-V2 = ROOT / "data" / "interim" / "v2"
+WORK = ROOT / "data" / "interim" / "v3"
 WINDOW_MS = 5_000
 # A window is labelled with a fault only when at least half of it is after onset.
 FAULT_MIN_OVERLAP_MS = WINDOW_MS // 2
@@ -71,7 +71,7 @@ def label_window(flight: dict[str, Any], end_ms: float) -> tuple[str, str | None
 
 
 def main() -> int:
-    flights = json.loads((V2 / "flights.json").read_text())
+    flights = json.loads((WORK / "flights.json").read_text())
     features: list[list[float]] = []
     meta: dict[str, list[Any]] = {key: [] for key in (
         "flight_id", "source", "family", "split", "group", "end_ms", "label", "fault_family", "fault", "seconds_after_onset")}
@@ -79,7 +79,7 @@ def main() -> int:
     missing = 0
     seen: dict[str, str] = {}
     for flight in flights:
-        path = V2 / "windows" / f"{flight['flight_id']}.windows.csv"
+        path = WORK / "windows" / f"{flight['flight_id']}.windows.csv"
         if not path.exists():
             missing += 1
             continue
@@ -109,7 +109,7 @@ def main() -> int:
     if names is None:
         raise SystemExit("no windows found; run `npm run ml:extract` first")
     np.savez_compressed(
-        V2 / "dataset.npz", X=np.asarray(features, dtype=np.float32), feature_names=np.asarray(names),
+        WORK / "dataset.npz", X=np.asarray(features, dtype=np.float32), feature_names=np.asarray(names),
         **{key: np.asarray(values) for key, values in meta.items()})
     counts = Counter(zip(meta["source"], meta["label"], meta["fault"]))
     print(f"{len(features)} flying windows from {len(flights) - missing} flights ({missing} without windows)")

@@ -48,6 +48,19 @@ export const FEATURE_LABELS: Readonly<Record<FeatureName, { label: string; unit?
   actuator_max_mean: { label: 'Highest output', unit: 'us' },
   actuator_saturation_frac: { label: 'Outputs at their limit', unit: 'ratio' },
   actuator_std_max: { label: 'Output activity', unit: 'us' },
+  rate_error_abs_mean: { label: 'Rotation-rate error', unit: 'rad/s' },
+  rate_error_abs_max: { label: 'Peak rotation-rate error', unit: 'rad/s' },
+  ekf_velocity_ratio_max: { label: 'EKF velocity check', unit: 'ratio' },
+  ekf_position_ratio_max: { label: 'EKF position check', unit: 'ratio' },
+  ekf_height_ratio_max: { label: 'EKF height check', unit: 'ratio' },
+  ekf_compass_ratio_max: { label: 'EKF compass check', unit: 'ratio' },
+  position_jump_max: { label: 'Position jump', unit: 'm' },
+  height_jump_max: { label: 'Height jump', unit: 'm' },
+  position_velocity_gap: { label: 'Position drift', unit: 'm' },
+  height_velocity_gap: { label: 'Height drift', unit: 'm' },
+  position_error_mean: { label: 'Distance from target position', unit: 'm' },
+  height_error_mean: { label: 'Distance from target height', unit: 'm' },
+  height_std: { label: 'Height variation', unit: 'm' },
 };
 
 interface Score { probability: number; fault: string; source: 'classifier' | 'normal_model' }

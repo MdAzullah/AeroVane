@@ -11,18 +11,19 @@ before training. Payloads live under the Git-ignored `data/raw/`.
 | UAV-SEAD reviewed v1 (`manifests/uav-sead-reviewed-v1-*.json`) | multicopter | faults + normal | expert time ranges |
 | ALFA | fixed-wing | faults + normal | ground-truth fault time |
 | PinPoint | VTOL | validation / test only | none |
+| UAV-SEAD batches 031-034 (`manifests/uav-sead-774a336a-batch-03*.json`) | multicopter | 15 flights locked for the final test; 5 share a group with reviewed v1 and follow it | expert time ranges |
+| Own fleet (`data/realdronelogs/`, private, never committed) | multicopter, VTOL | locked: counts false warnings only | assumed normal by the owner |
 
-Results and data checks: `experiments/2026-10-30-v2-eda.md` and
+Current data checks: `experiments/2027-01-01-v3-eda.md`. Previous models:
 `experiments/2026-10-30-v2-results.md`.
 
 ## Available but not used yet
 
-- **UAV-SEAD batches 031–034** (`manifests/uav-sead-774a336a-batch-03*.json`):
-  20 labelled flights, 12 with faults, already in `data/raw/uav-sead/`. They were
-  the test set of a retired model. Before use, approve them in the registry, and
-  keep the 5 flights that share a collection group with reviewed v1 in that
-  group's split.
-- **More UAV-SEAD flights**: 1,396 exist, 175 are downloaded. See
+- **More UAV-SEAD flights** (index checked 2027-01-01): 251 more flights with marked
+  fault times, 2.0 GB (external position 138, altitude 50, global position 33,
+  mechanical 32; some have two), and 828 more normal flights, 8.6 GB. Nearly all
+  fault flights are from recording days already in use, so they must follow that
+  day's group; a new locked test means holding out whole days or one aircraft. See
   `acquisition/README.md` and `acquisition/UAV_SEAD_LABEL_FITNESS.md`.
 - **UAV-FD** (Zenodo 7648996, CC BY 4.0): 18 real hexarotor flights, 12 with
   chipped propellers. Approved in the registry; download it again to use it.

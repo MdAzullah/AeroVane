@@ -7,7 +7,7 @@
  * flights.tsv: one "<flight_id>\t<path>" per line. Supported: .bin / .log
  * (ArduPilot DataFlash), .tlog (MAVLink telemetry) and .jsonl (canonical
  * samples from ml/ingestion/ulog_adapter.py). Per flight it writes
- * <id>.windows.csv and <id>.rules.jsonl; existing outputs are skipped.
+ * <id>.windows.csv, <id>.grid.csv (5 Hz signals) and <id>.rules.jsonl; existing outputs are skipped.
  * --rules-only re-runs just the rule detectors and rewrites every <id>.rules.jsonl
  * (after a rule change; the feature windows stay as they are).
  */
@@ -17,7 +17,7 @@ import vm from 'node:vm';
 import { Window } from 'happy-dom';
 import { createDefaultFaultDetectors, FaultDetectionEngine, FaultModelDetector, MavlinkTelemetryNormalizer } from '../../apps/live-viewer/src/analysis';
 import type { TelemetrySample } from '../../apps/live-viewer/src/analysis';
-import { FEATURE_NAMES, WindowFeatureExtractor, type FeatureWindow } from '../../apps/live-viewer/src/analysis/ml/window-features';
+import { FEATURE_NAMES, WindowFeatureExtractor, type FeatureWindow, type GridPoint } from '../../apps/live-viewer/src/analysis/ml/window-features';
 import { MavlinkFrameParser, MavlinkMessageDecoder, MavlinkMetadataRegistry, parseFromFileMap } from '../../apps/live-viewer/src/mavlink';
 import { BUNDLED_DIALECT_FILES, BUNDLED_DIALECT_ROOT } from '../../apps/live-viewer/src/mavlink/bundled-dialect';
 import { parseTlogBytes } from '../../apps/live-viewer/src/services/tlog-codec';
@@ -80,10 +80,21 @@ const READERS: Record<string, (path: string, sink: SampleSink) => void> = {
   '.bin': dataflashSamples, '.log': dataflashSamples, '.tlog': tlogSamples, '.jsonl': jsonlSamples,
 };
 
+/** Scalar 5 Hz signals written to <id>.grid.csv for models that read raw sequences. */
+const GRID_COLUMNS = ['voltage', 'current', 'accel', 'gyro', 'roll', 'pitch', 'rollError', 'pitchError', 'rateError', 'climb', 'airspeed', 'groundSpeed',
+  'ekfVelocity', 'ekfPosition', 'ekfHeight', 'ekfCompass', 'north', 'east', 'down', 'velocityNorth', 'velocityEast', 'velocityDown',
+  'positionError', 'heightError'] as const satisfies ReadonlyArray<keyof GridPoint>;
+const compact = (value: number | string | undefined) => typeof value === 'number' ? Number(value.toPrecision(7)) : '';
+
 function extract(id: string, path: string, outDir: string, rulesOnly = false): string {
   const reader = READERS[extname(path).toLowerCase()];
   if (!reader) throw new Error(`unsupported file type: ${path}`);
-  const extractor = new WindowFeatureExtractor();
+  const grid: string[] = [['t_ms', 'phase', ...GRID_COLUMNS, 'actuator_mean', 'actuator_min', 'actuator_max'].join(',')];
+  const extractor = new WindowFeatureExtractor((atMs, point, phase) => {
+    const outputs = (point.actuators ?? []).filter(value => value !== undefined);
+    const actuators = outputs.length ? [outputs.reduce((sum, value) => sum + value, 0) / outputs.length, Math.min(...outputs), Math.max(...outputs)] : ['', '', ''];
+    grid.push([atMs, phase, ...GRID_COLUMNS.map(name => compact(point[name])), ...actuators.map(compact)].join(','));
+  });
   const rules = new FaultDetectionEngine(createDefaultFaultDetectors().filter(detector => !(detector instanceof FaultModelDetector)));
   const windows: FeatureWindow[] = [];
   const findings: string[] = [];
@@ -109,6 +120,7 @@ function extract(id: string, path: string, outDir: string, rulesOnly = false): s
   if (rulesOnly) return `${id}: ${samples} samples, ${findings.length} rule faults`;
   const header = ['end_ms', 'phase', 'family', ...FEATURE_NAMES].join(',');
   const rows = windows.map(window => [window.endMs, window.phase, window.family, ...window.features.map(value => value ?? '')].join(','));
+  writeFileSync(`${base}.grid.csv`, grid.join('\n') + '\n');
   writeFileSync(`${base}.windows.csv.part`, [header, ...rows].join('\n') + '\n');
   renameSync(`${base}.windows.csv.part`, `${base}.windows.csv`);
   return `${id}: ${samples} samples, ${windows.length} windows, ${findings.length} rule faults, ${(((lastMs - (firstMs ?? lastMs)) / 1000)).toFixed(0)} s`;

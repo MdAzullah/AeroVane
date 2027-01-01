@@ -1053,7 +1053,20 @@
     "actuator_spread_mean",
     "actuator_max_mean",
     "actuator_saturation_frac",
-    "actuator_std_max"
+    "actuator_std_max",
+    "rate_error_abs_mean",
+    "rate_error_abs_max",
+    "ekf_velocity_ratio_max",
+    "ekf_position_ratio_max",
+    "ekf_height_ratio_max",
+    "ekf_compass_ratio_max",
+    "position_jump_max",
+    "height_jump_max",
+    "position_velocity_gap",
+    "height_velocity_gap",
+    "position_error_mean",
+    "height_error_mean",
+    "height_std"
   ];
   var EKF_RATIO_SIGNALS = [
     "ekf.velocity_variance",
@@ -1067,13 +1080,21 @@
     "ekf.height_test_ratio",
     "ekf.magnetometer_test_ratio"
   ];
+  var EKF_AXIS_SIGNALS = {
+    ekfVelocity: ["ekf.velocity_test_ratio", "ekf.velocity_variance"],
+    ekfPosition: ["ekf.position_test_ratio", "ekf.position_variance", "ekf.pos_horiz_variance"],
+    ekfHeight: ["ekf.height_test_ratio", "ekf.height_variance", "ekf.pos_vert_variance"],
+    ekfCompass: ["ekf.magnetometer_test_ratio", "ekf.compass_variance"]
+  };
   var ACTUATOR_SIGNALS = Array.from({ length: 16 }, (_, index) => `actuator.output_${index + 1}_us`);
   var PWM_MIN = 800;
   var PWM_MAX = 2200;
   var SATURATION_LOW = 1050;
   var SATURATION_HIGH = 1950;
   var WindowFeatureExtractor = class {
-    constructor() {
+    /** `onGridPoint` receives every 5 Hz snapshot, for models that read raw sequences. */
+    constructor(onGridPoint) {
+      __publicField(this, "onGridPoint", onGridPoint);
       __publicField(this, "latest", /* @__PURE__ */ new Map());
       __publicField(this, "grid", []);
       __publicField(this, "nextGridMs");
@@ -1094,7 +1115,9 @@
       this.nextGridMs ?? (this.nextGridMs = sample.timestampMs);
       this.nextWindowEndMs ?? (this.nextWindowEndMs = sample.timestampMs + WINDOW_MS);
       while (this.nextGridMs < sample.timestampMs) {
-        this.grid.push(this.snapshot(this.nextGridMs));
+        const point = this.snapshot(this.nextGridMs);
+        this.grid.push(point);
+        this.onGridPoint?.(this.nextGridMs, point, this.phase);
         if (this.grid.length > GRID_POINTS) this.grid.shift();
         this.nextGridMs += GRID_MS;
         if (this.nextGridMs >= this.nextWindowEndMs && this.grid.length === GRID_POINTS) {
@@ -1132,6 +1155,11 @@
       const east = get("velocity.east_mps");
       const ekf = EKF_RATIO_SIGNALS.map(get).filter(isNumber);
       const vibration = ["x", "y", "z"].map((axis) => get(`vibration.${axis}_mps2`)).filter(isNumber);
+      const first = (signals) => signals.map(get).find(isNumber);
+      const localNorth = get("position.north_m");
+      const localEast = get("position.east_m");
+      const localDown = get("position.down_m");
+      const rateErrors = [["x", "roll"], ["y", "pitch"], ["z", "yaw"]].map(([axis, name]) => difference(get(`imu.${axis}gyro_radps`) ?? get(`attitude.${name}speed_rad_per_s`), get(`attitude.target_${name}speed_rad_per_s`)));
       const actuators = ACTUATOR_SIGNALS.map(get).map((pulse) => isNumber(pulse) && pulse >= PWM_MIN && pulse <= PWM_MAX ? pulse : void 0);
       return {
         voltage: get("battery.voltage_v"),
@@ -1148,6 +1176,19 @@
         throttle: get("throttle.pct"),
         vibration: vibration.length ? Math.max(...vibration) : void 0,
         ekf: ekf.length ? Math.max(...ekf) : void 0,
+        ekfVelocity: first(EKF_AXIS_SIGNALS.ekfVelocity),
+        ekfPosition: first(EKF_AXIS_SIGNALS.ekfPosition),
+        ekfHeight: first(EKF_AXIS_SIGNALS.ekfHeight),
+        ekfCompass: first(EKF_AXIS_SIGNALS.ekfCompass),
+        rateError: magnitude(...rateErrors),
+        north: localNorth,
+        east: localEast,
+        down: localDown,
+        velocityNorth: north,
+        velocityEast: east,
+        velocityDown: down,
+        positionError: magnitude(difference(localNorth, get("position.target_north_m")), difference(localEast, get("position.target_east_m"))),
+        heightError: magnitude(difference(localDown, get("position.target_down_m"))),
         satellites: get("gps.satellites"),
         hdop: get("gps.hdop"),
         actuators: actuators.some(isNumber) ? actuators : void 0
@@ -1176,6 +1217,8 @@
     const currentMean = stat(current, mean);
     const rollErrorMax = stat(absolute(rollError), max);
     const pitchErrorMax = stat(absolute(pitchError), max);
+    const horizontal = unexplainedSteps(grid, [["north", "velocityNorth"], ["east", "velocityEast"]]);
+    const vertical = unexplainedSteps(grid, [["down", "velocityDown"]]);
     const features = {
       battery_voltage_slope_pct_s: ratio(stat(voltage, slope), voltageMean, 100),
       battery_sag_ratio: voltageMean !== null && voltageMean > 0 ? (voltageMean - stat(voltage, min)) / voltageMean : null,
@@ -1206,10 +1249,36 @@
       actuator_spread_mean: stat(spreads, mean),
       actuator_max_mean: stat(maxima, mean),
       actuator_saturation_frac: stat(saturation, mean),
-      actuator_std_max: channelStdMax(actuators)
+      actuator_std_max: channelStdMax(actuators),
+      rate_error_abs_mean: stat(series("rateError"), mean),
+      rate_error_abs_max: stat(series("rateError"), max),
+      ekf_velocity_ratio_max: stat(series("ekfVelocity"), max),
+      ekf_position_ratio_max: stat(series("ekfPosition"), max),
+      ekf_height_ratio_max: stat(series("ekfHeight"), max),
+      ekf_compass_ratio_max: stat(series("ekfCompass"), max),
+      position_jump_max: stat(horizontal.map(length), max),
+      height_jump_max: stat(vertical.map(length), max),
+      position_velocity_gap: stat(horizontal, netLength),
+      height_velocity_gap: stat(vertical, netLength),
+      position_error_mean: stat(series("positionError"), mean),
+      height_error_mean: stat(series("heightError"), mean),
+      height_std: stat(series("down"), std)
     };
     return FEATURE_NAMES.map((name) => features[name]);
   }
+  function unexplainedSteps(grid, axes) {
+    return grid.map((point, index) => {
+      const before = index > 0 ? grid[index - 1] : void 0;
+      const steps = axes.map(([position, velocity]) => {
+        const moved = difference(point?.[position], before?.[position]);
+        const speeds = [point?.[velocity], before?.[velocity]];
+        return moved === void 0 || !speeds.every(isNumber) ? void 0 : moved - (speeds[0] + speeds[1]) / 2 * GRID_MS / 1e3;
+      });
+      return steps.every(isNumber) ? steps : void 0;
+    });
+  }
+  var length = (step) => step && Math.hypot(...step);
+  var netLength = (steps) => Math.hypot(...steps[0].map((_, axis) => steps.reduce((sum, step) => sum + step[axis], 0)));
   function stat(values, reducer) {
     const present = [];
     const indices = [];
@@ -1257,6 +1326,9 @@
   function magnitude(...parts) {
     return parts.every(isNumber) ? Math.hypot(...parts) : void 0;
   }
+  function difference(a, b) {
+    return a === void 0 || b === void 0 ? void 0 : a - b;
+  }
   function wrapAngle(radians) {
     return Math.atan2(Math.sin(radians), Math.cos(radians));
   }
@@ -1269,9 +1341,9 @@
     if (!value || typeof value !== "object") return null;
     const model = value;
     if (model.schema_version !== "2.0.0" || model.model_kind !== "aerovane-fault-model" || model.advisory_only !== true) return null;
-    if (model.features?.length !== FEATURE_NAMES.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
+    if (!model.features?.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
     if (!Number.isInteger(model.persistence_windows) || model.persistence_windows < 1) return null;
-    if (model.explanation?.median?.length !== FEATURE_NAMES.length || model.explanation?.scale?.length !== FEATURE_NAMES.length) return null;
+    if (model.explanation?.median?.length !== model.features.length || model.explanation?.scale?.length !== model.features.length) return null;
     const normal = model.normal_model;
     if (normal?.kind !== "isolation-forest" || !normal.trees?.length || normal.imputation?.length !== normal.feature_indices?.length) return null;
     if (!normal.trees.every(validTree) || !Number.isFinite(normal.threshold) || !(normal.normaliser > 0)) return null;
@@ -1378,7 +1450,20 @@
     actuator_spread_mean: { label: "Output spread", unit: "us" },
     actuator_max_mean: { label: "Highest output", unit: "us" },
     actuator_saturation_frac: { label: "Outputs at their limit", unit: "ratio" },
-    actuator_std_max: { label: "Output activity", unit: "us" }
+    actuator_std_max: { label: "Output activity", unit: "us" },
+    rate_error_abs_mean: { label: "Rotation-rate error", unit: "rad/s" },
+    rate_error_abs_max: { label: "Peak rotation-rate error", unit: "rad/s" },
+    ekf_velocity_ratio_max: { label: "EKF velocity check", unit: "ratio" },
+    ekf_position_ratio_max: { label: "EKF position check", unit: "ratio" },
+    ekf_height_ratio_max: { label: "EKF height check", unit: "ratio" },
+    ekf_compass_ratio_max: { label: "EKF compass check", unit: "ratio" },
+    position_jump_max: { label: "Position jump", unit: "m" },
+    height_jump_max: { label: "Height jump", unit: "m" },
+    position_velocity_gap: { label: "Position drift", unit: "m" },
+    height_velocity_gap: { label: "Height drift", unit: "m" },
+    position_error_mean: { label: "Distance from target position", unit: "m" },
+    height_error_mean: { label: "Distance from target height", unit: "m" },
+    height_std: { label: "Height variation", unit: "m" }
   };
   var FaultModelDetector = class {
     constructor(artifacts) {
@@ -2036,7 +2121,18 @@
           put(values, units, "velocity.north_mps", numberValue(record, "VN"), "m/s");
           put(values, units, "velocity.east_mps", numberValue(record, "VE"), "m/s");
           put(values, units, "velocity.down_mps", numberValue(record, "VD"), "m/s");
+          put(values, units, "position.north_m", numberValue(record, "PN"), "m");
+          put(values, units, "position.east_m", numberValue(record, "PE"), "m");
+          put(values, units, "position.down_m", numberValue(record, "PD"), "m");
         }
+      } else if (name === "RATE") {
+        for (const [axis, field] of [["roll", "R"], ["pitch", "P"], ["yaw", "Y"]]) {
+          put(values, units, `attitude.${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, field)), "rad/s");
+          put(values, units, `attitude.target_${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, `${field}Des`)), "rad/s");
+        }
+      } else if (name === "PSCN" || name === "PSCE" || name === "PSCD") {
+        const axis = name[3];
+        put(values, units, `position.target_${{ N: "north", E: "east", D: "down" }[axis]}_m`, numberValue(record, `TP${axis}`), "m");
       } else if (name === "IMU" && instance > 0) {
       } else if (name === "IMU") {
         put(values, units, "imu.xacc_mps2", numberValue(record, "AccX"), "m/s\xB2");

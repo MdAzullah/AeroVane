@@ -170,7 +170,18 @@ export class DataFlashTelemetryAdapter {
         put(values, units, 'velocity.north_mps', numberValue(record, 'VN'), 'm/s');
         put(values, units, 'velocity.east_mps', numberValue(record, 'VE'), 'm/s');
         put(values, units, 'velocity.down_mps', numberValue(record, 'VD'), 'm/s');
+        put(values, units, 'position.north_m', numberValue(record, 'PN'), 'm');
+        put(values, units, 'position.east_m', numberValue(record, 'PE'), 'm');
+        put(values, units, 'position.down_m', numberValue(record, 'PD'), 'm');
       }
+    } else if (name === 'RATE') {
+      for (const [axis, field] of [['roll', 'R'], ['pitch', 'P'], ['yaw', 'Y']]) {
+        put(values, units, `attitude.${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, field)), 'rad/s');
+        put(values, units, `attitude.target_${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, `${field}Des`)), 'rad/s');
+      }
+    } else if (name === 'PSCN' || name === 'PSCE' || name === 'PSCD') {
+      const axis = name[3];
+      put(values, units, `position.target_${{ N: 'north', E: 'east', D: 'down' }[axis]}_m`, numberValue(record, `TP${axis}`), 'm');
     } else if (name === 'IMU' && instance > 0) {
       // Redundant IMUs would interleave with IMU0 on the same canonical signals.
     } else if (name === 'IMU') {
