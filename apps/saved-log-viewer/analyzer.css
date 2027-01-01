@@ -462,19 +462,28 @@ body:has(#analyzepage[style*="none"]) { padding-bottom: 0; }
 
 /* Map overlays sit on the light map style in both themes, so they keep light colours. */
 .map-legend {
-    position: absolute; z-index: 2; right: 10px; bottom: 30px;
-    display: flex; flex-wrap: wrap; gap: 8px 12px; max-width: calc(100% - 90px); padding: 7px 9px;
+    position: absolute; z-index: 2; right: 10px; bottom: 54px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; max-width: calc(100% - 20px); padding: 5px 9px;
     border: 1px solid #cbd5e1; border-radius: var(--radius-control);
     background: rgba(255, 255, 255, .92); color: #26374a;
     box-shadow: 0 4px 18px #07182d2b; backdrop-filter: blur(8px);
     font-size: var(--av-size-2xs); font-weight: 700; pointer-events: none;
 }
+.route-legend { display: flex; align-items: center; gap: 8px; }
+.route-legend[hidden] { display: none; }
+.route-scale { width: 190px; }
+.route-bar { display: flex; height: 6px; overflow: hidden; border-radius: 3px; }
+.map-legend .route-bar i { flex: 1; }
+.route-labels { display: flex; margin-top: 2px; line-height: 1.1; }
+.route-labels b { flex: 1; text-align: center; font-weight: 600; }
+.route-labels.ticks { justify-content: space-between; }
+.route-labels.ticks b { flex: 0 0 auto; }
 .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .map-legend i { display: inline-block; flex: 0 0 auto; }
-.legend-route { width: 20px; height: 4px; border: 1px solid #f8fafc; border-radius: 4px; background: #168cff; box-shadow: 0 0 0 1px #07182d; }
-.legend-point { width: 8px; height: 8px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #64748b; }
+.legend-point { width: 11px; height: 11px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #64748b; }
 .legend-point.takeoff { background: #22c55e; }
-.legend-point.landing, .legend-point.fault { background: #ef4444; }
+.legend-point.landing { background: #ef4444; }
+.legend-point.fault { width: 9px; height: 9px; background: #f59e0b; }
 .map-point { width: 18px; height: 18px; border: 2px solid white; border-radius: 50%; box-shadow: 0 2px 8px #0009; cursor: pointer; }
 .map-point.takeoff { background: #22c55e; }
 .map-point.landing { background: #ef4444; }

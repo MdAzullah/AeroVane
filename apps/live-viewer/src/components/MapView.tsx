@@ -4,7 +4,7 @@ import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
-  MAP_TYPES, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
+  MAP_TYPES, prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -110,6 +110,9 @@ export default function MapView() {
   let regionPicker: ReturnType<typeof attachRegionPicker> | undefined;
   // Trust the network at first so the detailed map shows at once; the probe corrects it.
   const [online, setOnline] = createSignal(navigator.onLine);
+  /** Offline, but this view was opened before: its saved detailed map stays on screen. */
+  const [seenOffline, setSeenOffline] = createSignal(false);
+  const showsOnlineMap = () => online() || seenOffline();
   const [connectionKnown, setConnectionKnown] = createSignal(false);
   const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
 
@@ -126,7 +129,7 @@ export default function MapView() {
   let hasNewData = false;
 
   /** What is on screen: Satellite needs local imagery or the internet. */
-  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online(), offlineMaps()) ? appState.mapLayer : 'map');
+  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, showsOnlineMap(), offlineMaps()) ? appState.mapLayer : 'map');
 
   function trailColor(): string {
     return shownLayer() === 'satellite' ? cssVar('--accent-green', '#00ff88') : cssVar('--accent', '#00d4ff');
@@ -164,7 +167,9 @@ export default function MapView() {
       if (hasLat || buffers.get('GLOBAL_POSITION_INT.lon')?.values.length) setHasMapData(true);
       if (hasLat && !usageReported && validCoordinate(latestLat, latestLon)) {
         usageReported = true;
-        reportSmartMapUsage([latestLon - 0.01, latestLat - 0.01, latestLon + 0.01, latestLat + 0.01]);
+        const area: [number, number, number, number] = [latestLon - 0.01, latestLat - 0.01, latestLon + 0.01, latestLat + 0.01];
+        reportSmartMapUsage(area);
+        rememberFlightArea(area);
       }
       hasNewData = true;
 
@@ -239,7 +244,7 @@ export default function MapView() {
   /** The terrain style always has hill shading; it remains an optional detail layer on the other styles. */
   function transformStyle(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
     const shaded = (shownLayer() === 'terrain' || appState.mapTerrain)
-      ? withTerrain(next, { online: online(), manifest, dark: shownLayer() === 'satellite' })
+      ? withTerrain(next, { online: showsOnlineMap(), manifest, dark: shownLayer() === 'satellite' })
       : next;
     return keepOverlays(previous, shaded);
   }
@@ -247,12 +252,26 @@ export default function MapView() {
   function applyStyle() {
     if (!map) return;
     tileFailureCount = 0;
-    map.setStyle(styleFor(shownLayer(), { online: online(), manifest }), { transformStyle });
+    map.setStyle(styleFor(shownLayer(), { online: showsOnlineMap(), manifest }), { transformStyle });
     // With a listener, once() returns the map, not a promise.
     void map.once('style.load', () => {
       ensureOverlays();
       if (map?.getLayer('aerovane-trail')) map.setPaintProperty('aerovane-trail', 'line-color', trailColor());
     });
+  }
+
+  /** Offline, decides between the saved detailed map and the local maps for the current view; true when that changed. */
+  async function checkSeenMap(): Promise<boolean> {
+    if (!map || online()) return false;
+    const { lng, lat } = map.getCenter();
+    const next = await prefersSeenMap({ lng, lat, zoom: map.getZoom() }, appState.mapLayer, manifest).catch(() => false);
+    if (online() || next === seenOffline()) return false;
+    setSeenOffline(next);
+    return true;
+  }
+
+  function rememberFlightArea(area: [number, number, number, number]) {
+    if (online()) void rememberArea(area, manifest);
   }
 
   /** After a region download or removal: re-read the manifest and redraw. */
@@ -321,7 +340,9 @@ export default function MapView() {
     endpoints = { start: fullPath[0], end: fullPath[fullPath.length - 1] };
     const lons = fullPath.map(point => point[0]);
     const lats = fullPath.map(point => point[1]);
-    reportSmartMapUsage([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], true);
+    const area: [number, number, number, number] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+    reportSmartMapUsage(area, true);
+    rememberFlightArea(area);
     setHasMapData(true);
     refreshTrail();
     refreshEndpoints();
@@ -367,7 +388,7 @@ export default function MapView() {
     registerMapProtocols(maplibregl, null);
     map = new maplibregl.Map({
       container: containerRef,
-      style: styleFor(shownLayer(), { online: online(), manifest: null }),
+      style: styleFor(shownLayer(), { online: showsOnlineMap(), manifest: null }),
       center: [appState.mapCenterLon, appState.mapCenterLat],
       zoom: appState.mapZoom,
       attributionControl: { compact: true },
@@ -388,6 +409,7 @@ export default function MapView() {
       persistViewportCenter();
     });
     map.on('moveend', persistViewportCenter);
+    map.on('moveend', () => { void checkSeenMap().then(changed => { if (changed) applyStyle(); }); });
     map.on('dragstart', () => { setAppState('mapAutoCenter', false); setFitFlight(false); });
     // Only zooming by hand carries an original event; the fit's own zooming does not.
     map.on('zoomstart', event => { if (event.originalEvent) setFitFlight(false); });
@@ -409,23 +431,28 @@ export default function MapView() {
       .addTo(map);
 
     // Offline maps and the connection decide the style; both may change at any time.
-    void loadOfflineManifest().then(loaded => {
+    void loadOfflineManifest().then(async loaded => {
       manifest = loaded;
       setOfflineMaps(loaded);
       registerMapProtocols(maplibregl, loaded);
-      if (loaded && !online()) {
+      if (online()) return;
+      await checkSeenMap();
+      if (loaded && !seenOffline()) {
         const center = map?.getCenter();
         const limit = localZoomLimit(loaded, center?.lng ?? appState.mapCenterLon, center?.lat ?? appState.mapCenterLat);
         if (map && map.getZoom() > limit) map.setZoom(limit);
-        applyStyle();
       }
-    });
-    connectivity = watchConnectivity(isOnline => {
-      setConnectionKnown(true);
-      if (isOnline === online()) return;
-      setOnline(isOnline);
       applyStyle();
     });
+    connectivity = watchConnectivity(isOnline => void (async () => {
+      const wasShown = showsOnlineMap();
+      setOnline(isOnline);
+      if (isOnline) setSeenOffline(false);
+      else await checkSeenMap();
+      setConnectionKnown(true);
+      // Going offline where the map was seen before changes nothing on screen.
+      if (wasShown !== showsOnlineMap()) applyStyle();
+    })());
 
     const syncSmart = () => syncSmartOffline({
       consent: appState.smartOfflineConsent,
@@ -497,7 +524,7 @@ export default function MapView() {
   });
 
   // Switch basemap when the choice changes.
-  createEffect(on(() => appState.mapLayer, () => applyStyle(), { defer: true }));
+  createEffect(on(() => appState.mapLayer, () => { applyStyle(); void checkSeenMap().then(changed => { if (changed) applyStyle(); }); }, { defer: true }));
 
   // Terrain on/off
   createEffect(on(() => appState.mapTerrain, () => applyStyle(), { defer: true }));
@@ -541,6 +568,7 @@ export default function MapView() {
   });
 
   const offlineNotice = () => {
+    if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · satellite photos may be less sharp' : ''}`;
     const maps = offlineMaps();
     if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
     if (shownLayer() === 'terrain' && !maps.worldTerrain && !maps.regions.some(region => region.terrainFile)) {

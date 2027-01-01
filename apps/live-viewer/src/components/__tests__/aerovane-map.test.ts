@@ -4,7 +4,7 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { StyleSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
-  MAP_TYPES, ONLINE_STYLE, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
+  MAP_TYPES, ONLINE_STYLE, areaTiles, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
   type MapChoice, type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -250,4 +250,19 @@ describe('Google-like look', () => {
 
   it.each([['road', 'map'], ['dark', 'map'], ['light', 'map'], ['toString', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
     'old choice %s becomes %s', (old, expected) => expect(migrateMapChoice(old)).toBe(expected));
+
+  it('puts the local world picture under the online imagery, so offline satellite is never empty', () => {
+    const hybrid = hybridStyle({ version: 8, sources: {}, layers: [] }, [], ORIGIN, WORLD_ATLASES.worldSatellite);
+    expect(hybrid.layers.map(layer => layer.id)).toEqual(['world-satellite', 'imagery']);
+    expect(validateStyleMin(hybrid as never)).toEqual([]);
+  });
+
+  it('saves the surroundings of a flight, and only the overview of a very long one', () => {
+    const near = areaTiles([13.39, 52.49, 13.41, 52.51]);
+    const { x, y } = tileAt(13.4, 52.5, 14);
+    expect(near).toContainEqual({ z: 14, x, y });
+    expect(near.filter(tile => tile.z <= 2)).toHaveLength(21);
+    expect(near.length).toBeLessThan(200);
+    expect(Math.max(...areaTiles([5, 45, 15, 55]).map(tile => tile.z))).toBeLessThan(10);
+  });
 });

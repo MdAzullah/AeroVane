@@ -10,7 +10,7 @@ const server = spawn(process.execPath, ['scripts/serve-aerovane.mjs', '--port', 
 
 try {
   await once(server.stdout, 'data');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -31,7 +31,21 @@ try {
       if (runtime !== 'function') throw new Error(`Log Analyzer map runtime API is ${runtime}, expected function`);
     }
   }
+  // The flight map must really draw, not only the page around it (still on /logs/ here).
+  const openFlight = async () => {
+    await page.locator('input[type=file]').first().setInputFiles('apps/saved-log-viewer/sample_flight.bin');
+    await mapDraws();
+  };
+  const mapDraws = () => page.waitForFunction(() => flightMap?.queryRenderedFeatures().some(feature => feature.source !== 'flight-route'), null, { timeout: 20_000 });
+  const mapsInstalled = (await page.request.get(`${baseURL}/maps/manifest.json`)).ok();
+  if (mapsInstalled) await openFlight();
   await context.setOffline(true);
+  if (mapsInstalled) {
+    await page.waitForFunction(() => document.getElementById('offline-map-notice')?.textContent.startsWith('Offline'), null, { timeout: 15_000 });
+    await mapDraws();
+    await page.goto(`${baseURL}/logs/`, { waitUntil: 'load' });
+    await openFlight();
+  } else console.log('Map check skipped: no maps installed.');
   for (const path of ['/', '/live/', '/logs/']) {
     await page.goto(`${baseURL}${path}`, { waitUntil: 'domcontentloaded' });
     if (!await page.locator('body').innerText()) throw new Error(`offline ${path} rendered no page content`);

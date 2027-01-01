@@ -304,3 +304,21 @@ test('a very long text log yields its GPS path instead of overflowing the stack'
   })()`, context);
   assert.equal(count, 200000);
 });
+
+test('the path legend explains every colour that the path can have', async () => {
+  const context = await loadMapRuntime();
+  const unexplained = JSON.parse(vm.runInContext(`(() => {
+    const gps = { lat: [0, 0.001, 0.001, 0.002, 0.002], lon: [0, 0, 0.001, 0.001, 0.002], alt: [10, 20, 20, 12, 12], vel: [0, 5, 10, 3, 0.5], time: [0, 1, 2, 3, 4], colourRange: { altitude: [10, 20], speed: [0, 10] } };
+    return JSON.stringify(['altitude', 'speed', 'vertical-speed', 'phase'].flatMap(mode => {
+      routeColourMode = mode;
+      const explained = new Set(route_legend(mode, gps).items.map(item => item[0]));
+      return [1, 2, 3, 4].map(b => route_colour(gps, b - 1, b)).filter(colour => !explained.has(colour));
+    }));
+  })()`, context));
+  assert.deepEqual(unexplained, []);
+  const labels = JSON.parse(vm.runInContext("JSON.stringify(route_legend('speed', { colourRange: { speed: [1, 10] } }).items.map(item => item[1]))", context));
+  assert.equal(labels[0], '0 – 2 m/s');
+  assert.equal(labels[4], '8 – 10 m/s');
+  const ticks = vm.runInContext("route_legend('altitude', { colourRange: { altitude: [75, 125] } }).ticks.join()", context);
+  assert.equal(ticks, '75,85,95,105,115,125');
+});
