@@ -20,9 +20,11 @@ let sentBack = 0;
 gcs.on('message', () => { sentBack += 1; });
 let sequence = 0;
 let timer;
-// CI containers have no setuid sandbox helper; real installs keep the sandbox.
-const sandbox = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : [];
-const app = await playwright._electron.launch({ executablePath, args: [`--port=${port}`, `--user-data-dir=${profile}`, ...sandbox] });
+// CI machines have no graphics card, and on Linux no setuid sandbox helper; real installs need neither flag.
+const ciFlags = process.env.CI ? ['--enable-unsafe-swiftshader', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])] : [];
+let appOutput = '';
+const app = await playwright._electron.launch({ executablePath, args: [`--port=${port}`, `--user-data-dir=${profile}`, ...ciFlags] });
+for (const stream of [app.process().stdout, app.process().stderr]) stream.on('data', chunk => { appOutput = (appOutput + chunk).slice(-1500); });
 /** page.screenshot() hangs in Electron; its own capture does not. */
 async function screenshot(name) {
   if (!process.env.SCREENSHOTS) return;
@@ -64,9 +66,15 @@ try {
   await page.waitForFunction(() => typeof flightMap !== 'undefined' && flightMap?.queryRenderedFeatures().some(feature => feature.source === 'flight-route'), null, { timeout: 30_000 });
   await screenshot('log');
   console.log('Packaged app: GCS link, watch only, disconnect and saved log all work.');
+} catch (error) {
+  // GitHub shows ::error lines without a login; the full log needs one.
+  const report = `${error.stack}\n--- app output\n${appOutput}`;
+  console.log(process.env.CI ? `::error title=Packaged app test::${report.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A')}` : report);
+  process.exitCode = 1;
 } finally {
   clearInterval(timer);
   gcs.close();
   await app.close();
-  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+  // Windows may keep files locked for a moment after the app has closed.
+  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(error => console.warn(`Temporary profile left behind: ${error.message}`));
 }
