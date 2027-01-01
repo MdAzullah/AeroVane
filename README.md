@@ -34,10 +34,10 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 
 | Common pain point | AeroVane's approach |
 |---|---|
-| Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. |
+| Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. (With internet, the map loads tiles for the area on screen from public map services, see the [Maps guide](docs/MAPS.md).) |
 | Browser tabs freeze on large logs | **Two-phase, off-thread parsing.** Charts and map appear within seconds; deep safety analysis continues in a Web Worker. |
 | Heavy desktop GCS installs | **Just Node.js and a browser.** Works on Windows, macOS, and Linux. |
-| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA, and both viewers show real maps offline from local PMTiles files: no API keys, online or offline. |
+| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA, and both viewers switch to local PMTiles maps when the connection drops: no API keys, online or offline. |
 | Manually hunting for faults | **Built-in detectors.** Rule-based detectors plus small embedded models flag battery, GPS, EKF, vibration, motor, and link issues as *advisories*. |
 
 ---
@@ -53,7 +53,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 - **High-speed plotting** with [uPlot](https://github.com/leeoniya/uPlot): synchronized crosshairs, zoom, and draggable grid layouts.
 - **Parameter manager**: read, search, group, and edit autopilot parameters, with metadata downloaded over MAVLink FTP.
 - **Dynamic dialects**: MAVLink XML dialects are loaded at runtime — no hard-coded message IDs.
-- **Live map** ([MapLibre GL](https://maplibre.org/)): position, heading, and trajectory, online and offline ([Maps guide](docs/MAPS.md)).
+- **Live map** ([MapLibre GL](https://maplibre.org/)): Map, Satellite and Terrain with streets and buildings worldwide, position, heading and trajectory, and a fit button that keeps the launch point and the drone in view. Works online and offline ([Maps guide](docs/MAPS.md)).
 - **AI Safety panel**: 13 fault detectors — 11 rule-based (battery, GPS, EKF, attitude, altitude loss, vibration, motor imbalance, temperature, comms loss, sensor staleness, status text) plus two embedded ML models — with optional audible critical alerts.
 - **TLOG recording and replay**, message monitor, debug console, and a log library.
 - **Installable PWA** that keeps working offline.
@@ -156,7 +156,7 @@ cd AeroVane
 npm ci                              # root tooling (map runtime)
 npm --prefix apps/live-viewer ci    # Live Viewer dependencies
 npm run build                       # build everything into dist/
-npm run maps:setup                  # optional: offline world map (~45 MB) into maps/
+npm run maps:setup                  # optional: offline world map (~191 MB) into maps/
 
 npm start                           # serves http://127.0.0.1:4173 and opens your browser
 ```
@@ -232,6 +232,7 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 | `npm run sync:theme` | Copy `apps/shared/theme/tokens.css` into the portal and the Log Analyzer (run by `build` and `verify`) |
 | `npm run typecheck` | TypeScript type-check (Live Viewer) |
 | `npm test` | Log Analyzer + Live Viewer unit tests |
+| `npm run test:offline` | Open the built app in Chromium with networking off |
 | `npm run verify` | Type-check, build, and test everything — **run before every PR** |
 | `npm --prefix apps/live-viewer run e2e` | Playwright end-to-end tests |
 
@@ -239,10 +240,10 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 
 | Suite | Runner | Location | Size |
 |---|---|---|---|
-| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 69 files · ~680 tests |
-| Live Viewer end-to-end | Playwright (Chromium) | `apps/live-viewer/e2e` | 4 specs |
-| Log Analyzer | `node --test` | `apps/saved-log-viewer/tests` | 17 tests |
-| Scripts (server, build, maps, theme sync) | `node --test` | `scripts/tests` | 24 tests |
+| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 69 files · ~700 tests |
+| Live Viewer end-to-end | Playwright (Chromium) | `apps/live-viewer/e2e` | 6 specs |
+| Log Analyzer | `node --test` | `apps/saved-log-viewer/tests` | 19 tests |
+| Scripts (server, build, maps, theme sync) | `node --test` | `scripts/tests` | 30 tests |
 | ML pipeline | pytest | `ml/` | ~90 tests |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm run verify` and the Playwright suite on every push and pull request to `main`.

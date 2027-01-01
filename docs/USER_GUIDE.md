@@ -86,9 +86,11 @@ Even for very large flight logs (e.g. 500MB+ binaries with millions of telemetry
 
 ### Maps online and offline
 - Maps need no account or API key. Online they come from OpenFreeMap (Map) and Esri (Satellite); offline from map files on this computer. The viewers switch by themselves when the connection drops or returns, keeping the flight path and markers.
-- Run `npm run maps:setup` once to install the offline world map (≈ 45 MB).
-- For street-level detail where you fly, press **Download area**, drag a box over the area, check the size and press **Download** (or `npm run maps:download`). Tick **Include terrain** for hill shading offline.
-- Satellite imagery is online only. Details, commands and licences: **[Maps guide](MAPS.md)**.
+- Run `npm run maps:setup` once to install the offline world map (≈ 191 MB), used when there is no internet.
+- For street-level detail without internet, press **Download area**, drag a box over the area, check the size and press **Download** (or `npm run maps:download`). Tick **Include terrain** for hill shading offline.
+- To let AeroVane learn useful areas locally, open **Settings → General → Smart Offline Maps**. Automatic acquisition is off until you explicitly give consent; only quantized geographic boxes, visit counts and timestamps are stored, never complete logs or telemetry. Downloads run through the local server and can be stopped by disabling the setting.
+- **Fit path** (Log Analyser) zooms to the area the drone covered. The fit button in the Live Viewer map toolbar keeps the launch point (green dot) and the drone on screen until you move the map. The launch point is the autopilot's home position, or the first position received if it sends none.
+- Map types: **Map**, **Satellite** and **Terrain**. With internet they load streets, buildings and close-up imagery for whatever you look at, with nothing to download; the map services can then see roughly which area you view. Without internet the local maps are used. Offline Satellite is a 2 km/pixel world overview; for a closer view tick **Include Sentinel-2 satellite image** (10 m/pixel) when downloading an area. Details, commands and licences: **[Maps guide](MAPS.md)**.
 
 ## Live Viewer with the built-in simulator
 
