@@ -8,8 +8,7 @@ The apps ship only the v2 per-family fault models built by `pipeline/`
 that pass the release gate in `pipeline/release.py`. So far no class has
 passed, so no model alerts.
 
-Retired models (their reports stay in `experiments/` and the code in git
-history): `aerovane-anomaly-1.0.0` (synthetic prototype, 2026-10-29),
+Retired models (reports and code are in git history): `aerovane-anomaly-1.0.0` (synthetic prototype, 2026-10-29),
 `aerovane-real-anomaly-2.0.0` (UAV-SEAD decision tree, 10.8% false warnings
 on normal flight) and `aerovane-basic-sensor-1.0.0` (dense network trained on
 simulated data only), both retired on 2026-10-30.
@@ -36,30 +35,12 @@ separate bounded Phase C pilot authorization passes license, provenance, and
 privacy prechecks. Pilot payloads may be used only to complete integrity,
 schema, duplicate, and parser checks—never training or model evaluation.
 
-## Training preflight
+## Training a new model
 
-Install the exact environment with `python3 -m pip install -r ml/requirements.txt`,
-then run the fail-closed preflight before a controlled training run:
-
-```bash
-cd ml
-python3 check_training_start.py \
-  --readiness manifests/uav-sead-reviewed-v1-readiness.json \
-  --authorization manifests/uav-sead-reviewed-v1-training-authorization.json \
-  --windows ../data/processed/uav-sead-reviewed-v1/windows.jsonl \
-  --features configs/window_features.json \
-  --inventory manifests/uav-sead-reviewed-v1-inventory.json \
-  --labels manifests/uav-sead-reviewed-v1-labels.json \
-  --groups manifests/uav-sead-reviewed-v1-groups.json \
-  --splits manifests/uav-sead-reviewed-v1-splits.json \
-  --feature-quality manifests/uav-sead-reviewed-v1-feature-quality.json
-```
-
-It checks every readiness result, the explicit authorization, all five bound
-manifest hashes, frozen input availability, and exact training-library
-versions. Any mismatch exits nonzero. Training remains train-only, model
-selection remains validation-only, and an experiment's final test cohort may
-be evaluated only once.
+Install `ml/requirements.txt`, then follow "How to repeat the whole pipeline" in
+[docs/LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md). Develop on the validation split;
+score the test split once. Data sources, including labelled flights not used yet,
+are in [DATASET.md](DATASET.md).
 
 ## Portable model contract
 
@@ -108,6 +89,5 @@ Operational templates for source intake, consent, deletion, and incidents are
 under `governance/templates/`. Completed records must be stored in restricted
 operational storage, not committed when they contain personal information.
 
-Phase B's canonical schema and ingestion work is complete. See
-[`PHASE_B_COMPLETION_REPORT.md`](docs/phase-reports/PHASE_B_COMPLETION_REPORT.md) and
+The canonical signal mapping per format is in
 [`ingestion/SOURCE_COMPATIBILITY.md`](ingestion/SOURCE_COMPATIBILITY.md).

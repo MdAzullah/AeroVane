@@ -296,7 +296,7 @@ AeroVane's fault detection is **advisory only**. It never commands the vehicle, 
 
 - **Rule-based detectors** check thresholds and trends (battery sag, GPS fix/HDOP, EKF variances, vibration, motor imbalance, link loss, and more).
 - **AI fault models** (per vehicle family, `apps/live-viewer/src/analysis/ml/`) alert only for fault classes that passed the release gate on held-out test flights. None has passed yet, so today all warnings come from the rules.
-- The [`ml/`](ml/README.md) workspace documents data governance, licence audits, training preflight checks, and evaluation reports.
+- The [`ml/`](ml/README.md) workspace documents data governance, licence audits, the training pipeline, and evaluation reports.
 
 Treat every warning as a prompt to inspect the vehicle, not as a diagnosis.
 

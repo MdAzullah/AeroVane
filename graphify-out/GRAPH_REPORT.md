@@ -1,30 +1,30 @@
 # Graph Report - AeroVane  (2027-01-01)
 
 ## Corpus Check
-- 663 files · ~298,724 words
+- 392 files · ~240,030 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 26 file(s) not represented in the graph (top: .xml 9, (none) 6, .woff2 6)
 
 ## Summary
-- 3177 nodes · 8097 edges · 162 communities (138 shown, 24 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 401 edges (avg confidence: 0.85)
+- 3030 nodes · 7900 edges · 133 communities (115 shown, 18 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 394 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1eb28251`
+- Built from commit: `b2cee364`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - default-detectors.ts
-- numpy
-- window-features.ts
+- RegistryValidationTests
+- portable_export.py
 - use-parameters.ts
 - vitest
 - aircraft.js
 - store/index.ts
-- pmtiles-extract.mjs
-- MavlinkMessage
+- ref_node_fs
+- core/index.ts
 - unit-display.ts
 - MavlinkWorkerBridge
 - regions.mjs
@@ -40,28 +40,28 @@
 - aerovane-map.ts
 - useLogLibrary
 - analysis/index.ts
-- serial-session-controller.test.ts
+- TimeSeriesDataManager
 - AeroVane Local User Guide
 - models/index.ts
-- InstallPrompt.tsx
+- Toolbar.tsx
 - build_cumulative_manifests.py
 - map-gl.js
 - serial-session-controller.ts
-- FrameResult
-- worker-bridge.ts
+- pmtiles-extract.mjs
+- LogViewerService
 - TelemetryView.tsx
-- Toolbar.tsx
-- MapView
+- PlotTabBar
+- services/index.ts
 - mavlink-bridge.mjs
-- AeroVane optimization progress
+- GridLayout.tsx
 - overrides
 - FtdiSerialPort
 - ParameterManager
-- mavlink-bridge.test.mjs
+- ref_node_path
 - normalize_datasets
 - services/index.ts
 - 🛸 AeroVane
-- AeroVane optimization plan
+- MavlinkCrc
 - Phase 2: One parser path, one feature definition
 - logfile
 - MavlinkTelemetryNormalizer
@@ -71,29 +71,29 @@
 - status-text-log.ts
 - fault-presentation.ts
 - xml-parser.ts
-- store/index.ts
+- solid-js
 - worker-controller-serial.test.ts
 - main.js
 - webusb.d.ts
 - satellite.mjs
 - ParameterArrayDetail.tsx
 - scripts
-- PlotTabBar
-- prepare_basic_full_corpus.py
+- autopilot-version-format.ts
+- eda.py
 - json
-- ParametersView.tsx
+- MockSerial
 - hashlib
 - Third-Party Attributions & Open Source Notices
 - navbar.js
 - debug-console.ts
-- mavlink-bridge.test.mjs
-- maps.spec.ts
+- ParametersView
+- serve-aerovane.py
 - validate_canonical.py
-- xml-parser.ts
+- Phase 4: Models
 - ML data governance policy
-- MavlinkFrameParser
-- AeroVane machine-learning workspace
-- argparse
+- mavlink-service.ts
+- maps.spec.ts
+- release.py
 - 📡 AeroVane Live Viewer
 - devDependencies
 - build_inventory.py
@@ -105,74 +105,45 @@
 - build_batch_labels.py
 - select_candidates.py
 - SerialProbeService
-- autopilot-version-format.ts
+- test-offline.mjs
 - Contributor Covenant Code of Conduct
 - ai-ui.js
-- argparse
-- serve-aerovane.py
-- attachRegionPicker
-- MavlinkCrc
 - scripts
-- package.json
+- global-atlas.mjs
 - Quick Start
 - worker-controller.ts
 - SplitValidationTests
-- RingBuffer
 - Contributing to AeroVane
-- Model evaluation
 - PlotChart.tsx
 - bug_report.md
 - Public UAV fault-data source review
-- UAV-SEAD cumulative corpus report
 - UAV-SEAD label-fitness and leakage review
 - eslint
-- UAV-SEAD Phase C precheck
 - feature_request.md
-- UAV-SEAD pilot report
-- Experiment 2: nonlinear fresh-cohort evaluation
 - 📊 AeroVane Saved Log Analyzer
 - smart-offline.mjs
-- UAV-SEAD Batch 003 acquisition report
 - download_authorized_batch.py
 - MavDeckPage
-- AeroVane anomaly-model datasets
-- BASiC simulated sensor classifier 1
-- Professional candidate 1 development report
-- Reviewed-v1 logistic experiment
 - analysis-worker.js
 - PULL_REQUEST_TEMPLATE.md
-- UAV-SEAD Batch 001 acquisition report
-- UAV-SEAD Batch 002 acquisition report
 - vite-env.d.ts
-- Controlled-experiment corpus admission
 - AGENTS.md
 - CLAUDE.md
-- BASIC_SOURCE_REVIEW.md
 - acquisition/README.md
-- UAV_SEAD_REVIEWED_V1_ADMISSION.md
 - live-viewer/package.json
-- UAVFD_PROPULSION_1_REPORT.md
 - ingestion/README.md
-- PlotPanel.tsx
-- SignalSelector
-- MapView.tsx
 - install-local-service.sh
 - .connectWebUsbAtBaud
 - AeroVane design language
 - v2 per-family fault models: results (2026-10-30)
 - repository
-- sync-theme.mjs
-- Workspace audit (2026-10-30)
 - v2 dataset EDA (Phase 3)
 - Maps: online, offline, no API keys
 - root-service-worker.js
 - FakeWebSocket
-- Telemetry source compatibility
-- fault-model-detector.ts
-- core/index.ts
-- Dataset license audit
+- ml/README.md
+- extract-windows.ts
 - ConnectionManager
-- SpoofParamResponder
 - use-parameters.test.ts
 - update-local-maps.sh
 
@@ -184,46 +155,46 @@
 5. `solid-js` - 53 edges
 6. `FtpClient` - 49 edges
 7. `TelemetrySample` - 46 edges
-8. `MapView()` - 45 edges
+8. `MapView()` - 44 edges
 9. `MavlinkMessage` - 43 edges
 10. `AppState` - 41 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Offline map data checkpoint` --references--> `ParametersView()`  [INFERRED]
-  OPTIMIZATION_PROGRESS.md → apps/live-viewer/src/components/ParametersView.tsx
 - `Canonical schema rules` --references--> `TelemetrySample`  [INFERRED]
   ml/schemas/README.md → apps/live-viewer/src/analysis/types.ts
-- `Completed` --references--> `MapView()`  [INFERRED]
-  OPTIMIZATION_PROGRESS.md → apps/live-viewer/src/components/MapView.tsx
-- `Completed` --references--> `ParametersView()`  [INFERRED]
-  OPTIMIZATION_PROGRESS.md → apps/live-viewer/src/components/ParametersView.tsx
-- `Naming (TypeScript)` --references--> `MavlinkFrame`  [INFERRED]
-  CONTRIBUTING.md → apps/live-viewer/src/mavlink/frame.ts
+- `Naming (TypeScript)` --references--> `RingBuffer`  [INFERRED]
+  CONTRIBUTING.md → apps/live-viewer/src/core/ring-buffer.ts
+- `Naming (TypeScript)` --references--> `parseFromFileMap()`  [INFERRED]
+  CONTRIBUTING.md → apps/live-viewer/src/mavlink/xml-parser.ts
+- `🛠️ Development` --references--> `build()`  [INFERRED]
+  README.md → ml/acquisition/build_batch_labels.py
+- `How it works (for developers)` --references--> `transformStyle()`  [INFERRED]
+  docs/MAPS.md → apps/live-viewer/src/components/MapView.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (162 total, 24 thin omitted)
+## Communities (133 total, 18 thin omitted)
 
 ### Community 0 - "default-detectors.ts"
 Cohesion: 0.11
-Nodes (6): AltitudeLossFaultDetector, AttitudeFaultDetector, SensorStalenessFaultDetector, VibrationFaultDetector, APPROVED_FAULT_MODELS, FlightPhase
+Nodes (9): BatteryFaultDetector, CommunicationFaultDetector, GpsFaultDetector, MotorImbalanceFaultDetector, APPROVED_FAULT_MODELS, engine(), fault(), run() (+1 more)
 
-### Community 1 - "numpy"
-Cohesion: 0.12
-Nodes (12): classifier_inputs(), main(), normal_inputs(), apply_isotonic(), average_path_length(), boosted_probabilities(), export_hist_gradient_boosting(), export_isolation_forest() (+4 more)
+### Community 1 - "RegistryValidationTests"
+Cohesion: 0.21
+Nodes (3): RegistryValidationTests, main(), validate()
 
-### Community 2 - "window-features.ts"
-Cohesion: 0.11
-Nodes (24): ACTUATOR_SIGNALS, channelStdMax(), computeFeatures(), EKF_RATIO_SIGNALS, FeatureName, GRID_MS, GridPoint, isNumber() (+16 more)
+### Community 2 - "portable_export.py"
+Cohesion: 0.13
+Nodes (13): load(), classifier_inputs(), main(), normal_inputs(), apply_isotonic(), average_path_length(), boosted_probabilities(), export_hist_gradient_boosting() (+5 more)
 
 ### Community 3 - "use-parameters.ts"
 Cohesion: 0.15
 Nodes (20): downloadMetadataFromDevice(), ensureBridge(), groupedParams, [lastSetResult, setLastSetResult], loadMetadataFromFile(), loadMetadataFromUrl(), [metadata, setMetadata], [metadataLoading, setMetadataLoading] (+12 more)
 
 ### Community 4 - "vitest"
-Cohesion: 0.06
-Nodes (38): MavlinkFrameBuilder, MAVLINK_CRC_LEN, MAVLINK_MAX_PAYLOAD_LEN, MAVLINK_V1_HEADER_LEN, MAVLINK_V1_STX, MAVLINK_V2_HEADER_LEN, MAVLINK_V2_STX, MavlinkFrame (+30 more)
+Cohesion: 0.05
+Nodes (46): MavlinkMessageDecoder, MavlinkFrameBuilder, MAVLINK_MAX_PAYLOAD_LEN, MAVLINK_V1_STX, MAVLINK_V2_HEADER_LEN, MAVLINK_V2_STX, MavlinkFrame, MavlinkVersion (+38 more)
 
 ### Community 5 - "aircraft.js"
 Cohesion: 0.07
@@ -231,19 +202,19 @@ Nodes (33): AIRCRAFT_TYPES, arm(), CARBON, createAircraft(), DESIGNS, discCache,
 
 ### Community 6 - "store/index.ts"
 Cohesion: 0.09
-Nodes (45): FaultRecord, AISafetyPanel(), DisplayStatus, emptyMessage(), exportAnalysisJson(), FaultCard(), formatLogOffset(), formatNumber() (+37 more)
+Nodes (43): AISafetyPanel(), DisplayStatus, emptyMessage(), exportAnalysisJson(), FaultCard(), formatLogOffset(), formatTime(), problemCount() (+35 more)
 
-### Community 7 - "pmtiles-extract.mjs"
-Cohesion: 0.18
-Nodes (14): buildDirectories(), decompress(), locateTiles(), lowerBound(), neededTileIds(), planRequests(), readDirectory(), tileRange() (+6 more)
-
-### Community 8 - "MavlinkMessage"
+### Community 7 - "ref_node_fs"
 Cohesion: 0.08
-Nodes (21): messages, MavlinkMessage, CONTROL_PLANE_MESSAGES, MavlinkService, MessageCallback, PacketCallback, GenericMessageTracker, MessageStats (+13 more)
+Nodes (16): root, pmtiles, output, root, escapeRegExp(), fingerprintQueries(), hashOf(), reference() (+8 more)
+
+### Community 8 - "core/index.ts"
+Cohesion: 0.32
+Nodes (6): EventEmitter, createPlotInteractionController(), InteractionMode, Listener, PlotInteractionSnapshot, ZoomRange
 
 ### Community 9 - "unit-display.ts"
-Cohesion: 0.16
-Nodes (23): toggleSetItem(), MessageMonitor(), formatValue(), toggleExpanded(), MessageMonitorProps, convertDisplayArray(), convertDisplayValue(), DisplaySurface (+15 more)
+Cohesion: 0.17
+Nodes (21): MessageMonitor(), formatValue(), toggleExpanded(), convertDisplayArray(), convertDisplayValue(), DisplaySurface, formatDisplayValue(), getDisplayDecimals() (+13 more)
 
 ### Community 11 - "regions.mjs"
 Cohesion: 0.16
@@ -254,20 +225,20 @@ Cohesion: 0.10
 Nodes (7): MetadataFtpDownloader, DataActivityCallbacks, DataActivityMonitor, clearMainThreadTelemetryState(), DataSource, ThroughputMonitor, WorkerController
 
 ### Community 13 - "SpoofByteSource"
-Cohesion: 0.26
-Nodes (3): clamp(), eulerToQuaternion(), SpoofByteSource
+Cohesion: 0.13
+Nodes (10): clamp(), eulerToQuaternion(), SpoofByteSource, STATUS_MESSAGES, SpoofParamResponder, SimulationEnvironmentId, SimulationFlightProfileId, SpoofScenarioId (+2 more)
 
 ### Community 14 - "extract-windows.ts"
-Cohesion: 0.10
-Nodes (24): createDefaultFaultDetectors(), FaultDetectionEngine, run(), FrameMetadata, VehicleIdentity, analyzeDataFlashRecords(), analyzeDataFlashRecordsWithProgress(), BUILD_MAV_TYPES (+16 more)
+Cohesion: 0.09
+Nodes (23): createDefaultFaultDetectors(), FaultDetectionEngine, messages, run(), FaultRecord, FrameMetadata, VehicleIdentity, analyzeDataFlashRecords() (+15 more)
 
 ### Community 15 - "build_dataset.py"
 Cohesion: 0.18
 Nodes (7): alfa_label(), fingerprint(), label_window(), main(), range_label(), AlfaLabelTests, RangeLabelTests
 
 ### Community 16 - "detectors/index.ts"
-Cohesion: 0.13
-Nodes (36): ClearedFaultFinding, FaultDetector, BatteryPoint, COMMUNICATION_WATCHDOG_SIGNAL, ConditionLatch, ConditionLatchResult, AltitudeLossDetectorConfig, AttitudeDetectorConfig (+28 more)
+Cohesion: 0.11
+Nodes (37): ClearedFaultFinding, FaultDetector, AltitudeLossFaultDetector, AttitudeFaultDetector, BatteryPoint, COMMUNICATION_WATCHDOG_SIGNAL, ConditionLatch, ConditionLatchResult (+29 more)
 
 ### Community 17 - "FtpClient"
 Cohesion: 0.06
@@ -278,80 +249,80 @@ Cohesion: 0.24
 Nodes (6): mockBridge, PendingSet, ParameterStateSnapshot, ParameterValue, ParamFetchStatus, ParamSetResult
 
 ### Community 19 - "numpy"
-Cohesion: 0.08
-Nodes (31): balance_table(), coverage_table(), duplicates(), flights_table(), leakage(), load(), main(), quality_lines() (+23 more)
+Cohesion: 0.09
+Nodes (22): ece(), evaluate(), events(), main(), print_report(), rule_onsets(), rule_windows(), score_combined() (+14 more)
 
 ### Community 20 - "SerialSessionController"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (4): getGrantedPorts(), requestPort(), SerialSessionController, createController()
 
 ### Community 21 - "aerovane-map.ts"
-Cohesion: 0.10
-Nodes (32): BERLIN, WITH_BERLIN, WORLD_ATLASES, WORLD_ONLY, ATTRIBUTION, cleanMapJson(), emptyStyle(), escapeHtml() (+24 more)
+Cohesion: 0.05
+Nodes (90): CrosshairIcon(), cssVar(), distanceM(), DownloadIcon(), FitIcon(), LAYER_ORDER, LayerIcon(), LngLat (+82 more)
 
 ### Community 22 - "useLogLibrary"
-Cohesion: 0.10
-Nodes (43): DeletingState, EditingState, useLogLibrary(), confirmClearAll(), confirmDelete(), confirmDeleteSelected(), handleExport(), handleLoad() (+35 more)
+Cohesion: 0.06
+Nodes (47): DeletingState, EditingState, useLogLibrary(), confirmClearAll(), confirmDelete(), confirmDeleteSelected(), handleExport(), handleLoad() (+39 more)
 
 ### Community 23 - "analysis/index.ts"
-Cohesion: 0.14
-Nodes (16): buildFaultRecord(), cloneFault(), DetectorErrorCallback, FaultEventCallback, isValidActiveFinding(), isValidKey(), sanitizeEvidence(), sanitizeSample() (+8 more)
+Cohesion: 0.10
+Nodes (24): ActiveFaultFinding, buildFaultRecord(), cloneFault(), DetectorErrorCallback, FaultEventCallback, isValidActiveFinding(), isValidKey(), sanitizeEvidence() (+16 more)
 
-### Community 24 - "serial-session-controller.test.ts"
-Cohesion: 0.13
-Nodes (7): INITIAL_STATE, LogViewerService, LogViewerStateCallback, RuntimeServices, RuntimeServicesContext, SerialSessionControllerConfig, TlogRecord
+### Community 24 - "TimeSeriesDataManager"
+Cohesion: 0.11
+Nodes (4): RingBuffer, TimeSeriesDataManager, TimeSeriesManagerOptions, postUpdateFromManager()
 
 ### Community 25 - "AeroVane Local User Guide"
 Cohesion: 0.14
 Nodes (14): AeroVane Local User Guide, Analyze a saved flight log, Appearance, ArduPilot SITL and bridge, Developer verification, Live Viewer with the built-in simulator, Maps online and offline, One-time setup (Windows, macOS, and Linux) (+6 more)
 
 ### Community 26 - "models/index.ts"
-Cohesion: 0.19
-Nodes (17): PlotChartProps, restoreLayout(), DARK_TO_LIGHT, DEFAULT_TIME_WINDOW, getThemeColor(), PlotSignalConfig, PlotTab, ScalingMode (+9 more)
+Cohesion: 0.21
+Nodes (13): restoreLayout(), STATUS_COLORS, DARK_TO_LIGHT, DEFAULT_TIME_WINDOW, PlotTab, ScalingMode, SIGNAL_COLORS, SIGNAL_COLORS_LIGHT (+5 more)
 
-### Community 27 - "InstallPrompt.tsx"
-Cohesion: 0.23
-Nodes (9): InstallPrompt(), handleInstall(), BeforeInstallPromptEvent, clearDeferredPrompt(), getDeferredPrompt(), listeners, onPromptAvailable(), setUpdateSW() (+1 more)
+### Community 27 - "Toolbar.tsx"
+Cohesion: 0.10
+Nodes (18): InstallPrompt(), handleInstall(), serialSessionController, ModeToggle(), PauseIcon(), PlayIcon(), SegmentButton(), SettingsIcon() (+10 more)
 
 ### Community 28 - "build_cumulative_manifests.py"
-Cohesion: 0.21
-Nodes (7): _assert_same(), combine(), _load_cohort(), main(), _unique(), cohort(), CumulativeManifestTests
+Cohesion: 0.16
+Nodes (8): _assert_same(), combine(), _load_cohort(), main(), _unique(), cohort(), CumulativeManifestTests, main()
 
 ### Community 29 - "map-gl.js"
 Cohesion: 0.10
-Nodes (42): add_endpoint(), aiFaultMarkers, apply_map_style(), change_map_layer(), change_route_colour(), coord2dist(), draw_ai_fault_markers(), draw_flight_map() (+34 more)
+Nodes (41): add_endpoint(), aiFaultMarkers, apply_map_style(), change_map_layer(), change_route_colour(), coord2dist(), draw_ai_fault_markers(), draw_flight_map() (+33 more)
 
 ### Community 30 - "serial-session-controller.ts"
-Cohesion: 0.10
-Nodes (27): BaudRate, AutoConnectStartConfig, StatusCallback, WebSerialConnectConfig, getSerialPortIdentity(), matchesSerialPortIdentity(), SerialPortInfoWithSerial, ProbeConfig (+19 more)
+Cohesion: 0.07
+Nodes (35): BaudRate, AutoConnectStartConfig, StatusCallback, WebSerialConnectConfig, ProbeConfig, ProbeResult, SerialPortIdentity, AutoConnectOptions (+27 more)
 
-### Community 31 - "FrameResult"
-Cohesion: 0.50
-Nodes (4): FrameResult, CrcError, Emitted, UnknownMessage
+### Community 31 - "pmtiles-extract.mjs"
+Cohesion: 0.21
+Nodes (13): buildDirectories(), decompress(), locateTiles(), lowerBound(), neededTileIds(), planRequests(), readDirectory(), tileRange() (+5 more)
 
-### Community 32 - "worker-bridge.ts"
-Cohesion: 0.12
-Nodes (15): LogSessionChunk, LogSessionEnd, LogSessionStart, AvailableFieldsCallback, FaultAnalysisResult, LoadCompleteCallback, LogChunkCallback, LogSessionEndCallback (+7 more)
+### Community 32 - "LogViewerService"
+Cohesion: 0.15
+Nodes (5): INITIAL_STATE, LogViewerService, LogViewerStateCallback, SerialSessionControllerConfig, TlogRecord
 
 ### Community 33 - "TelemetryView.tsx"
 Cohesion: 0.12
 Nodes (26): activeSubtabKeys, ChevronLeftIcon(), ChevronRightIcon(), createSignalConfig(), layoutV1Keys, layoutV2Keys, LEGACY_BRANDS, nextPlotId() (+18 more)
 
-### Community 34 - "Toolbar.tsx"
-Cohesion: 0.08
-Nodes (31): serialSessionController, ModeToggle(), PauseIcon(), PlayIcon(), SegmentButton(), SettingsIcon(), SettingsModal, Toolbar() (+23 more)
+### Community 34 - "PlotTabBar"
+Cohesion: 0.12
+Nodes (19): PlotTabBar(), cancelRename(), commitRename(), handleAdd(), handleDelete(), handleDoubleClick(), handleDrop(), handleInputKeyDown() (+11 more)
 
-### Community 35 - "MapView"
-Cohesion: 0.20
-Nodes (23): cssVar(), MapView(), applyStyle(), boundsOf(), clearLogFlightPath(), endpointData(), ensureOverlays(), openRegionPicker() (+15 more)
+### Community 35 - "services/index.ts"
+Cohesion: 0.10
+Nodes (34): serialController, connectionManager, serialController, workerBridge, useAutoConnect(), BootstrapResult, settingsEqual(), useSettingsSync() (+26 more)
 
 ### Community 36 - "mavlink-bridge.mjs"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (16): allowedOrigins, args, attachWebSocket(), crcAccumulate(), endpointArgs, heartbeat(), isAllowedOrigin(), outputs (+8 more)
 
-### Community 37 - "AeroVane optimization progress"
-Cohesion: 0.13
-Nodes (14): AeroVane optimization progress, Current checkpoint, Exact next step, Final production-readiness audit (2026-12-24), Global atlas and scheduled-update checkpoint (2026-12-26), Known issues / pending decisions, Measured improvement, Modified files (+6 more)
+### Community 37 - "GridLayout.tsx"
+Cohesion: 0.23
+Nodes (10): GridLayout(), addPlotWidget(), applyColumns(), emitPositions(), GridLayoutProps, PlotPanelProps, SignalSelectorProps, PlotInteractionController (+2 more)
 
 ### Community 38 - "overrides"
 Cohesion: 0.67
@@ -361,41 +332,41 @@ Nodes (3): overrides, seroval, seroval-plugins
 Cohesion: 0.15
 Nodes (7): computeBaudDivisor(), FTDI_VENDOR_ID, FtdiSerialPort, getGrantedFtdiPorts(), requestFtdiPort(), SUB_INTEGER_TABLE, ControlTransferCall
 
-### Community 41 - "mavlink-bridge.test.mjs"
+### Community 41 - "ref_node_path"
 Cohesion: 0.12
-Nodes (6): RFC-6455, server, BRIDGE, freePort(), SERVER, startServer()
+Nodes (9): RFC-6455, COPIES, expectedCopy(), FONTS, HEADER, SOURCE, syncTheme(), BRIDGE (+1 more)
 
 ### Community 42 - "normalize_datasets"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (13): FakeDataset, ULogAdapterTests, ULogParserIntegrationTests, _add_attitude(), Dataset, _finite(), _frame_metadata(), _infer_flight_phases() (+5 more)
 
 ### Community 43 - "services/index.ts"
-Cohesion: 0.08
-Nodes (55): CloseIcon(), Divider(), HelpIcon(), MUTED_STYLE, SectionLabel(), SettingsModal(), handleClearDialectUrl(), handleFileSelected() (+47 more)
+Cohesion: 0.11
+Nodes (43): CloseIcon(), Divider(), HelpIcon(), MUTED_STYLE, SectionLabel(), SettingsModal(), handleClearDialectUrl(), handleFileSelected() (+35 more)
 
 ### Community 44 - "🛸 AeroVane"
 Cohesion: 0.12
 Nodes (17): 🧠 About the AI safety features, 🛸 AeroVane, 🏗️ Architecture, 👤 Author, 🧭 Common workflows, 🛠️ Development, ✨ Features, Install, build, run (+9 more)
 
-### Community 45 - "AeroVane optimization plan"
-Cohesion: 0.20
-Nodes (9): AeroVane optimization plan, Architecture, Global offline atlases (2026-12-26), Measured baseline (2026-12-24), Offline map data continuation (2026-12-24), Offline Satellite work (completed 2026-12-24), Release checklist, Risks and guardrails (+1 more)
+### Community 45 - "MavlinkCrc"
+Cohesion: 0.16
+Nodes (9): calculateFrameCrc(), MavlinkCrc, FrameResult, CrcError, Emitted, UnknownMessage, buildHeartbeat(), signedHeartbeat() (+1 more)
 
 ### Community 46 - "Phase 2: One parser path, one feature definition"
-Cohesion: 0.07
-Nodes (27): Algorithm 1: Isolation Forest (normal-behaviour model), Algorithm 2: Gradient-boosted trees (fault classifier), Bugs found on the way (and why they matter), Calibration: making "80%" mean 80%, Detection is not identification, Explanations, Feature design: relative, not absolute, How AeroVane's flight-fault AI works: a learning guide (+19 more)
+Cohesion: 0.11
+Nodes (19): Bugs found on the way (and why they matter), Detection is not identification, Feature design: relative, not absolute, How AeroVane's flight-fault AI works: a learning guide, How to repeat the whole pipeline, Labelling windows, Metrics that match what a pilot experiences, Phase 1: Collecting data (+11 more)
 
 ### Community 47 - "logfile"
 Cohesion: 0.08
 Nodes (8): buf2str(), gps_coord_distance(), logfile, msgformat, msgt_with_instances, readfunc, textlogfile, typelen
 
 ### Community 48 - "MavlinkTelemetryNormalizer"
-Cohesion: 0.17
-Nodes (11): addNumber(), addScaled(), buildAvailability(), decodeFirmwareVersion(), EXPECTED_SIGNALS, MavlinkTelemetryNormalizer, numericField(), Units (+3 more)
+Cohesion: 0.21
+Nodes (7): addNumber(), addScaled(), buildAvailability(), decodeFirmwareVersion(), MavlinkTelemetryNormalizer, numericField(), MavlinkMessage
 
 ### Community 49 - "TelemetrySample"
-Cohesion: 0.10
-Nodes (12): DetectorFinding, angularError(), BatteryFaultDetector, CommunicationFaultDetector, GpsFaultDetector, DEFAULT_SAMPLE, engine(), fault() (+4 more)
+Cohesion: 0.14
+Nodes (7): DetectorFinding, angularError(), mapMavSeverity(), TemperatureFaultDetector, DEFAULT_SAMPLE, TelemetrySample, Canonical schema rules
 
 ### Community 50 - "ParameterDetail.tsx"
 Cohesion: 0.19
@@ -410,20 +381,20 @@ Cohesion: 0.14
 Nodes (18): Chevron(), Icon(), IconName, SHAPES, LogLibraryPane(), SEVERITY_COLORS, SEVERITY_LABELS, StatusTextLog() (+10 more)
 
 ### Community 53 - "fault-presentation.ts"
-Cohesion: 0.15
-Nodes (16): ActiveFaultFinding, FaultContext, FaultGuide, formatReading(), formatValue(), GUIDES, humanize(), PresentedFault (+8 more)
+Cohesion: 0.11
+Nodes (20): CODE_SIGNALS, CONDITION_SIGNALS, FaultContext, FaultGuide, formatEvidence(), formatReading(), formatValue(), GPS_FIXES (+12 more)
 
 ### Community 54 - "xml-parser.ts"
 Cohesion: 0.18
 Nodes (16): EnumDef, EnumEntryDef, FieldDef, generateJson(), getArrayLength(), getBaseType(), mergeDialects(), MessageDef (+8 more)
 
-### Community 55 - "store/index.ts"
-Cohesion: 0.09
-Nodes (32): App(), AppContent(), handleSelectTab(), AppContentProps, MapView, ParametersView, HelpOverlay(), [expandedGroups, setExpandedGroups] (+24 more)
+### Community 55 - "solid-js"
+Cohesion: 0.08
+Nodes (30): App(), AppContent(), handleSelectTab(), AppContentProps, MapView, ParametersView, HelpOverlay(), toggleSetItem() (+22 more)
 
 ### Community 56 - "worker-controller-serial.test.ts"
-Cohesion: 0.08
-Nodes (4): commonJson, connectSerial(), initController(), MockSerial
+Cohesion: 0.10
+Nodes (3): commonJson, connectSerial(), initController()
 
 ### Community 57 - "main.js"
 Cohesion: 0.14
@@ -434,8 +405,8 @@ Cohesion: 0.08
 Nodes (10): Navigator, USB, USBAlternateInterface, USBConfiguration, USBConnectionEvent, USBControlTransferParameters, USBDevice, USBEndpoint (+2 more)
 
 ### Community 59 - "satellite.mjs"
-Cohesion: 0.35
-Nodes (10): clipGeoTiff(), EARTH_SEARCH, estimateSentinelImage(), findSentinelScene(), importGeoTiffImage(), installSentinelImage(), lonLatToUtm(), nativeMaxZoom() (+2 more)
+Cohesion: 0.11
+Nodes (25): author, dependencies, @protomaps/basemaps@5.7.2, description, devDependencies, geotiff@^3.0.5, maplibre-gl@^5.24.0, pmtiles@^4.5.0 (+17 more)
 
 ### Community 60 - "ParameterArrayDetail.tsx"
 Cohesion: 0.36
@@ -445,24 +416,20 @@ Nodes (7): ElementSlider(), formatArrayValues(), ParameterArrayDetail(), Paramet
 Cohesion: 0.07
 Nodes (29): scripts, bridge, build, build:saved-ai, build:saved-map, dev, dev:bridge, dev:live (+21 more)
 
-### Community 62 - "PlotTabBar"
-Cohesion: 0.12
-Nodes (19): PlotTabBar(), cancelRename(), commitRename(), handleAdd(), handleDelete(), handleDoubleClick(), handleDrop(), handleInputKeyDown() (+11 more)
+### Community 62 - "autopilot-version-format.ts"
+Cohesion: 0.29
+Nodes (9): CUSTOM_VERSION_FIELDS, formatAutopilotVersionField(), formatCustomVersion(), formatSwVersion(), formatUid(), formatUid2(), readLeUint32(), SW_VERSION_FIELDS (+1 more)
 
-### Community 63 - "prepare_basic_full_corpus.py"
-Cohesion: 0.26
-Nodes (6): digest(), load_metadata(), main(), acquire(), records(), BasicCorpusTests
+### Community 63 - "eda.py"
+Cohesion: 0.38
+Nodes (7): balance_table(), coverage_table(), duplicates(), flights_table(), leakage(), main(), quality_lines()
 
 ### Community 64 - "json"
-Cohesion: 0.13
+Cohesion: 0.11
 Nodes (12): _message(), write_minimal_ulog(), alfa(), _assign_alfa_splits(), convert_ulog(), hashed_split(), main(), _merge() (+4 more)
 
-### Community 65 - "ParametersView.tsx"
-Cohesion: 0.22
-Nodes (5): ParameterGroup(), ParameterGroupProps, ParametersView(), toggleGroup(), ParamGroup
-
 ### Community 66 - "hashlib"
-Cohesion: 0.23
+Cohesion: 0.21
 Nodes (10): download(), is_normal(), load_dbinfo(), main(), record(), select(), summary(), vehicle_group() (+2 more)
 
 ### Community 67 - "Third-Party Attributions & Open Source Notices"
@@ -475,39 +442,35 @@ Nodes (18): activeTraces, add_trace_to_plot(), apply_signal_preset(), build_navb
 
 ### Community 69 - "debug-console.ts"
 Cohesion: 0.11
-Nodes (24): [consoleHeight, setConsoleHeight], DebugConsole(), [isExpanded, setIsExpanded], LEVEL_COLORS, LEVEL_LABELS, [levelFilter, setLevelFilter], [sourceFilter, setSourceFilter], ErrorCallback (+16 more)
+Nodes (25): [consoleHeight, setConsoleHeight], DebugConsole(), [isExpanded, setIsExpanded], LEVEL_COLORS, LEVEL_LABELS, [levelFilter, setLevelFilter], [sourceFilter, setSourceFilter], ErrorCallback (+17 more)
 
-### Community 70 - "mavlink-bridge.test.mjs"
-Cohesion: 0.09
-Nodes (12): root, output, root, escapeRegExp(), fingerprintQueries(), hashOf(), reference(), fileSource() (+4 more)
+### Community 70 - "ParametersView"
+Cohesion: 0.22
+Nodes (5): ParameterGroup(), ParameterGroupProps, ParametersView(), toggleGroup(), ParamGroup
 
-### Community 71 - "maps.spec.ts"
+### Community 72 - "validate_canonical.py"
+Cohesion: 0.22
+Nodes (6): CanonicalValidationTests, _finite_number(), main(), _mapping(), validate_jsonl(), validate_sample()
+
+### Community 73 - "Phase 4: Models"
+Cohesion: 0.25
+Nodes (8): Algorithm 1: Isolation Forest (normal-behaviour model), Algorithm 2: Gradient-boosted trees (fault classifier), Calibration: making "80%" mean 80%, Explanations, One model file, two languages, Phase 4: Models, The domain-shift lesson, Thresholds and persistence
+
+### Community 74 - "ML data governance policy"
+Cohesion: 0.33
+Nodes (6): Data admission, ML data governance policy, Privacy and consent, Retention and deletion, Roles and approval, Security and incidents
+
+### Community 75 - "mavlink-service.ts"
+Cohesion: 0.14
+Nodes (6): IByteSource, CONTROL_PLANE_MESSAGES, MavlinkService, MessageCallback, PacketCallback, GenericMessageTracker
+
+### Community 76 - "maps.spec.ts"
 Cohesion: 0.40
 Nodes (5): goOffline(), isLocal(), MAPS_INSTALLED, NOT_MAP_TRAFFIC, ROOT
 
-### Community 72 - "validate_canonical.py"
-Cohesion: 0.20
-Nodes (6): CanonicalValidationTests, _finite_number(), main(), _mapping(), validate_jsonl(), validate_sample()
-
-### Community 73 - "xml-parser.ts"
-Cohesion: 0.11
-Nodes (4): MemoryDirectoryHandle, MemoryFile, MemoryFileHandle, MemoryWritable
-
-### Community 74 - "ML data governance policy"
+### Community 77 - "release.py"
 Cohesion: 0.29
-Nodes (6): Data admission, ML data governance policy, Privacy and consent, Retention and deletion, Roles and approval, Security and incidents
-
-### Community 75 - "MavlinkFrameParser"
-Cohesion: 0.13
-Nodes (9): MavlinkMessageDecoder, MavlinkFrameParser, MavlinkMessageMetadata, MavlinkDecodeVerifierOptions, WaitForDecodedPacketOptions, decodeResponses(), batchProcessPackets(), mavlinkRegistry() (+1 more)
-
-### Community 76 - "AeroVane machine-learning workspace"
-Cohesion: 0.33
-Nodes (6): AeroVane machine-learning workspace, Frozen taxonomies, Governance gate, Portable model contract, Running tests, Training preflight
-
-### Community 77 - "argparse"
-Cohesion: 0.10
-Nodes (9): assess(), main(), CorpusReadinessTests, main(), sha256(), decide(), main(), DecideTest (+1 more)
+Nodes (4): decide(), main(), DecideTest, entry()
 
 ### Community 78 - "📡 AeroVane Live Viewer"
 Cohesion: 0.40
@@ -522,15 +485,15 @@ Cohesion: 0.25
 Nodes (5): build_inventory(), classify(), main(), sha256_file(), InventoryTests
 
 ### Community 81 - "inspect_archive.py"
-Cohesion: 0.19
+Cohesion: 0.20
 Nodes (8): inspect_archive(), main(), Member, _report(), _tar_members(), _unsafe_path(), _zip_members(), ArchiveInspectionTests
 
 ### Community 82 - "SpoofByteSource"
 Cohesion: 0.07
-Nodes (6): ByteCallback, IByteSource, ExternalByteSource, WebSocketByteSource, WebSocketLifecycleEvent, WorkerSerialByteSource
+Nodes (6): ByteCallback, ExternalByteSource, WebSocketByteSource, WebSocketLifecycleEvent, WorkerSerialByteSource, SerialState
 
 ### Community 83 - "serve-aerovane.mjs"
-Cohesion: 0.21
+Cohesion: 0.19
 Nodes (12): RFC-9110, directoryIndex, handleMapsApi(), jobs, mapsDir, mimeTypes, portIndex, readJson() (+4 more)
 
 ### Community 84 - "compilerOptions"
@@ -542,68 +505,52 @@ Cohesion: 0.13
 Nodes (15): ParserState, ReadingCompatFlags, ReadingComponentId, ReadingCrcHigh, ReadingCrcLow, ReadingIncompatFlags, ReadingLength, ReadingMessageIdHigh (+7 more)
 
 ### Community 86 - "build_batch_labels.py"
-Cohesion: 0.22
+Cohesion: 0.16
 Nodes (6): build(), canonical_bounds(), convert_annotation(), main(), source_key(), BatchLabelTests
 
 ### Community 87 - "select_candidates.py"
 Cohesion: 0.22
 Nodes (10): validate_private_mapping(), build_outputs(), candidates(), _file_metadata(), _locator(), main(), select(), _size() (+2 more)
 
-### Community 89 - "autopilot-version-format.ts"
-Cohesion: 0.29
-Nodes (9): CUSTOM_VERSION_FIELDS, formatAutopilotVersionField(), formatCustomVersion(), formatSwVersion(), formatUid(), formatUid2(), readLeUint32(), SW_VERSION_FIELDS (+1 more)
+### Community 88 - "SerialProbeService"
+Cohesion: 0.17
+Nodes (5): getSerialPortIdentity(), matchesSerialPortIdentity(), SerialPortInfoWithSerial, SerialProbeService, findPortByIdentity()
 
 ### Community 90 - "Contributor Covenant Code of Conduct"
 Cohesion: 0.15
 Nodes (12): 1. Correction, 2. Warning, 3. Temporary Ban, 4. Permanent Ban, Attribution, Contributor Covenant Code of Conduct, Enforcement, Enforcement Guidelines (+4 more)
 
 ### Community 91 - "ai-ui.js"
-Cohesion: 0.33
-Nodes (9): draw_ai_fault_regions(), escape_ai_html(), format_ai_time(), format_ai_value(), render_ai_analysis_error(), render_dataflash_ai_analysis(), render_fault_event_rail(), run_dataflash_ai_analysis() (+1 more)
-
-### Community 92 - "argparse"
-Cohesion: 0.32
-Nodes (5): assess(), _check(), main(), ReleaseGateTests, report()
-
-### Community 94 - "attachRegionPicker"
 Cohesion: 0.38
-Nodes (12): OfflineRegion, attachRegionPicker(), beginDrawing(), close(), confirm(), regionList(), showPanel(), start() (+4 more)
-
-### Community 95 - "MavlinkCrc"
-Cohesion: 0.25
-Nodes (5): calculateFrameCrc(), MavlinkCrc, buildHeartbeat(), signedHeartbeat(), calculateCrcExtra()
+Nodes (7): draw_ai_fault_regions(), escape_ai_html(), format_ai_time(), render_ai_analysis_error(), render_dataflash_ai_analysis(), render_fault_event_rail(), show_fault_on_graph()
 
 ### Community 96 - "scripts"
 Cohesion: 0.20
 Nodes (10): scripts, build, dev, e2e, e2e:headed, lint, preview, test (+2 more)
 
-### Community 97 - "package.json"
-Cohesion: 0.11
-Nodes (26): author, dependencies, @protomaps/basemaps@5.7.2, description, devDependencies, geotiff@^3.0.5, maplibre-gl@^5.24.0, pmtiles@^4.5.0 (+18 more)
+### Community 97 - "global-atlas.mjs"
+Cohesion: 0.36
+Nodes (10): buildSatellite(), buildTerrain(), GLOBAL_BOUNDS, main(), mapsDir, mercatorLatitude(), rasterTile(), sourcePixel() (+2 more)
 
 ### Community 98 - "Quick Start"
 Cohesion: 0.25
 Nodes (8): 1. Connecting with USB, 2. Launching with UDP (e.g. ArduPilot / SITL / PX4 Simulator), 3. Launching with Simulated / Fake Heartbeat Telemetry, 4. Who may connect, 5. Command-line Options, AeroVane MAVLink Bridges, Features, Quick Start
 
 ### Community 100 - "worker-controller.ts"
-Cohesion: 0.15
-Nodes (19): encodeTlogRecord(), controller, appendPacketToLog(), flushLogChunk(), flushPendingLogChunk(), INITIAL_LOG_STATE, LogState, PostEvent (+11 more)
+Cohesion: 0.11
+Nodes (30): MessageStats, StatsCallback, encodeTlogRecord(), controller, appendPacketToLog(), flushLogChunk(), flushPendingLogChunk(), INITIAL_LOG_STATE (+22 more)
 
 ### Community 101 - "SplitValidationTests"
-Cohesion: 0.21
+Cohesion: 0.19
 Nodes (5): load(), SplitValidationTests, _index(), main(), validate()
 
 ### Community 103 - "Contributing to AeroVane"
 Cohesion: 0.18
 Nodes (11): Branches, commits, and pull requests, Coding conventions, Contributing to AeroVane, Development setup, Licensing of contributions, Prerequisites, Pull request checklist, Rules (+3 more)
 
-### Community 104 - "Model evaluation"
-Cohesion: 0.25
-Nodes (7): BASiC simulated sensor classifier 1, First controlled real-data experiment, Historical synthetic integration prototype, Model evaluation, Professional candidate 1, Prospective advisory release gate, Second controlled real-data experiment
-
 ### Community 105 - "PlotChart.tsx"
-Cohesion: 0.18
-Nodes (20): cursorTooltipPlugin(), setCursor(), formatValue(), getChartColors(), PlotChart(), applyZoomRange(), fitToLogRange(), getVisibleSignals() (+12 more)
+Cohesion: 0.16
+Nodes (25): cursorTooltipPlugin(), setCursor(), formatValue(), getChartColors(), PlotChart(), applyZoomRange(), fitToLogRange(), getVisibleSignals() (+17 more)
 
 ### Community 106 - "bug_report.md"
 Cohesion: 0.29
@@ -613,10 +560,6 @@ Nodes (6): Actual Behavior, Additional Context, Environment, Expected Behavior, 
 Cohesion: 0.29
 Nodes (6): Accuracy target, Admitted for controlled acquisition, ALFA — DOI 10.1184/R1/12707963, BASiC — Zenodo 8199999, Public UAV fault-data source review, Quarantined or supplemental only
 
-### Community 108 - "UAV-SEAD cumulative corpus report"
-Cohesion: 0.29
-Nodes (6): Cumulative feature evidence, Leakage and lineage checks, Readiness gate, Reproduction, Result, UAV-SEAD cumulative corpus report
-
 ### Community 109 - "UAV-SEAD label-fitness and leakage review"
 Cohesion: 0.29
 Nodes (6): Admission rules, Finding, Gate decision, Leakage controls, Pilot mapping, UAV-SEAD label-fitness and leakage review
@@ -625,85 +568,37 @@ Nodes (6): Admission rules, Finding, Gate decision, Leakage controls, Pilot mapp
 Cohesion: 0.40
 Nodes (4): eslint@10.12.0, typescript-eslint@8.71.2, eslint, typescript-eslint
 
-### Community 111 - "UAV-SEAD Phase C precheck"
-Cohesion: 0.29
-Nodes (6): Frozen source, License and attribution, Precheck result, Privacy plan, Provenance finding, UAV-SEAD Phase C precheck
-
 ### Community 112 - "feature_request.md"
 Cohesion: 0.33
 Nodes (5): Additional Context, Alternatives Considered, Problem, Proposed Solution, Summary
-
-### Community 113 - "UAV-SEAD pilot report"
-Cohesion: 0.33
-Nodes (5): Artifacts, Gate decision, Outcome, Results, UAV-SEAD pilot report
-
-### Community 114 - "Experiment 2: nonlinear fresh-cohort evaluation"
-Cohesion: 0.33
-Nodes (5): Controlled project integration, Experiment 2: nonlinear fresh-cohort evaluation, Limitations and release decision, Protocol and leakage repair, Results
 
 ### Community 115 - "📊 AeroVane Saved Log Analyzer"
 Cohesion: 0.40
 Nodes (5): 📊 AeroVane Saved Log Analyzer, Features, Files, License, Run and test
 
 ### Community 116 - "smart-offline.mjs"
-Cohesion: 0.28
-Nodes (17): checkSmartUpdates(), clamp(), configureSmartOffline(), covers(), DEFAULTS, evictIfNeeded(), getSmartState(), normalizeBbox() (+9 more)
-
-### Community 117 - "UAV-SEAD Batch 003 acquisition report"
-Cohesion: 0.40
-Nodes (4): Data-quality finding, Outcome, Preprocessing and safety boundary, UAV-SEAD Batch 003 acquisition report
+Cohesion: 0.26
+Nodes (18): BUILDS_URL, checkSmartUpdates(), clamp(), configureSmartOffline(), covers(), DEFAULTS, evictIfNeeded(), getSmartState() (+10 more)
 
 ### Community 118 - "download_authorized_batch.py"
-Cohesion: 0.09
-Nodes (8): main(), PilotAuthorizationTests, main(), validate_authorization(), validate_proposal_binding(), RegistryValidationTests, main(), validate()
+Cohesion: 0.18
+Nodes (5): main(), PilotAuthorizationTests, main(), validate_authorization(), validate_proposal_binding()
 
 ### Community 119 - "MavDeckPage"
 Cohesion: 0.18
 Nodes (4): MavDeckPage, openLiveMap(), viewports, @playwright/test
 
-### Community 120 - "AeroVane anomaly-model datasets"
-Cohesion: 0.40
-Nodes (4): AeroVane anomaly-model datasets, Historical synthetic integration dataset, Reviewed real-data corpus, UAV-FD real propulsion-fault corpus
-
-### Community 121 - "BASiC simulated sensor classifier 1"
-Cohesion: 0.40
-Nodes (4): BASiC simulated sensor classifier 1, Decision and limitations, Protocol, Results
-
-### Community 122 - "Professional candidate 1 development report"
-Cohesion: 0.40
-Nodes (4): Data needed for the requested capability, Professional candidate 1 development report, Training protocol, Validation result
-
-### Community 123 - "Reviewed-v1 logistic experiment"
-Cohesion: 0.40
-Nodes (4): Decision and next research step, Protocol, Results, Reviewed-v1 logistic experiment
-
 ### Community 125 - "PULL_REQUEST_TEMPLATE.md"
 Cohesion: 0.50
 Nodes (3): Notes, Summary, Verification
-
-### Community 126 - "UAV-SEAD Batch 001 acquisition report"
-Cohesion: 0.50
-Nodes (3): Outcome, Safety boundary, UAV-SEAD Batch 001 acquisition report
-
-### Community 127 - "UAV-SEAD Batch 002 acquisition report"
-Cohesion: 0.50
-Nodes (3): Labels and preprocessing, Outcome, UAV-SEAD Batch 002 acquisition report
 
 ### Community 135 - "live-viewer/package.json"
 Cohesion: 0.11
 Nodes (21): author, bugs, url, dependencies, gridstack@^12.4.2, idb-keyval@^6.2.2, solid-js@1.9.17, uplot@^1.6.32 (+13 more)
 
-### Community 139 - "PlotPanel.tsx"
-Cohesion: 0.25
-Nodes (11): GridLayout(), addPlotWidget(), applyColumns(), emitPositions(), GridLayoutProps, PlotPanel(), PlotPanelProps, SignalSelectorProps (+3 more)
-
-### Community 141 - "MapView.tsx"
-Cohesion: 0.10
-Nodes (24): CrosshairIcon(), distanceM(), DownloadIcon(), FitIcon(), LAYER_ORDER, LayerIcon(), LngLat, keepOverlays() (+16 more)
-
 ### Community 143 - ".connectWebUsbAtBaud"
-Cohesion: 0.19
-Nodes (3): MavlinkDecodeVerifier, PortLike, WebSerialByteSource
+Cohesion: 0.16
+Nodes (4): MavlinkDecodeVerifier, PortLike, SerialBytesCallback, WebSerialByteSource
 
 ### Community 144 - "AeroVane design language"
 Cohesion: 0.40
@@ -717,14 +612,6 @@ Nodes (8): Data, Measurement bug found and fixed after the first test run, Metho
 Cohesion: 0.67
 Nodes (3): repository, type, url
 
-### Community 147 - "sync-theme.mjs"
-Cohesion: 0.33
-Nodes (7): COPIES, expectedCopy(), FONTS, HEADER, SOURCE, syncTheme(), root
-
-### Community 148 - "Workspace audit (2026-10-30)"
-Cohesion: 0.25
-Nodes (7): Baseline (before any change), Decisions, Final recheck (2026-10-31), Follow-ups (not done here), Not changed (needs a separate decision), Work items, Workspace audit (2026-10-30)
-
 ### Community 149 - "v2 dataset EDA (Phase 3)"
 Cohesion: 0.25
 Nodes (7): Duplicate flights (identical first 20 windows), Feature coverage (share of windows where the feature is present), Flights, Label balance (windows), Leakage check (a group must live in exactly one split), v2 dataset EDA (Phase 3), Value ranges (all windows)
@@ -737,21 +624,13 @@ Nodes (7): Data sources and licences, Download the areas where you fly, Importin
 Cohesion: 0.40
 Nodes (3): cacheFirst(), onlineMap(), PRECACHE_URLS
 
-### Community 153 - "Telemetry source compatibility"
-Cohesion: 0.33
-Nodes (5): ArduPilot DataFlash, Compatibility policy, MAVLink live and `.tlog`, PX4 ULog, Telemetry source compatibility
+### Community 153 - "ml/README.md"
+Cohesion: 0.09
+Nodes (17): AeroVane training data, Available but not used yet, Used by `pipeline/prepare_flights.py`, ArduPilot DataFlash, Compatibility policy, MAVLink live and `.tlog`, PX4 ULog, Telemetry source compatibility (+9 more)
 
-### Community 154 - "fault-model-detector.ts"
-Cohesion: 0.11
-Nodes (28): explain(), FAULT_NAMES, FAULT_TYPES, FaultModelDetector, formatNumber(), Score, applyIsotonic(), boostedProbabilities() (+20 more)
-
-### Community 155 - "core/index.ts"
-Cohesion: 0.32
-Nodes (6): EventEmitter, createPlotInteractionController(), InteractionMode, Listener, PlotInteractionSnapshot, ZoomRange
-
-### Community 157 - "Dataset license audit"
-Cohesion: 0.50
-Nodes (3): Dataset license audit, Evidence, Required follow-ups
+### Community 154 - "extract-windows.ts"
+Cohesion: 0.05
+Nodes (61): explain(), FAULT_NAMES, FAULT_TYPES, FaultModelDetector, FEATURE_LABELS, Score, applyIsotonic(), boostedProbabilities() (+53 more)
 
 ### Community 165 - "use-parameters.test.ts"
 Cohesion: 0.27
@@ -759,23 +638,23 @@ Nodes (6): ParamDef, ParamValueOption, RawParam, RawParamsFile, buildParamGroups
 
 ## Knowledge Gaps
 - **21 isolated node(s):** `WaitingForStx`, `ReadingLength`, `ReadingIncompatFlags`, `ReadingCompatFlags`, `ReadingSequence` (+16 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 998 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 910 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `🛸 AeroVane` connect `🛸 AeroVane` to `ml/README.md`?**
-  _High betweenness centrality (0.217) - this node is a cross-community bridge._
+  _High betweenness centrality (0.214) - this node is a cross-community bridge._
 - **What connects `WaitingForStx`, `ReadingLength`, `ReadingIncompatFlags` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `default-detectors.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.10869565217391304 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11384615384615385 - nodes in this community are weakly interconnected._
 - **Why does `🛠️ Development` connect `🛸 AeroVane` to `build_batch_labels.py`?**
-  _High betweenness centrality (0.206) - this node is a cross-community bridge._
-- **Should `numpy` be split into smaller, more focused modules?**
-  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.202) - this node is a cross-community bridge._
+- **Should `portable_export.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.1265597147950089 - nodes in this community are weakly interconnected._
 - **Why does `build()` connect `build_batch_labels.py` to `🛸 AeroVane`?**
-  _High betweenness centrality (0.206) - this node is a cross-community bridge._
-- **Should `window-features.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.11491935483870967 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.202) - this node is a cross-community bridge._
+- **Should `vitest` be split into smaller, more focused modules?**
+  _Cohesion score 0.05037531276063386 - nodes in this community are weakly interconnected._
