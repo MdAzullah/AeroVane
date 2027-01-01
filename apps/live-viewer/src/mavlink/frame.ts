@@ -23,7 +23,5 @@ export interface MavlinkFrame {
 
 export const MAVLINK_V1_STX = 0xFE;
 export const MAVLINK_V2_STX = 0xFD;
-export const MAVLINK_V1_HEADER_LEN = 5;   // bytes after STX
 export const MAVLINK_V2_HEADER_LEN = 9;   // bytes after STX
-export const MAVLINK_CRC_LEN = 2;
 export const MAVLINK_MAX_PAYLOAD_LEN = 255;

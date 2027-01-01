@@ -32,7 +32,3 @@ export const SIMULATION_FLIGHT_PROFILES = [
 
 export type SimulationEnvironmentId = typeof SIMULATION_ENVIRONMENTS[number]['id'];
 export type SimulationFlightProfileId = typeof SIMULATION_FLIGHT_PROFILES[number]['id'];
-
-export function isSpoofScenarioId(value: unknown): value is SpoofScenarioId {
-  return SPOOF_SCENARIOS.some(scenario => scenario.id === value);
-}

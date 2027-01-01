@@ -315,16 +315,6 @@ function set_map_path_notice(message) {
     notice.textContent = message;
 }
 
-function restore_flight_overlays() {
-    if (!currentGpsData) return;
-    const center = flightMap?.getCenter();
-    const zoom = flightMap?.getZoom();
-    const analysis = typeof savedLogAiResult !== 'undefined' ? savedLogAiResult : null;
-    draw_flight_map(currentGpsData);
-    if (analysis) draw_ai_fault_markers(analysis, document.logfile?.boot_time_ms_since_epoch || 0);
-    if (center && Number.isFinite(zoom)) requestAnimationFrame(() => flightMap?.jumpTo({ center, zoom }));
-}
-
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     selectedMapLayer = preferred_map_layer();
     try { routeColourMode = localStorage.getItem('aerovane-route-colour') || routeColourMode; } catch (_) {}

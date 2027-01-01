@@ -1,19 +1,6 @@
 /* Saved-log AI panel. The detector implementation is bundled from apps/live-viewer/src/analysis. */
 let savedLogAiResult = null;
 
-function run_dataflash_ai_analysis(log, filename) {
-    const status = document.getElementById('ai-analysis-status');
-    try {
-        status.textContent = 'Running shared safety detectors…';
-        const records = log.get_records();
-        const aiApi = window.AeroVaneAI;
-        savedLogAiResult = aiApi.analyzeDataFlashRecords(records);
-        render_dataflash_ai_analysis(savedLogAiResult, filename, log.boot_time_ms_since_epoch || 0);
-    } catch (error) {
-        render_ai_analysis_error(error);
-    }
-}
-
 function render_dataflash_ai_analysis(result, filename, bootTimeMs) {
     const status = document.getElementById('ai-analysis-status');
     const timeline = document.getElementById('ai-fault-timeline');

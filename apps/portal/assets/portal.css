@@ -121,7 +121,6 @@ nav { display: flex; justify-content: space-between; align-items: center; }
 }
 
 .hero { padding: 11vh 0 7vh; max-width: 830px; }
-.hero .eyebrow { animation: reveal-up .65s cubic-bezier(.2, .8, .2, 1) both; }
 .hero h1 {
   font-size: clamp(44px, 6vw, 78px);
   line-height: .98;

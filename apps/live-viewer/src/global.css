@@ -318,12 +318,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   max-width: 9rem;
 }
 
-.console-input {
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg-panel) 70%, transparent);
-  color: var(--text-primary);
-}
-
 .console-overlay {
   border: 1px solid var(--map-overlay-border);
   background:
@@ -498,8 +492,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .ai-fault-meta { margin-top: 3px; color: var(--text-quiet); }
 .ai-fault-summary { margin: 7px 0 0; color: var(--text-primary); }
 .ai-fault-urgency { margin: 7px 0 0; padding: 7px 9px; border-radius: var(--av-radius-control); background: color-mix(in srgb, var(--fault-color) 9%, transparent); color: var(--text-primary); }
-.ai-fault-source { display: inline-block; margin-top: 7px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary); font-size: var(--av-size-xs); }
-.ai-fault-section-label { margin: 8px 0 2px; color: var(--text-quiet); font-size: var(--av-size-2xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .ai-fault-evidence { margin: 5px 0 0; color: var(--text-secondary); }
 .ai-fault-evidence span { color: var(--text-quiet); }
 .ai-fault-action { margin: 5px 0 0; color: var(--text-primary); }
