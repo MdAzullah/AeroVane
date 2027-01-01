@@ -59,10 +59,11 @@ export function validatePortableFaultModel(value: unknown): PortableFaultModel |
   if (!value || typeof value !== 'object') return null;
   const model = value as PortableFaultModel;
   if (model.schema_version !== '2.0.0' || model.model_kind !== 'aerovane-fault-model' || model.advisory_only !== true) return null;
-  // The extractor and the model must agree on the feature layout, name by name.
-  if (model.features?.length !== FEATURE_NAMES.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
+  // The extractor and the model must agree on the feature layout, name by name. New features are
+  // only ever appended, so a model trained on an earlier, shorter list still lines up.
+  if (!model.features?.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
   if (!Number.isInteger(model.persistence_windows) || model.persistence_windows < 1) return null;
-  if (model.explanation?.median?.length !== FEATURE_NAMES.length || model.explanation?.scale?.length !== FEATURE_NAMES.length) return null;
+  if (model.explanation?.median?.length !== model.features.length || model.explanation?.scale?.length !== model.features.length) return null;
   const normal = model.normal_model;
   if (normal?.kind !== 'isolation-forest' || !normal.trees?.length || normal.imputation?.length !== normal.feature_indices?.length) return null;
   if (!normal.trees.every(validTree) || !Number.isFinite(normal.threshold) || !(normal.normaliser > 0)) return null;

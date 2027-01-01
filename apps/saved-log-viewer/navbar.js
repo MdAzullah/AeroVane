@@ -13,7 +13,7 @@ function build_navbar(itemlist) {
 
     nav.innerHTML = `
         <div class="sidebar-header">
-            <h3>Signals & Messages</h3>
+            <h3>Signals &amp; messages</h3>
             <input type="text" id="signalSearch" placeholder="Search signals (e.g. Alt, Pitch)..." oninput="filter_signals(this.value)">
         </div>
         <ul id="msglist"></ul>
@@ -51,7 +51,7 @@ function create_entry(msgt, instance) {
     header.className = "msg-header";
     header.innerHTML = `
         <span class="msg-title">
-            <span class="caret-icon">▶</span>
+            <span class="caret-icon"></span>
             <strong>${escape_app_html(msgt.name)}${instance >= 0 ? ` [${instance}]` : ''}</strong>
         </span>
         <span class="msg-count">${count.toLocaleString()}</span>
@@ -60,11 +60,7 @@ function create_entry(msgt, instance) {
     header.addEventListener("click", function() {
         const group = this.parentElement;
         const nested = group.querySelector(".nested");
-        const icon = group.querySelector(".caret-icon");
-        if (nested) {
-            const isOpen = nested.classList.toggle("active");
-            icon.textContent = isOpen ? "▼" : "▶";
-        }
+        if (nested) nested.classList.toggle("active");
     });
 
     entry.appendChild(header);
@@ -123,10 +119,8 @@ function filter_signals(query) {
         if (q === "" || hasMatchingSignal || title.includes(q)) {
             group.style.display = "block";
             const nested = group.querySelector(".nested");
-            const icon = group.querySelector(".caret-icon");
             if (q !== "" && nested && hasMatchingSignal) {
                 nested.classList.add("active");
-                if (icon) icon.textContent = "▼";
             }
         } else {
             group.style.display = "none";

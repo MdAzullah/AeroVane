@@ -4,7 +4,7 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { StyleSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
-  MAP_TYPES, ONLINE_STYLE, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
+  MAP_TYPES, ONLINE_STYLE, areaTiles, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, missingDetailNote, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
   type MapChoice, type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
@@ -245,9 +245,38 @@ describe('Google-like look', () => {
     const sentinel = { ...own, id: 'sentinel', satellite: { ...own.satellite, resolution: 10 } };
     const hybrid = hybridStyle(style as never, [own, sentinel], ORIGIN);
     expect(validateStyleMin(hybrid as never).map(error => error.message)).toEqual([]);
-    expect(hybrid.layers.slice(0, 3).map(layer => layer.id)).toEqual(['imagery', 'satellite-berlin', hybrid.layers.find(layer => layer.type === 'symbol')!.id]);
+    // Streets lie below the photos, so they show where no photo loads; labels stay on top.
+    const firstLabel = hybrid.layers.findIndex(layer => layer.type === 'symbol');
+    expect(hybrid.layers.slice(firstLabel - 2, firstLabel).map(layer => layer.id)).toEqual(['imagery', 'satellite-berlin']);
+    expect(hybrid.layers.slice(0, firstLabel).some(layer => layer.type === 'line')).toBe(true);
+    expect(hybrid.layers.slice(firstLabel).every(layer => layer.type === 'symbol')).toBe(true);
   });
 
   it.each([['road', 'map'], ['dark', 'map'], ['light', 'map'], ['toString', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
     'old choice %s becomes %s', (old, expected) => expect(migrateMapChoice(old)).toBe(expected));
+
+  it('puts the local world picture under the online imagery, so offline satellite is never empty', () => {
+    const hybrid = hybridStyle({ version: 8, sources: {}, layers: [] }, [], ORIGIN, WORLD_ATLASES.worldSatellite);
+    expect(hybrid.layers.map(layer => layer.id)).toEqual(['world-satellite', 'imagery']);
+    expect(validateStyleMin(hybrid as never)).toEqual([]);
+  });
+
+  it('saves the surroundings of a flight, and only the overview of a very long one', () => {
+    const near = areaTiles([13.39, 52.49, 13.41, 52.51]);
+    const { x, y } = tileAt(13.4, 52.5, 14);
+    expect(near).toContainEqual({ z: 14, x, y });
+    expect(near.filter(tile => tile.z <= 2)).toHaveLength(21);
+    expect(near.length).toBeLessThan(400);
+    expect(Math.max(...areaTiles([5, 45, 15, 55]).map(tile => tile.z))).toBeLessThan(10);
+  });
+
+  it('explains an empty close-up offline, but not where an area or overview is installed', () => {
+    const manifest = { ...WITH_BERLIN, worldSatellite: WORLD_ATLASES.worldSatellite };
+    const delhi = { lng: 77.2, lat: 28.6, zoom: 15 };
+    expect(missingDetailNote(delhi, 'map', manifest)).toContain('no close-up map');
+    expect(missingDetailNote({ ...delhi, zoom: 7 }, 'map', manifest)).toBeNull();
+    const berlin = { lng: 13.4, lat: 52.5, zoom: 16 };
+    expect(missingDetailNote(berlin, 'map', manifest)).toBeNull();
+    expect(missingDetailNote(berlin, 'satellite', manifest)).toContain('no close-up satellite photo');
+  });
 });

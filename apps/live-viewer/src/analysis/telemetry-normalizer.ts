@@ -1,5 +1,6 @@
 import type { MavlinkMessage } from '../mavlink/decoder';
 import type { FlightPhase, TelemetrySample, TelemetrySource, VehicleIdentity } from './types';
+import { batteryLimitValues } from './battery-limits';
 import { isAutopilotHeartbeat, routeMavTypeToVehicleFamily } from './vehicle-family';
 
 const MAV_MODE_FLAG_SAFETY_ARMED = 128;
@@ -75,6 +76,15 @@ export class MavlinkTelemetryNormalizer {
       case 'BATTERY_STATUS':
         this.readBatteryStatus(message, values, units);
         break;
+      case 'PARAM_VALUE': {
+        // Only the autopilot's own settings count, not those of a gimbal or camera.
+        if (this.vehicles.get(message.systemId)?.componentId !== message.componentId) return null;
+        const id = message.values['param_id'];
+        const limit = typeof id === 'string' ? batteryLimitValues(id, numericField(message, 'param_value')) : undefined;
+        if (!limit) return null;
+        Object.assign(values, limit);
+        break;
+      }
       case 'GPS_RAW_INT':
         addNumber(message, 'fix_type', values, units, 'gps.fix_type', 'enum');
         addNumber(message, 'satellites_visible', values, units, 'gps.satellites', 'count', 255);
@@ -284,9 +294,13 @@ export class MavlinkTelemetryNormalizer {
   }
 
   private readBatteryStatus(message: Readonly<MavlinkMessage>, values: Values, units: Units): void {
+    const index = numericField(message, 'id');
+    if (index !== undefined && index > 0) values['battery.index'] = index;
     const voltages = message.values['voltages'];
     if (Array.isArray(voltages)) {
-      const valid = voltages.filter(value => Number.isFinite(value) && value > 0 && value < UINT16_MAX);
+      // Cells 11 to 14 are in a second field; 0 means "not used" there.
+      const extra = message.values['voltages_ext'];
+      const valid = [...voltages, ...(Array.isArray(extra) ? extra : [])].filter(value => Number.isFinite(value) && value > 0 && value < UINT16_MAX);
       if (valid.length > 0) {
         values['battery.voltage_v'] = valid.reduce((sum, value) => sum + value, 0) * 0.001;
         units['battery.voltage_v'] = 'V';

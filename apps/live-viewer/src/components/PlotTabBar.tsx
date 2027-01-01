@@ -8,6 +8,10 @@ import {
   setActiveSubTab,
   setAppState,
 } from '../store';
+import type { TimeWindow } from '../models';
+import { Icon } from './icons';
+
+const TIME_WINDOW_OPTIONS: TimeWindow[] = [5, 10, 30, 60, 120, 300];
 
 interface PlotTabBarProps {
   onLayoutDirty: () => void;
@@ -115,8 +119,8 @@ export default function PlotTabBar(props: PlotTabBarProps) {
       style={{
         'background-color': 'var(--bg-panel-2)',
         'border-color': 'var(--border-subtle)',
-        height: '34px',
-        'min-height': '34px',
+        height: '40px',
+        'min-height': '40px',
       }}
     >
       <For each={appState.plotTabs}>
@@ -224,8 +228,8 @@ export default function PlotTabBar(props: PlotTabBarProps) {
               <button
                 class={`flex items-center justify-center rounded transition-opacity ${IS_TOUCH_DEVICE ? 'opacity-60' : 'opacity-0 group-hover:opacity-100'}`}
                 style={{
-                  width: '16px',
-                  height: '16px',
+                  width: '20px',
+                  height: '20px',
                   color: 'var(--text-secondary)',
                 }}
                 onClick={(e) => handleDelete(e, tab.id)}
@@ -273,26 +277,33 @@ export default function PlotTabBar(props: PlotTabBarProps) {
         </svg>
       </button>
 
-      {/* Add Plot button on the tab bar */}
-      <div class="ml-auto flex items-center pr-2">
-        <button
-          class="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium interactive-hover transition-colors"
-          style={{
-            color: 'var(--text-primary)',
-            'background-color': 'var(--bg-hover)',
-            border: '1px solid var(--border-subtle)',
-          }}
-          onClick={() => setAppState('addPlotCounter', c => c + 1)}
-          title="Add a new plot to this tab"
-          aria-label="Add plot"
-        >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>+ Add Plot</span>
-        </button>
-      </div>
+      {/* Plot controls stay in view when many tabs scroll */}
+      <Show when={appState.isReady}>
+        <div class="sticky right-0 ml-auto flex h-full items-center gap-2 pl-3 pr-2" style={{ 'background-color': 'var(--bg-panel-2)' }}>
+          <Show when={!appState.logViewerState.isActive}>
+            <select
+              class="ui-field compact"
+              title="Time shown in every plot"
+              aria-label="Time window"
+              value={appState.timeWindow}
+              onChange={(e) => setAppState('timeWindow', Number(e.currentTarget.value) as TimeWindow)}
+            >
+              <For each={TIME_WINDOW_OPTIONS}>
+                {(tw) => <option value={tw}>{tw >= 60 ? `${tw / 60}m` : `${tw}s`}</option>}
+              </For>
+            </select>
+          </Show>
+          <button
+            class="ui-button compact"
+            onClick={() => setAppState('addPlotCounter', c => c + 1)}
+            title="Add plot"
+            aria-label="Add plot"
+          >
+            <Icon name="plus" size={14} />
+            <span>Add plot</span>
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }

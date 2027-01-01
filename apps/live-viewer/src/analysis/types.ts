@@ -87,6 +87,8 @@ export interface FaultEvidence {
   value: number;
   unit?: string;
   threshold?: number;
+  /** Value in normal flight, for AI evidence. */
+  typical?: number;
   description: string;
 }
 

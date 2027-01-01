@@ -21,7 +21,7 @@ describe('BatteryFaultDetector', () => {
   function engine(): FaultDetectionEngine {
     return new FaultDetectionEngine([new BatteryFaultDetector({
       activationDelayMs: 1_000, recoveryDelayMs: 1_000,
-      warningVoltageV: 10.5, criticalVoltageV: 9.9,
+      warningCellV: 3.5, criticalCellV: 3.3,
       rapidDropVPerSecond: 0.5, rapidDropWindowMs: 5_000,
     })]);
   }
@@ -58,6 +58,51 @@ describe('BatteryFaultDetector', () => {
     }
     return undefined;
   }
+
+  /** Feeds one value per second and returns the low-voltage faults that were raised. */
+  function lowFaults(voltages: number[], limits: Record<string, number> = {}, extra: Record<string, number> = {}) {
+    const detector = engine();
+    detector.processSample(sample(0, limits));
+    return voltages.flatMap((v, i) => detector.processSample(sample((i + 1) * 1_000, { 'battery.voltage_v': v, ...extra })))
+      .filter(event => event.type === 'created' && event.fault.key.startsWith('low-voltage')).map(event => event.fault);
+  }
+
+  it('estimates the limit from the pack size when the aircraft limit is unknown', () => {
+    expect(lowFaults([25, 24, 22, 22])).toEqual([]);
+    expect(lowFaults([25, 24, 20.5, 20.5])[0]).toMatchObject({ severity: 'warning', evidence: [{ threshold: 21, description: expect.stringContaining('6-cell') }] });
+    expect(lowFaults([50, 50, 39, 39])[0]).toMatchObject({ severity: 'critical', evidence: [{ threshold: 39.6 }] });
+    expect(lowFaults([12.3, 12.3, 11, 11])).toEqual([]);
+  });
+
+  it("uses the aircraft's own limits, but not a leftover default that cannot fit the pack", () => {
+    expect(lowFaults([25, 20, 20], { 'battery.low_limit_v': 18, 'battery.critical_limit_v': 17 })).toEqual([]);
+    expect(lowFaults([50, 45, 45], { 'battery.low_limit_v': 45.6 })[0].evidence[0]).toMatchObject({ threshold: 45.6, description: expect.stringContaining('BATT_LOW_VOLT') });
+    expect(lowFaults([25, 20.5, 20.5], { 'battery.low_limit_v': 10.5 })[0].evidence[0].threshold).toBe(21);
+    expect(lowFaults([25, 24, 24], { 'battery.low_limit_v': 45.6 })).toEqual([]);
+  });
+
+  it('ignores USB power, and one noisy reading does not change the pack size', () => {
+    expect(lowFaults([0.11, 0.11, 0.11, 50, 50, 50])).toEqual([]);
+    const detector = engine();
+    for (let t = 0; t <= 6_000; t += 100) expect(detector.processSample(sample(t, { 'battery.voltage_v': t === 3_000 ? 60 : 24 }))).toEqual([]);
+  });
+
+  it('watches a second battery of another size on its own', () => {
+    const detector = engine();
+    const events = [0, 1_000, 2_000].flatMap(t => [
+      ...detector.processSample(sample(t, { 'battery.voltage_v': 50 })),
+      ...detector.processSample(sample(t + 1, { 'battery.voltage_v': 10.2, 'battery.index': 1 })),
+    ]);
+    expect(events.filter(event => event.type === 'created').map(event => event.fault.key)).toEqual(['low-voltage-2']);
+  });
+
+  it('keeps the last bad reading while the fault recovers', () => {
+    const detector = engine();
+    for (const t of [0, 1_000]) detector.processSample(sample(t, { 'battery.voltage_v': 10.3 }));
+    detector.processSample(sample(1_500, { 'battery.voltage_v': 50 }));
+    expect(detector.getActiveFaults()[0].evidence[0].value).toBe(10.3);
+    expect(fault(detector.processSample(sample(2_500, { 'battery.voltage_v': 50 })), 'low-voltage')).toMatchObject({ type: 'cleared', fault: { evidence: [{ value: 10.3 }] } });
+  });
 
   it('detects a sustained rapid voltage drop and ignores missing battery data', () => {
     const detector = engine();
@@ -115,7 +160,8 @@ describe('GpsFaultDetector', () => {
     const detector = engine();
     detector.processSample(sample(0, { 'gps.fix_type': 2 }));
     detector.processSample(sample(1_000, { 'gps.fix_type': 2 }));
-    expect(detector.processSample(sample(2_000, { 'gps.fix_type': 3 }))[0]?.type).toBe('updated');
+    expect(detector.processSample(sample(2_000, { 'gps.fix_type': 3 }))).toEqual([]);
+    expect(detector.getActiveFaults()).toHaveLength(1);
     expect(detector.processSample(sample(3_000, { 'gps.fix_type': 3 }))[0]?.type).toBe('cleared');
   });
 });

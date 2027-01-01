@@ -1,4 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
+import { Icon, type IconName } from './icons';
 import { get, set, del } from 'idb-keyval';
 import { appState, setAppState } from '../store';
 import MessageMonitor from './MessageMonitor';
@@ -38,11 +39,11 @@ async function getFirstSaved<T>(keys: string[]): Promise<T | undefined> {
   return undefined;
 }
 
-const QUICK_PRESETS = [
-  { icon: '✈️', label: 'Attitude', detail: 'Roll & Pitch', title: 'Attitude (Roll & Pitch)', message: 'ATTITUDE', fields: ['roll', 'pitch'] },
-  { icon: '⛰️', label: 'Altitude', detail: 'Alt & Climb Rate', title: 'Altitude & Climb', message: 'VFR_HUD', fields: ['alt', 'climb'] },
-  { icon: '🔋', label: 'Battery', detail: 'Voltage & Current', title: 'Battery & Power', message: 'SYS_STATUS', fields: ['voltage_battery', 'current_battery'] },
-  { icon: '📡', label: 'GPS Health', detail: 'Satellites & HDOP', title: 'GPS & Satellites', message: 'GPS_RAW_INT', fields: ['satellites_visible', 'eph'] },
+const QUICK_PRESETS: { icon: IconName; label: string; detail: string; title: string; message: string; fields: string[] }[] = [
+  { icon: 'attitude', label: 'Attitude', detail: 'Roll & Pitch', title: 'Attitude (Roll & Pitch)', message: 'ATTITUDE', fields: ['roll', 'pitch'] },
+  { icon: 'altitude', label: 'Altitude', detail: 'Alt & Climb Rate', title: 'Altitude & Climb', message: 'VFR_HUD', fields: ['alt', 'climb'] },
+  { icon: 'battery', label: 'Battery', detail: 'Voltage & Current', title: 'Battery & Power', message: 'SYS_STATUS', fields: ['voltage_battery', 'current_battery'] },
+  { icon: 'gps', label: 'GPS Health', detail: 'Satellites & HDOP', title: 'GPS & Satellites', message: 'GPS_RAW_INT', fields: ['satellites_visible', 'eph'] },
 ];
 
 let plotIdCounter = 0;
@@ -383,11 +384,7 @@ export default function TelemetryView() {
             >
               <div>
                 <div
-                  class="text-[10px] uppercase tracking-[0.14em]"
-                  style={{
-                    color: 'var(--text-quiet)',
-                    'font-family': 'var(--av-font-mono)',
-                  }}
+                  class="ui-section-title"
                 >
                   Signals
                 </div>
@@ -483,40 +480,34 @@ export default function TelemetryView() {
                               </svg>
                             </div>
                             <h3 class="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-                              No Telemetry Plots in this Tab
+                              No plots in this tab
                             </h3>
-                            <p class="text-xs mt-1.5 mb-5" style={{ color: 'var(--text-secondary)' }}>
+                            <p class="text-sm leading-relaxed mt-1.5 mb-5" style={{ color: 'var(--text-secondary)' }}>
                               Add a blank plot to pick custom telemetry signals, or choose a quick starter preset below. You can also click any numeric field in the left <strong>Signals</strong> panel to start plotting immediately.
                             </p>
 
                             <button
-                              class="console-button w-full py-2 px-4 rounded text-sm font-medium mb-4 flex items-center justify-center gap-2"
-                              style={{
-                                'background-color': 'var(--accent)',
-                                color: '#ffffff',
-                              }}
+                              class="ui-button primary w-full mb-5" style={{ 'min-height': '36px' }}
                               onClick={() => addPlot('New Plot')}
                             >
-                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <line x1="12" y1="5" x2="12" y2="19" />
-                                <line x1="5" y1="12" x2="19" y2="12" />
-                              </svg>
+                              <Icon name="plus" />
                               <span>Create Blank Plot</span>
                             </button>
 
-                            <div class="text-[11px] font-medium uppercase tracking-wider mb-2" style={{ color: 'var(--text-quiet)' }}>
-                              Quick Flight Presets
+                            <div class="text-2xs font-medium mb-2 text-left" style={{ color: 'var(--text-secondary)' }}>
+                              Quick flight presets
                             </div>
 
                             <div class="grid grid-cols-2 gap-2 text-left">
                               {QUICK_PRESETS.map(preset => (
                                 <button
-                                  class="p-2 rounded text-xs border interactive-hover flex flex-col"
+                                  class="p-2.5 rounded text-sm border interactive-hover grid grid-cols-[auto_1fr] items-center gap-x-2.5 text-left"
                                   style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
                                   onClick={() => addPlot(preset.title, preset.fields.map((field, i) => createSignalConfig(preset.message, field, SIGNAL_COLORS[i])))}
                                 >
-                                  <span class="font-medium" style={{ color: 'var(--text-primary)' }}>{preset.icon} {preset.label}</span>
-                                  <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{preset.detail}</span>
+                                  <span class="row-span-2" style={{ color: 'var(--accent)' }}><Icon name={preset.icon} size={18} /></span>
+                                  <span class="font-medium" style={{ color: 'var(--text-primary)' }}>{preset.label}</span>
+                                  <span class="text-2xs" style={{ color: 'var(--text-secondary)' }}>{preset.detail}</span>
                                 </button>
                               ))}
                             </div>

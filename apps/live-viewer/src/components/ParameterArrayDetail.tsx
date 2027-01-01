@@ -236,7 +236,7 @@ export default function ParameterArrayDetail(props: ParameterArrayDetailProps) {
           class="px-4 py-2 rounded text-sm font-medium transition-colors"
           style={{
             'background-color': hasPendingEdits() ? 'var(--accent)' : 'var(--bg-hover)',
-            color: hasPendingEdits() ? '#000' : 'var(--text-secondary)',
+            color: hasPendingEdits() ? 'var(--accent-text)' : 'var(--text-secondary)',
             opacity: hasPendingEdits() ? '1' : '0.5',
             cursor: hasPendingEdits() ? 'pointer' : 'not-allowed',
           }}

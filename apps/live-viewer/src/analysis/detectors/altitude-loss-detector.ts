@@ -24,7 +24,7 @@ export class AltitudeLossFaultDetector implements FaultDetector {
     const bad = flying && this.throttlePct >= this.config.minimumThrottlePct && this.descentMps >= this.config.warningDescentMps;
     const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) return [{ status: 'cleared', key: 'high-throttle-descent' }];
-    if (!state.active) return [];
+    if (!state.breaching) return [];
     const critical = this.descentMps >= this.config.criticalDescentMps;
     return [{ status: 'active', key: 'high-throttle-descent', faultType: critical ? 'ALTITUDE_LOSS_CRITICAL' : 'ALTITUDE_LOSS_HIGH_THROTTLE', severity: critical ? 'critical' : 'warning', confidence: 0.93, message: critical ? 'Rapid altitude loss despite high throttle' : 'Vehicle is descending despite high throttle', evidence: [
       { signal: 'velocity.descent_mps', value: this.descentMps, unit: 'm/s', threshold: critical ? this.config.criticalDescentMps : this.config.warningDescentMps, description: 'Descent rate exceeds the configured limit' },

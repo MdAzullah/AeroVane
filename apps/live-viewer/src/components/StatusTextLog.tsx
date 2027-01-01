@@ -1,3 +1,4 @@
+import { Chevron } from './icons';
 import { createSignal, createEffect, onCleanup, For, Show } from 'solid-js';
 import {
   clearStatusTextEntries,
@@ -19,14 +20,14 @@ const SEVERITY_LABELS: Record<number, string> = {
 };
 
 const SEVERITY_COLORS: Record<number, string> = {
-  0: '#ef4444', // red
-  1: '#ef4444',
-  2: '#ef4444',
-  3: '#f97316', // orange
-  4: '#eab308', // amber
-  5: '#00d4ff', // cyan
-  6: '#94a3b8', // blue-gray
-  7: '#6b7280', // gray
+  0: 'var(--accent-red)',
+  1: 'var(--accent-red)',
+  2: 'var(--accent-red)',
+  3: 'var(--av-severe)',
+  4: 'var(--accent-yellow)',
+  5: 'var(--accent)',
+  6: 'var(--text-secondary)',
+  7: 'var(--text-quiet)',
 };
 
 export default function StatusTextLog() {
@@ -71,14 +72,12 @@ export default function StatusTextLog() {
     >
       {/* Header */}
       <div
-        class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer interactive-hover"
+        class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold cursor-pointer interactive-hover"
         style={{ color: 'var(--text-secondary)', 'background-color': 'var(--bg-panel)' }}
         onClick={() => setIsExpanded(prev => !prev)}
       >
         <div class="flex items-center gap-1.5">
-          <span style={{ 'font-size': '10px', 'line-height': '1' }}>
-            {isExpanded() ? '\u25BE' : '\u25B8'}
-          </span>
+          <Chevron open={isExpanded()} />
           <span>Status</span>
           <Show when={entries().length > 0}>
             <span

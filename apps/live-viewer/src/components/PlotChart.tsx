@@ -138,6 +138,9 @@ interface PlotChartProps {
   isPaused: boolean;
 }
 
+/** Canvas text cannot read CSS variables, so the shared font is named here. */
+const AXIS_FONT = '11px Inter, system-ui, sans-serif';
+
 export default function PlotChart(props: PlotChartProps) {
   const registry = useRegistry();
   const workerBridge = useWorkerBridge();
@@ -228,8 +231,8 @@ export default function PlotChart(props: PlotChartProps) {
       )],
       series,
       axes: [
-        { stroke: colors.axis, grid: { stroke: colors.grid, width: 1 } },
-        { stroke: colors.axis, grid: { stroke: colors.grid, width: 1 } },
+        { stroke: colors.axis, font: AXIS_FONT, grid: { stroke: colors.grid, width: 1 } },
+        { stroke: colors.axis, font: AXIS_FONT, grid: { stroke: colors.grid, width: 1 } },
       ],
       scales: {
         x: { time: true },

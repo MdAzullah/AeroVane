@@ -48,6 +48,19 @@ export const FEATURE_NAMES = [
   'actuator_max_mean',
   'actuator_saturation_frac',
   'actuator_std_max',
+  'rate_error_abs_mean',
+  'rate_error_abs_max',
+  'ekf_velocity_ratio_max',
+  'ekf_position_ratio_max',
+  'ekf_height_ratio_max',
+  'ekf_compass_ratio_max',
+  'position_jump_max',
+  'height_jump_max',
+  'position_velocity_gap',
+  'height_velocity_gap',
+  'position_error_mean',
+  'height_error_mean',
+  'height_std',
 ] as const;
 
 export type FeatureName = typeof FEATURE_NAMES[number];
@@ -62,7 +75,7 @@ export interface FeatureWindow {
 }
 
 /** One 200 ms snapshot of derived quantities; undefined = missing. */
-interface GridPoint {
+export interface GridPoint {
   voltage?: number;
   current?: number;
   accel?: number;
@@ -77,6 +90,21 @@ interface GridPoint {
   throttle?: number;
   vibration?: number;
   ekf?: number;
+  ekfVelocity?: number;
+  ekfPosition?: number;
+  ekfHeight?: number;
+  ekfCompass?: number;
+  /** Size of the roll/pitch/yaw rate error vector. */
+  rateError?: number;
+  /** Local position and velocity (NED). Only differences are used as features, never the position itself. */
+  north?: number;
+  east?: number;
+  down?: number;
+  velocityNorth?: number;
+  velocityEast?: number;
+  velocityDown?: number;
+  positionError?: number;
+  heightError?: number;
   satellites?: number;
   hdop?: number;
   /** Indexed by output channel; undefined where a channel is unused or out of PWM range. */
@@ -88,6 +116,13 @@ const EKF_RATIO_SIGNALS = [
   'ekf.pos_horiz_variance', 'ekf.pos_vert_variance',
   'ekf.velocity_test_ratio', 'ekf.position_test_ratio', 'ekf.height_test_ratio', 'ekf.magnetometer_test_ratio',
 ];
+/** PX4 log, ArduPilot log and live MAVLink names for the same check. */
+const EKF_AXIS_SIGNALS = {
+  ekfVelocity: ['ekf.velocity_test_ratio', 'ekf.velocity_variance'],
+  ekfPosition: ['ekf.position_test_ratio', 'ekf.position_variance', 'ekf.pos_horiz_variance'],
+  ekfHeight: ['ekf.height_test_ratio', 'ekf.height_variance', 'ekf.pos_vert_variance'],
+  ekfCompass: ['ekf.magnetometer_test_ratio', 'ekf.compass_variance'],
+} as const;
 const ACTUATOR_SIGNALS = Array.from({ length: 16 }, (_, index) => `actuator.output_${index + 1}_us`);
 const PWM_MIN = 800;
 const PWM_MAX = 2_200;
@@ -101,6 +136,9 @@ export class WindowFeatureExtractor {
   private nextWindowEndMs?: number;
   private phase: FlightPhase = 'unknown';
   private family: VehicleFamily = 'unknown';
+
+  /** `onGridPoint` receives every 5 Hz snapshot, for models that read raw sequences. */
+  constructor(private readonly onGridPoint?: (atMs: number, point: GridPoint, phase: FlightPhase) => void) {}
 
   /** Feeds one sample; returns every window that the sample completed. */
   push(sample: Readonly<TelemetrySample>): FeatureWindow[] {
@@ -118,7 +156,9 @@ export class WindowFeatureExtractor {
     this.nextGridMs ??= sample.timestampMs;
     this.nextWindowEndMs ??= sample.timestampMs + WINDOW_MS;
     while (this.nextGridMs < sample.timestampMs) {
-      this.grid.push(this.snapshot(this.nextGridMs));
+      const point = this.snapshot(this.nextGridMs);
+      this.grid.push(point);
+      this.onGridPoint?.(this.nextGridMs, point, this.phase);
       if (this.grid.length > GRID_POINTS) this.grid.shift();
       this.nextGridMs += GRID_MS;
       if (this.nextGridMs >= this.nextWindowEndMs && this.grid.length === GRID_POINTS) {
@@ -159,6 +199,12 @@ export class WindowFeatureExtractor {
     const east = get('velocity.east_mps');
     const ekf = EKF_RATIO_SIGNALS.map(get).filter(isNumber);
     const vibration = ['x', 'y', 'z'].map(axis => get(`vibration.${axis}_mps2`)).filter(isNumber);
+    const first = (signals: readonly string[]) => signals.map(get).find(isNumber);
+    const localNorth = get('position.north_m');
+    const localEast = get('position.east_m');
+    const localDown = get('position.down_m');
+    const rateErrors = ([['x', 'roll'], ['y', 'pitch'], ['z', 'yaw']] as const).map(([axis, name]) =>
+      difference(get(`imu.${axis}gyro_radps`) ?? get(`attitude.${name}speed_rad_per_s`), get(`attitude.target_${name}speed_rad_per_s`)));
     const actuators = ACTUATOR_SIGNALS.map(get).map(pulse => isNumber(pulse) && pulse >= PWM_MIN && pulse <= PWM_MAX ? pulse : undefined);
     return {
       voltage: get('battery.voltage_v'),
@@ -176,6 +222,19 @@ export class WindowFeatureExtractor {
       throttle: get('throttle.pct'),
       vibration: vibration.length ? Math.max(...vibration) : undefined,
       ekf: ekf.length ? Math.max(...ekf) : undefined,
+      ekfVelocity: first(EKF_AXIS_SIGNALS.ekfVelocity),
+      ekfPosition: first(EKF_AXIS_SIGNALS.ekfPosition),
+      ekfHeight: first(EKF_AXIS_SIGNALS.ekfHeight),
+      ekfCompass: first(EKF_AXIS_SIGNALS.ekfCompass),
+      rateError: magnitude(...rateErrors),
+      north: localNorth,
+      east: localEast,
+      down: localDown,
+      velocityNorth: north,
+      velocityEast: east,
+      velocityDown: down,
+      positionError: magnitude(difference(localNorth, get('position.target_north_m')), difference(localEast, get('position.target_east_m'))),
+      heightError: magnitude(difference(localDown, get('position.target_down_m'))),
       satellites: get('gps.satellites'),
       hdop: get('gps.hdop'),
       actuators: actuators.some(isNumber) ? actuators : undefined,
@@ -209,6 +268,9 @@ export function computeFeatures(grid: ReadonlyArray<GridPoint | null>): FeatureV
   const rollErrorMax = stat(absolute(rollError), max);
   const pitchErrorMax = stat(absolute(pitchError), max);
 
+  const horizontal = unexplainedSteps(grid, [['north', 'velocityNorth'], ['east', 'velocityEast']]);
+  const vertical = unexplainedSteps(grid, [['down', 'velocityDown']]);
+
   const features: Record<FeatureName, number | null> = {
     battery_voltage_slope_pct_s: ratio(stat(voltage, slope), voltageMean, 100),
     battery_sag_ratio: voltageMean !== null && voltageMean > 0 ? (voltageMean - stat(voltage, min)!) / voltageMean : null,
@@ -240,15 +302,45 @@ export function computeFeatures(grid: ReadonlyArray<GridPoint | null>): FeatureV
     actuator_max_mean: stat(maxima, mean),
     actuator_saturation_frac: stat(saturation, mean),
     actuator_std_max: channelStdMax(actuators),
+    rate_error_abs_mean: stat(series('rateError'), mean),
+    rate_error_abs_max: stat(series('rateError'), max),
+    ekf_velocity_ratio_max: stat(series('ekfVelocity'), max),
+    ekf_position_ratio_max: stat(series('ekfPosition'), max),
+    ekf_height_ratio_max: stat(series('ekfHeight'), max),
+    ekf_compass_ratio_max: stat(series('ekfCompass'), max),
+    position_jump_max: stat(horizontal.map(length), max),
+    height_jump_max: stat(vertical.map(length), max),
+    position_velocity_gap: stat(horizontal, netLength),
+    height_velocity_gap: stat(vertical, netLength),
+    position_error_mean: stat(series('positionError'), mean),
+    height_error_mean: stat(series('heightError'), mean),
+    height_std: stat(series('down'), std),
   };
   return FEATURE_NAMES.map(name => features[name]);
 }
 
-type Reducer = (values: number[], indices: number[]) => number;
+type Reducer<T = number> = (values: T[], indices: number[]) => number;
+
+/** Movement per grid step that the measured velocity does not explain: a jump or drift of the position estimate. */
+function unexplainedSteps(grid: ReadonlyArray<GridPoint | null>, axes: ReadonlyArray<readonly ['north' | 'east' | 'down', 'velocityNorth' | 'velocityEast' | 'velocityDown']>): Array<number[] | undefined> {
+  return grid.map((point, index) => {
+    const before = index > 0 ? grid[index - 1] : undefined;
+    const steps = axes.map(([position, velocity]) => {
+      const moved = difference(point?.[position], before?.[position]);
+      const speeds = [point?.[velocity], before?.[velocity]];
+      return moved === undefined || !speeds.every(isNumber) ? undefined : moved - (speeds[0]! + speeds[1]!) / 2 * GRID_MS / 1000;
+    });
+    return steps.every(isNumber) ? steps as number[] : undefined;
+  });
+}
+
+const length = (step: number[] | undefined) => step && Math.hypot(...step);
+/** Size of the summed steps: slow drift adds up, symmetric noise cancels. */
+const netLength: Reducer<number[]> = steps => Math.hypot(...steps[0].map((_, axis) => steps.reduce((sum, step) => sum + step[axis], 0)));
 
 /** Applies a reducer to the present points, or null below MIN_COVERAGE. */
-function stat(values: ReadonlyArray<number | undefined>, reducer: Reducer): number | null {
-  const present: number[] = [];
+function stat<T = number>(values: ReadonlyArray<T | undefined>, reducer: Reducer<T>): number | null {
+  const present: T[] = [];
   const indices: number[] = [];
   values.forEach((value, index) => { if (value !== undefined) { present.push(value); indices.push(index); } });
   if (present.length < Math.max(2, values.length * MIN_COVERAGE)) return null;
@@ -290,6 +382,10 @@ function ratio(numerator: number | null, denominator: number | null, scale: numb
 
 function magnitude(...parts: Array<number | undefined>): number | undefined {
   return parts.every(isNumber) ? Math.hypot(...parts as number[]) : undefined;
+}
+
+function difference(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined || b === undefined ? undefined : a - b;
 }
 
 function wrapAngle(radians: number): number {

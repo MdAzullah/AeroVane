@@ -36,7 +36,7 @@ export class CommunicationFaultDetector implements FaultDetector {
         this.config.activationDelayMs, this.config.recoveryDelayMs,
       );
       if (state.cleared) findings.push({ status: 'cleared', key: 'telemetry' });
-      if (state.active) findings.push(this.activeFinding(
+      if (state.breaching) findings.push(this.activeFinding(
         'telemetry', 'TELEMETRY_TIMEOUT', 'critical', elapsed, this.config.telemetryTimeoutMs,
         'Telemetry has stopped arriving', 'Check the radio link and prepare for the configured failsafe response',
       ));
@@ -49,7 +49,7 @@ export class CommunicationFaultDetector implements FaultDetector {
         this.config.activationDelayMs, this.config.recoveryDelayMs,
       );
       if (state.cleared) findings.push({ status: 'cleared', key: 'heartbeat' });
-      if (state.active) findings.push(this.activeFinding(
+      if (state.breaching) findings.push(this.activeFinding(
         'heartbeat', 'HEARTBEAT_TIMEOUT', 'warning', elapsed, this.config.heartbeatTimeoutMs,
         'Vehicle heartbeat has stopped arriving', 'Verify vehicle status and the telemetry connection',
       ));

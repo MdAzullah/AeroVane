@@ -29,8 +29,9 @@ function render_file_picker(message = '') {
     dropCard.classList.remove('loading');
     dropCard.innerHTML = `<div class="drop-content">
         ${message ? `<p class="file-picker-message">${escape_app_html(message)}</p>` : ''}
-        <p class="drop-title">📂 Drag & Drop an ArduPilot DataFlash <code>*.bin</code> or <code>*.log</code> file here</p>
-        <label class="browse-btn">Browse File<input type="file" id="files" name="file" accept=".bin,.BIN,.log,.LOG" onchange="handle_onfilechange(event)"></label>
+        <span class="upload-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg></span>
+        <p class="drop-title"><strong>Drop a flight log here</strong><span>ArduPilot DataFlash <code>.bin</code> and text <code>.log</code></span></p>
+        <label class="browse-btn">Browse file<input type="file" id="files" name="file" accept=".bin,.BIN,.log,.LOG" onchange="handle_onfilechange(event)"></label>
     </div>`;
 }
 
@@ -86,7 +87,6 @@ function render_safety_banner(percent, done, skipped) {
     banner.dataset.percent = percent;
     banner.innerHTML = `
         <div class="safety-banner-inner">
-            <span class="safety-banner-icon">🔍</span>
             <span class="safety-banner-label">Running safety analysis… <strong>${percent}%</strong></span>
             <div class="safety-banner-bar"><div class="safety-banner-fill" style="width:${percent}%"></div></div>
             <button type="button" class="safety-banner-skip" onclick="skip_safety_analysis()">Skip</button>
@@ -150,7 +150,7 @@ function readfiles(files) {
                                     <span class="file-meta">${(file.size / (1024 * 1024)).toFixed(2)} MB &bull; ${lf.totalMessages.toLocaleString()} packets indexed in ${duration}s</span>
                                 </div>
                                 <label class="change-file-btn">
-                                    Change File
+                                    Change file
                                     <input type="file" id="files" name="file" accept=".bin,.BIN,.log,.LOG" onchange="handle_onfilechange(event)" style="display:none">
                                 </label>
                             </div>
@@ -249,6 +249,7 @@ async function init_main_plot() {
             text: '',
             font: { color: colors.text, size: 14 }
         },
+        font: { family: 'Inter, system-ui, sans-serif', size: 12 },
         paper_bgcolor: colors.background,
         plot_bgcolor: colors.background,
         showlegend: false,
@@ -303,7 +304,7 @@ function get_plot_theme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     return dark
         ? { background: '#0c1823', text: '#edf7ff', muted: '#9db1c0', grid: '#1a3242', zero: '#2b5064', slider: '#08121b', primary: '#4fdcff', secondary: '#45c495' }
-        : { background: '#ffffff', text: '#0b1a26', muted: '#5a6f80', grid: '#e3eaf0', zero: '#b4c6d3', slider: '#f5f8fb', primary: '#0a74a0', secondary: '#16835d' };
+        : { background: '#ffffff', text: '#0b1a26', muted: '#5a6f80', grid: '#e3eaf0', zero: '#b4c6d3', slider: '#f5f8fb', primary: '#09719c', secondary: '#16835d' };
 }
 
 function reset_graph_view() {
@@ -330,8 +331,6 @@ function set_theme(theme) {
     const normalized = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = normalized;
     document.documentElement.style.colorScheme = normalized;
-    const icon = document.getElementById('theme-icon');
-    if (icon) icon.textContent = normalized === 'dark' ? 'Sun' : 'Moon';
     const button = document.getElementById('theme-toggle');
     if (button) button.setAttribute('aria-label', normalized === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     try {

@@ -22,7 +22,7 @@ from eda import load
 from train import STRIDE_MS
 
 ROOT = Path(__file__).resolve().parents[2]
-V2 = ROOT / "data" / "interim" / "v2"
+WORK = ROOT / "data" / "interim" / "v3"
 
 
 def main() -> int:
@@ -37,7 +37,7 @@ def main() -> int:
         labels, ends, source = d["label"][rows_arr], d["end_ms"][rows_arr], d["source"][rows_arr[0]]
         kind = "weak" if source == "px4-review" else "labelled"
         normal_hours[kind] += (labels == "normal").sum() * STRIDE_MS / 3.6e6
-        path = V2 / "windows" / f"{flight}.rules.jsonl"
+        path = WORK / "windows" / f"{flight}.rules.jsonl"
         if not path.exists():
             continue
         for line in path.read_text().splitlines():

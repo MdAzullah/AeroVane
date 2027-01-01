@@ -1,12 +1,10 @@
-import { lazy, Show, For, Suspense } from 'solid-js';
+import { lazy, Show, Suspense } from 'solid-js';
 import { appState, setAppState } from '../store';
 import { useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
-import { STATUS_COLORS, type TimeWindow } from '../models';
+import { STATUS_COLORS } from '../models';
 import InstallPrompt from './InstallPrompt';
 
 const SettingsModal = lazy(() => import('./SettingsModal'));
-
-const TIME_WINDOW_OPTIONS: TimeWindow[] = [5, 10, 30, 60, 120, 300];
 
 interface ToolbarProps {
   onSelectTab: (tabId: 'telemetry' | 'map' | 'parameters') => void;
@@ -78,7 +76,7 @@ export default function Toolbar(props: ToolbarProps) {
     >
       {/* Left: Tab navigation */}
       <div class="toolbar-primary flex items-center gap-2">
-        <a href="/" class="live-brand" aria-label="AeroVane home"><span>AV</span><b>AERO<i>VANE</i></b><small>LIVE OPS</small></a>
+        <a href="/" class="live-brand" aria-label="AeroVane home"><span>AV</span><b>AERO<i>VANE</i></b></a>
         <div
           class="flex overflow-hidden"
           style={{ border: '1px solid var(--border-subtle)', 'background-color': 'transparent' }}
@@ -94,6 +92,16 @@ export default function Toolbar(props: ToolbarProps) {
       <div class="flex items-center gap-2.5">
         <InstallPrompt />
 
+        {/* Connection state, next to the controls that change it */}
+        <div
+          class="w-2 h-2 shrink-0 rounded-full transition-colors"
+          data-testid="connection-status"
+          role="img"
+          aria-label={`Connection: ${appState.connectionStatus}`}
+          title={appState.connectionStatus}
+          style={{ 'background-color': STATUS_COLORS[appState.connectionStatus] }}
+        />
+
         {/* Serial connection */}
         <Show when={isSerialSupported() && !appState.logViewerState.isActive}>
           <Show when={!appState.autoConnect} fallback={
@@ -102,10 +110,7 @@ export default function Toolbar(props: ToolbarProps) {
               <Show when={shouldShowGrantAccess()}>
                 <button
                   onClick={handleGrantAccess}
-                  class="console-button px-3 py-1 rounded text-sm font-medium transition-colors"
-                  style={{
-                    color: 'var(--text-primary)',
-                  }}
+                  class="ui-button"
                 >
                   {serialSessionController.backend === 'webusb' ? 'Grant USB Access' : 'Grant Serial Access'}
                 </button>
@@ -121,18 +126,14 @@ export default function Toolbar(props: ToolbarProps) {
             <Show when={!isConnected()} fallback={
               <button
                 onClick={handleDisconnectSerial}
-                class="console-button px-3 py-1 rounded text-sm font-medium transition-colors"
-                style={{
-                  color: 'var(--text-primary)',
-                }}
+                class="ui-button"
               >
                 Disconnect
               </button>
             }>
               <button
                 onClick={handleConnectSerial}
-                class="console-button px-3 py-1 rounded text-sm font-medium transition-colors"
-                style={{ color: 'var(--text-primary)' }}
+                class="ui-button"
               >
                 {isWebSerialSupported() ? 'Connect Serial' : 'Connect USB'}
               </button>
@@ -152,29 +153,15 @@ export default function Toolbar(props: ToolbarProps) {
           onInput={(e) => setAppState('websocketUrl', e.currentTarget.value)}
           disabled={wsActive()}
           placeholder="ws://localhost:9988"
-          class="px-2 py-1 rounded text-xs"
-          style={{
-            'background-color': 'var(--bg-panel)',
-            color: 'var(--text-primary)',
-            border: '1px solid var(--border-subtle)',
-            width: '160px',
-          }}
+          class="ui-field toolbar-address w-44 font-mono"
+          aria-label="WebSocket address"
         />
         <button
           onClick={handleConnectWebSocket}
-          class="console-button px-3 py-1 rounded text-sm font-medium transition-colors"
-          style={{ color: 'var(--text-primary)' }}
+          class="ui-button"
         >
           {wsActive() ? 'Disconnect WS' : 'Connect WS'}
         </button>
-
-        {/* Status dot */}
-        <div
-          class="w-2.5 h-2.5 rounded-full transition-colors"
-          data-testid="connection-status"
-          title={appState.connectionStatus}
-          style={{ 'background-color': STATUS_COLORS[appState.connectionStatus] }}
-        />
 
         {/* Pause/Resume — only when connected */}
         <Show when={(appState.connectionStatus === 'connected' || appState.connectionStatus === 'no_data') && !appState.logViewerState.isActive}>
@@ -192,51 +179,11 @@ export default function Toolbar(props: ToolbarProps) {
         {/* Unload log button — only when a log is loaded */}
         <Show when={appState.logViewerState.isActive}>
           <button
-            class="console-button px-2 py-1 rounded text-xs interactive-hover"
-            style={{ color: 'var(--text-primary)' }}
+            class="ui-button"
             onClick={() => logViewerService.unload()}
           >
             Unload Log
           </button>
-        </Show>
-
-        {/* Telemetry controls — only when on telemetry tab and services ready */}
-        <Show when={appState.activeTab === 'telemetry' && appState.isReady}>
-          <button
-            onClick={() => setAppState('addPlotCounter', c => c + 1)}
-            class="console-button flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors"
-            style={{
-              color: 'var(--text-primary)',
-              'background-color': 'var(--bg-hover)',
-              border: '1px solid var(--border-subtle)',
-            }}
-            title="Add plot"
-            aria-label="Add plot"
-          >
-            <PlusIcon />
-            <span>Add Plot</span>
-          </button>
-
-          <Show when={!appState.logViewerState.isActive}>
-            <div class="flex items-center gap-1">
-              <select
-                class="console-input text-xs rounded px-1.5 py-0.5"
-                style={{
-                  color: 'var(--text-primary)',
-                }}
-                value={appState.timeWindow}
-                onChange={(e) => setAppState('timeWindow', Number(e.currentTarget.value) as TimeWindow)}
-              >
-                <For each={TIME_WINDOW_OPTIONS}>
-                  {(tw) => (
-                    <option value={tw}>
-                      {tw >= 60 ? `${tw / 60}m` : `${tw}s`}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </div>
-          </Show>
         </Show>
 
         <button
@@ -264,7 +211,8 @@ function SegmentButton(props: { id: 'telemetry' | 'map' | 'parameters'; label: s
   return (
     <button
       onClick={() => props.onSelect(props.id)}
-      class="px-3 py-1 text-sm font-medium transition-colors"
+      aria-current={isActive() ? 'page' : undefined}
+      class="px-3.5 h-[30px] text-sm font-medium transition-colors"
       style={{
         'background-color': isActive() ? 'var(--av-accent-soft)' : 'transparent',
         color: isActive() ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -282,7 +230,7 @@ function ModeToggle() {
   return (
     <Show when={appState.logViewerState.isActive}>
       <span
-        class="ml-1 text-[11px]"
+        class="ml-1 text-2xs"
         style={{
           color: 'var(--text-quiet)',
           'font-family': 'var(--av-font-mono)',
@@ -291,15 +239,6 @@ function ModeToggle() {
         Log: {appState.logViewerState.sourceName}
       </span>
     </Show>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
   );
 }
 

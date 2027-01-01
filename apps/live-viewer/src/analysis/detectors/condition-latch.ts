@@ -1,5 +1,7 @@
 export interface ConditionLatchResult {
   active: boolean;
+  /** Active and out of limits right now; false during the recovery delay, so healthy values never overwrite the fault's reading. */
+  breaching: boolean;
   activated: boolean;
   cleared: boolean;
 }
@@ -30,7 +32,7 @@ export class ConditionLatch {
       }
     }
 
-    return { active: this.active, activated, cleared };
+    return { active: this.active, breaching: this.active && isBad, activated, cleared };
   }
 
   reset(): void {

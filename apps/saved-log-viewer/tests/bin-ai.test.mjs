@@ -158,6 +158,23 @@ test('shared notification presenter provides plain-language action guidance', as
   assert.ok(result.note.includes('not a confirmed fault'));
 });
 
+test('a log uses the low-battery limit stored in its own parameters', async () => {
+  const context = await loadRuntime();
+  const run = limit => JSON.parse(vm.runInContext(`JSON.stringify(AeroVaneAI.analyzeDataFlashRecords([
+    { name: 'PARM', instance: null, timestampMs: 0, values: { Name: 'BATT_LOW_VOLT', Value: ${limit} } },
+    ...Array.from({ length: 20 }, (_, i) => ({ name: 'BAT', instance: 0, timestampMs: 1000 + i * 1000, values: { Volt: i < 5 ? 50 : 45 } })),
+  ]).faults.filter(f => f.faultType === 'BATTERY_VOLTAGE_LOW').map(f => f.evidence[0].threshold))`, context));
+  assert.deepEqual(run(45.6), [45.6]);
+  assert.deepEqual(run(40), []);
+});
+
+test('ERR records are named, and resolved ones raise no fault', async () => {
+  const context = await loadRuntime();
+  const faults = vm.runInContext(`AeroVaneAI.analyzeDataFlashRecords([[8, 1], [8, 0], [10, 0]].map(([Subsys, ECode], i) => ({
+    name: 'ERR', instance: null, timestampMs: i * 60000, values: { Subsys, ECode } }))).faults.map(f => f.message).join('|')`, context);
+  assert.equal(faults, 'Ground station failsafe (error 8/1)|Flight mode change failed (error 10/0)');
+});
+
 test('DataFlash canonical extraction preserves missing values and sorts timestamps', async () => {
   const context = await loadRuntime();
   const samples = vm.runInContext(`AeroVaneAI.normalizeDataFlashRecords([
@@ -286,4 +303,22 @@ test('a very long text log yields its GPS path instead of overflowing the stack'
     return log.get_gps_series().lat.length;
   })()`, context);
   assert.equal(count, 200000);
+});
+
+test('the path legend explains every colour that the path can have', async () => {
+  const context = await loadMapRuntime();
+  const unexplained = JSON.parse(vm.runInContext(`(() => {
+    const gps = { lat: [0, 0.001, 0.001, 0.002, 0.002], lon: [0, 0, 0.001, 0.001, 0.002], alt: [10, 20, 20, 12, 12], vel: [0, 5, 10, 3, 0.5], time: [0, 1, 2, 3, 4], colourRange: { altitude: [10, 20], speed: [0, 10] } };
+    return JSON.stringify(['altitude', 'speed', 'vertical-speed', 'phase'].flatMap(mode => {
+      routeColourMode = mode;
+      const explained = new Set(route_legend(mode, gps).items.map(item => item[0]));
+      return [1, 2, 3, 4].map(b => route_colour(gps, b - 1, b)).filter(colour => !explained.has(colour));
+    }));
+  })()`, context));
+  assert.deepEqual(unexplained, []);
+  const labels = JSON.parse(vm.runInContext("JSON.stringify(route_legend('speed', { colourRange: { speed: [1, 10] } }).items.map(item => item[1]))", context));
+  assert.equal(labels[0], '0 – 2 m/s');
+  assert.equal(labels[4], '8 – 10 m/s');
+  const ticks = vm.runInContext("route_legend('altitude', { colourRange: { altitude: [75, 125] } }).ticks.join()", context);
+  assert.equal(ticks, '75,85,95,105,115,125');
 });

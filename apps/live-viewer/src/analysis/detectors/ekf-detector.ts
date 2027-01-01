@@ -23,7 +23,7 @@ export class EkfFaultDetector implements FaultDetector {
     const bad = errorFlags !== 0 || maximum >= this.config.warningVariance;
     const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) return [{ status: 'cleared', key: 'health' }];
-    if (!state.active) return [];
+    if (!state.breaching) return [];
     const critical = errorFlags !== 0 || maximum >= this.config.criticalVariance;
     const evidence = errorFlags !== 0
       ? { signal: 'ekf.error_flags', value: errorFlags, unit: 'bitmask', threshold: 0, description: 'EKF reports GPS glitch or accelerometer error flags' }

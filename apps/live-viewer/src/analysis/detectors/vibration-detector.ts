@@ -21,7 +21,7 @@ export class VibrationFaultDetector implements FaultDetector {
       const peak = Math.max(...axes.map(Math.abs));
       const state = this.vibrationLatch.update(peak >= this.config.warningMps2, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) findings.push({ status: 'cleared', key: 'excessive' });
-      if (state.active) {
+      if (state.breaching) {
         const critical = peak >= this.config.criticalMps2;
         findings.push({ status: 'active', key: 'excessive', faultType: critical ? 'VIBRATION_CRITICAL' : 'VIBRATION_EXCESSIVE', severity: critical ? 'critical' : 'warning', confidence: 0.94, message: critical ? 'Airframe vibration is critical' : 'Airframe vibration is excessive', evidence: [{ signal: 'vibration.peak_mps2', value: peak, unit: 'm/s²', threshold: critical ? this.config.criticalMps2 : this.config.warningMps2, description: 'Peak vibration exceeds the configured limit' }], suggestedAction: 'Land safely and inspect propellers, motors, and frame mounting' });
       }
@@ -34,7 +34,7 @@ export class VibrationFaultDetector implements FaultDetector {
       this.clippingTotal = total;
       const state = this.clippingLatch.update(increased, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) findings.push({ status: 'cleared', key: 'clipping' });
-      if (state.active) findings.push({ status: 'active', key: 'clipping', faultType: 'IMU_CLIPPING', severity: 'warning', confidence: 0.97, message: 'IMU clipping is increasing', evidence: [{ signal: 'imu.clipping_total', value: total, unit: 'count', description: 'Cumulative accelerometer clipping count continues to increase' }], suggestedAction: 'Reduce vibration and inspect IMU isolation before the next flight' });
+      if (state.breaching) findings.push({ status: 'active', key: 'clipping', faultType: 'IMU_CLIPPING', severity: 'warning', confidence: 0.97, message: 'IMU clipping is increasing', evidence: [{ signal: 'imu.clipping_total', value: total, unit: 'count', description: 'Cumulative accelerometer clipping count continues to increase' }], suggestedAction: 'Reduce vibration and inspect IMU isolation before the next flight' });
     }
     return findings;
   }

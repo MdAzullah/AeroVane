@@ -14,12 +14,26 @@
  * sets data-theme="light". The portal is dark only.
  */
 
+/* Self-hosted so every computer, online or not, shows the same letters (SIL Open Font License, see fonts/). */
+@font-face { font-family: "Inter"; src: url("./fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
 :root {
+  color-scheme: dark;
+  accent-color: var(--av-accent);
+
   /* Type */
   --av-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --av-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --av-label-size: 10px;
-  --av-label-tracking: .14em;
+  --av-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* One scale for all three apps; nothing is set smaller than 11px. In rem, so the Live viewer's UI zoom reaches it. */
+  --av-size-2xs: .6875rem; /* 11: counts, units, legends */
+  --av-size-xs: .75rem;    /* 12: secondary text, table rows */
+  --av-size-sm: .8125rem;  /* 13: controls and body */
+  --av-size-md: .9375rem;  /* 15: key values, card titles */
+  --av-size-lg: 1.0625rem; /* 17: panel headings */
+  --av-size-xl: 1.25rem;   /* 20: page title */
+  --av-label-size: var(--av-size-2xs);
+  --av-label-tracking: .08em;
 
   /* Shape: the portal is square; controls and panels only soften slightly. */
   --av-radius-control: 2px;
@@ -56,6 +70,11 @@
   --av-live: #4fdcff;
   --av-logs: #ad9dff;
   --av-logs-soft: rgba(157, 130, 255, .12);
+  /* Status: the same meaning and colour in every app, never used as decoration. */
+  --av-good: #3ddc97;
+  --av-warning: #f5b14c;
+  --av-severe: #ff9248; /* between warning and danger: the 'warning' fault level */
+  --av-danger: #ff6b6b;
   --av-grid-line: rgba(95, 213, 255, .08);
   --av-overlay: rgba(5, 11, 18, .86);
   --av-shadow-panel: 0 1px 2px rgba(0, 0, 0, .45);
@@ -65,6 +84,7 @@
 
 :root.light,
 :root[data-theme="light"] {
+  color-scheme: light;
   --av-bg: #eef3f7;
   --av-bg-gradient: linear-gradient(145deg, #f2f6f9, #eaf0f5 65%, #edf2f6);
   --av-surface: #ffffff;
@@ -77,17 +97,23 @@
   --av-border-subtle: rgba(16, 52, 77, .10);
   --av-text: #0b1a26;
   --av-text-secondary: #3f5566;
-  --av-text-muted: #5a6f80;
-  --av-accent: #0a74a0;
+  --av-text-muted: #586d7e;
+  --av-accent: #09719c;
   --av-accent-hover: #075f84;
   --av-accent-soft: rgba(10, 116, 160, .09);
   --av-on-accent: #ffffff;
-  --av-live: #0a74a0;
+  --av-live: #09719c;
   --av-logs: #5b43c9;
   --av-logs-soft: rgba(91, 67, 201, .09);
+  --av-good: #0b7a53;
+  --av-warning: #935400;
+  --av-severe: #b4430a;
+  --av-danger: #c43333;
   --av-grid-line: rgba(10, 40, 60, .07);
   --av-overlay: rgba(255, 255, 255, .92);
   --av-shadow-panel: 0 1px 2px rgba(16, 40, 60, .07);
   --av-shadow-raised: 0 12px 32px rgba(16, 40, 60, .12);
   --av-focus-ring: 0 0 0 3px rgba(10, 116, 160, .18);
 }
+
+::selection { background: color-mix(in srgb, var(--av-accent) 32%, transparent); }

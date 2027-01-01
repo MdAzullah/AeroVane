@@ -4,8 +4,9 @@ export interface DetectorTimingConfig {
 }
 
 export interface BatteryDetectorConfig extends DetectorTimingConfig {
-  warningVoltageV: number;
-  criticalVoltageV: number;
+  /** Volts per cell, used when the aircraft's own low-battery limits are not known. */
+  warningCellV: number;
+  criticalCellV: number;
   rapidDropVPerSecond: number;
   rapidDropWindowMs: number;
   /** Voltage (and current) are averaged over this long before the drop rate is taken. */
@@ -74,8 +75,8 @@ export interface StatusTextDetectorConfig {
 export const DEFAULT_BATTERY_DETECTOR_CONFIG: Readonly<BatteryDetectorConfig> = {
   activationDelayMs: 3_000,
   recoveryDelayMs: 5_000,
-  warningVoltageV: 10.5,
-  criticalVoltageV: 9.9,
+  warningCellV: 3.5,
+  criticalCellV: 3.3,
   rapidDropVPerSecond: 0.15,
   rapidDropWindowMs: 10_000,
   rapidDropSmoothingMs: 2_000,

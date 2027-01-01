@@ -73,4 +73,18 @@ describe('WindowFeatureExtractor', () => {
     for (let t = 3_600_100; t <= 3_606_000; t += 100) windows.push(...extractor.push(sample(t, { 'attitude.roll_rad': 0 })));
     expect(windows.map(window => window.endMs)).toEqual([3_605_000]);
   });
+
+  it('separates a position jump from real movement', () => {
+    const last = (jumpM: number) => {
+      const extractor = new WindowFeatureExtractor();
+      const windows: FeatureWindow[] = [];
+      for (let t = 0; t <= WINDOW_MS + 400; t += 100) {
+        windows.push(...extractor.push(sample(t, { 'position.north_m': 5 * t / 1000 + (t >= 3_000 ? jumpM : 0), 'position.east_m': 0, 'velocity.north_mps': 5, 'velocity.east_mps': 0 })));
+      }
+      return windows[0].features;
+    };
+    expect(last(0)[index('position_jump_max')]).toBeCloseTo(0, 6);
+    expect(last(4)[index('position_jump_max')]).toBeCloseTo(4, 6);
+    expect(last(4)[index('position_velocity_gap')]).toBeCloseTo(4, 6);
+  });
 });

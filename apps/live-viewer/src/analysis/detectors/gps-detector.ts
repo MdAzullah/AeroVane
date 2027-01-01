@@ -60,6 +60,6 @@ export class GpsFaultDetector implements FaultDetector {
   ): void {
     const state = this.latches[key].update(isBad, timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) findings.push({ status: 'cleared', key });
-    if (state.active) findings.push(activeFinding());
+    if (state.breaching) findings.push(activeFinding());
   }
 }

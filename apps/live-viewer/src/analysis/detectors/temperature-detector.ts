@@ -32,7 +32,7 @@ export class TemperatureFaultDetector implements FaultDetector {
     const criticalLimit = this.config[`${kind}CriticalC`];
     const state = this.latches[kind].update(value >= warning, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
     if (state.cleared) findings.push({ status: 'cleared', key: kind });
-    if (!state.active) return;
+    if (!state.breaching) return;
     const critical = value >= criticalLimit;
     findings.push({ status: 'active', key: kind, faultType: `${kind.toUpperCase()}_TEMPERATURE_${critical ? 'CRITICAL' : 'HIGH'}`, severity: critical ? 'critical' : 'warning', confidence: 0.96, message: `${kind === 'esc' ? 'ESC' : kind[0].toUpperCase() + kind.slice(1)} temperature is ${critical ? 'critical' : 'high'}`, evidence: [{ signal, value, unit: '°C', threshold: critical ? criticalLimit : warning, description: 'Measured temperature exceeds the configured limit' }], suggestedAction: 'Reduce load and land safely to inspect cooling and hardware condition' });
   }

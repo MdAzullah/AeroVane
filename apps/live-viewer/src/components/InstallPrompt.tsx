@@ -59,7 +59,7 @@ export default function InstallPrompt() {
           class="px-3 py-1 rounded text-sm font-medium transition-colors"
           style={{
             'background-color': 'var(--accent)',
-            color: '#000',
+            color: 'var(--accent-text)',
           }}
         >
           Update — Reload

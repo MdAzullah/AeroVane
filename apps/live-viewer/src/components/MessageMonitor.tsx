@@ -83,6 +83,9 @@ export default function MessageMonitor(props: MessageMonitorProps) {
         <Show when={knownMessageNames().length === 0}>
           <div class="px-4 py-5 text-sm" style={{ color: 'var(--text-secondary)' }}>
             No telemetry yet.
+            <p class="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-quiet)' }}>
+              Connect a vehicle from the top bar, or try the simulator in Settings → Advanced.
+            </p>
           </div>
         </Show>
         <For each={knownMessageNames()}>
@@ -94,7 +97,7 @@ export default function MessageMonitor(props: MessageMonitorProps) {
             return (
               <div
                 class="border-b"
-                style={{ 'border-color': 'var(--border)' }}
+                style={{ 'border-color': 'var(--border-subtle)' }}
                 data-testid={`msg-${name}`}
               >
                 {/* Collapsed header */}
@@ -129,11 +132,8 @@ export default function MessageMonitor(props: MessageMonitorProps) {
                   </div>
                   {/* Frequency badge */}
                   <span
-                    class="text-xs px-1.5 py-0.5 rounded font-mono"
-                    style={{
-                      'background-color': 'color-mix(in srgb, var(--accent-green) 15%, transparent)',
-                      color: 'var(--accent-green)',
-                    }}
+                    class="text-xs font-mono tabular-nums"
+                    style={{ color: stats()?.frequency ? 'var(--accent-green)' : 'var(--text-quiet)' }}
                   >
                     {stats()?.frequency.toFixed(1) ?? '0.0'} Hz
                   </span>

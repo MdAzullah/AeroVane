@@ -1,3 +1,4 @@
+import { Chevron } from './icons';
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import { appState } from '../store';
 import {
@@ -20,10 +21,10 @@ const LEVEL_LABELS: Record<DebugConsoleLevel, string> = {
 };
 
 const LEVEL_COLORS: Record<DebugConsoleLevel, string> = {
-  debug: '#6b7280',
-  info: '#94a3b8',
-  warn: '#eab308',
-  error: '#f97316',
+  debug: 'var(--text-quiet)',
+  info: 'var(--text-secondary)',
+  warn: 'var(--accent-yellow)',
+  error: 'var(--av-severe)',
 };
 
 const [isExpanded, setIsExpanded] = createSignal(false);
@@ -81,14 +82,12 @@ export default function DebugConsole() {
         }}
       >
         <div
-          class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer interactive-hover"
+          class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold cursor-pointer interactive-hover"
           style={{ color: 'var(--text-secondary)' }}
           onClick={() => setIsExpanded(prev => !prev)}
         >
           <div class="flex items-center gap-1.5">
-            <span style={{ 'font-size': '10px', 'line-height': '1' }}>
-              {isExpanded() ? '\u25BE' : '\u25B8'}
-            </span>
+            <Chevron open={isExpanded()} />
             <span>Debug Console</span>
             <Show when={entries().length > 0}>
               <span

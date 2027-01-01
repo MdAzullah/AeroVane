@@ -1,13 +1,13 @@
 import type { ConnectionStatus } from '../services';
 
 export const STATUS_COLORS: Record<ConnectionStatus, string> = {
-  disconnected: '#71717a',
-  connecting: '#eab308',
-  connected: '#00d4ff',
-  no_data: '#eab308',
-  reconnecting: '#f59e0b',
-  error: '#ef4444',
-  probing: '#eab308',
+  disconnected: 'var(--text-quiet)',
+  connecting: 'var(--accent-yellow)',
+  connected: 'var(--accent-green)',
+  no_data: 'var(--accent-yellow)',
+  reconnecting: 'var(--accent-yellow)',
+  error: 'var(--accent-red)',
+  probing: 'var(--accent-yellow)',
 };
 
 export {

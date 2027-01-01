@@ -1,4 +1,5 @@
 import { FaultDetectionEngine, createDefaultFaultDetectors, presentFaultNotification } from '../live-viewer/src/analysis';
+import { batteryLimitValues } from '../live-viewer/src/analysis/battery-limits';
 import type { FaultRecord, FlightPhase, FrameMetadata, TelemetrySample, VehicleIdentity } from '../live-viewer/src/analysis';
 
 export interface DataFlashRecord {
@@ -63,6 +64,17 @@ const BUILD_MAV_TYPES: Readonly<Record<number, number>> = { 1: 10, 2: 2, 3: 1, 4
 const FIRMWARE_MAV_TYPES: ReadonlyArray<[RegExp, number]> = [[/^ArduPlane\b/i, 1], [/^ArduCopter\b/i, 2], [/^ArduRover\b/i, 10], [/^ArduSub\b/i, 12]];
 const MAV_TYPE_FAMILIES: Readonly<Record<number, VehicleIdentity['family']>> = { 1: 'fixed_wing', 2: 'multicopter', 10: 'ground_rover', 12: 'submersible', 20: 'vtol_hybrid' };
 
+// ArduPilot LogErrorSubsystem names (libraries/AP_Logger/AP_Logger.h).
+const ERROR_SUBSYSTEMS: Readonly<Record<number, string>> = {
+  1: 'Main loop error', 2: 'Radio receiver error', 3: 'Compass error', 5: 'Radio failsafe', 6: 'Battery failsafe', 7: 'GPS failsafe',
+  8: 'Ground station failsafe', 9: 'Fence failsafe', 10: 'Flight mode change failed', 11: 'GPS glitch', 12: 'Crash detected', 13: 'Flip error',
+  15: 'Parachute error', 16: 'EKF check failed', 17: 'EKF failsafe', 18: 'Barometer error', 19: 'CPU failsafe', 20: 'Air traffic failsafe',
+  21: 'Terrain data error', 22: 'Navigation error', 23: 'Terrain failsafe', 24: 'EKF switched to another sensor set', 25: 'Thrust loss',
+  26: 'Sensor failsafe', 27: 'Leak failsafe', 28: 'Pilot input error', 29: 'Vibration failsafe', 30: 'Internal software error', 31: 'Dead-reckoning failsafe',
+};
+// For these two, the code is a mode or core number, so 0 does not mean "resolved".
+const ERRORS_WITHOUT_RESOLVED_CODE = new Set([10, 24]);
+
 /** Maps ArduPilot DataFlash fields to the source-independent detector schema. */
 export class DataFlashTelemetryAdapter {
   private phase: FlightPhase = 'unknown';
@@ -89,8 +101,11 @@ export class DataFlashTelemetryAdapter {
         else if (key === 'Q_FRAME_CLASS') this.frame.vtolFrameClass = parameterValue;
         else if (key === 'Q_FRAME_TYPE') this.frame.vtolFrameType = parameterValue;
         else if (key === 'Q_ENABLE') this.quadPlane = parameterValue === 1;
+        else Object.assign(values, batteryLimitValues(key, parameterValue));
       }
     } else if (name === 'BAT' || name === 'CURR') {
+      const index = Number(record.instance ?? numberValue(record, 'Instance', 'Inst') ?? 0);
+      if (index > 0) values['battery.index'] = index;
       put(values, units, 'battery.voltage_v', numberValue(record, 'Volt', 'Voltage'), 'V');
       put(values, units, 'battery.current_a', numberValue(record, 'Curr', 'Current'), 'A');
       put(values, units, 'battery.temperature_c', numberValue(record, 'Temp'), '°C');
@@ -155,7 +170,18 @@ export class DataFlashTelemetryAdapter {
         put(values, units, 'velocity.north_mps', numberValue(record, 'VN'), 'm/s');
         put(values, units, 'velocity.east_mps', numberValue(record, 'VE'), 'm/s');
         put(values, units, 'velocity.down_mps', numberValue(record, 'VD'), 'm/s');
+        put(values, units, 'position.north_m', numberValue(record, 'PN'), 'm');
+        put(values, units, 'position.east_m', numberValue(record, 'PE'), 'm');
+        put(values, units, 'position.down_m', numberValue(record, 'PD'), 'm');
       }
+    } else if (name === 'RATE') {
+      for (const [axis, field] of [['roll', 'R'], ['pitch', 'P'], ['yaw', 'Y']]) {
+        put(values, units, `attitude.${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, field)), 'rad/s');
+        put(values, units, `attitude.target_${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, `${field}Des`)), 'rad/s');
+      }
+    } else if (name === 'PSCN' || name === 'PSCE' || name === 'PSCD') {
+      const axis = name[3];
+      put(values, units, `position.target_${{ N: 'north', E: 'east', D: 'down' }[axis]}_m`, numberValue(record, `TP${axis}`), 'm');
     } else if (name === 'IMU' && instance > 0) {
       // Redundant IMUs would interleave with IMU0 on the same canonical signals.
     } else if (name === 'IMU') {
@@ -191,8 +217,10 @@ export class DataFlashTelemetryAdapter {
     } else if (name === 'ERR') {
       const subsystem = numberValue(record, 'Subsys') ?? -1;
       const code = numberValue(record, 'ECode') ?? -1;
-      textValues['status.text'] = `DataFlash error: subsystem ${subsystem}, code ${code}`;
-      values['status.severity'] = 2;
+      const resolved = code === 0 && !ERRORS_WITHOUT_RESOLVED_CODE.has(subsystem);
+      const label = ERROR_SUBSYSTEMS[subsystem] ?? 'Flight controller error';
+      textValues['status.text'] = resolved ? `${label}: resolved` : `${label} (error ${subsystem}/${code})`;
+      values['status.severity'] = resolved ? 6 : 2;
       units['status.severity'] = 'enum';
     }
 

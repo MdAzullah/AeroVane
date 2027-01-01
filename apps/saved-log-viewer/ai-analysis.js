@@ -227,6 +227,16 @@
     };
   }
 
+  // apps/live-viewer/src/analysis/battery-limits.ts
+  function batteryLimitValues(parameter, value) {
+    const match = /^BATT([2-9]?)_(LOW|CRT)_VOLT$/.exec(parameter.replace(/\0/g, "").trim().toUpperCase());
+    if (!match || value === void 0 || !Number.isFinite(value) || value < 0) return void 0;
+    return {
+      [match[2] === "LOW" ? "battery.low_limit_v" : "battery.critical_limit_v"]: value,
+      ...match[1] ? { "battery.index": Number(match[1]) - 1 } : {}
+    };
+  }
+
   // apps/live-viewer/src/analysis/telemetry-normalizer.ts
   var DEG_TO_RAD = Math.PI / 180;
 
@@ -255,7 +265,7 @@
           cleared = true;
         }
       }
-      return { active: this.active, activated, cleared };
+      return { active: this.active, breaching: this.active && isBad, activated, cleared };
     }
     reset() {
       this.active = false;
@@ -268,8 +278,8 @@
   var DEFAULT_BATTERY_DETECTOR_CONFIG = {
     activationDelayMs: 3e3,
     recoveryDelayMs: 5e3,
-    warningVoltageV: 10.5,
-    criticalVoltageV: 9.9,
+    warningCellV: 3.5,
+    criticalCellV: 3.3,
     rapidDropVPerSecond: 0.15,
     rapidDropWindowMs: 1e4,
     rapidDropSmoothingMs: 2e3,
@@ -342,34 +352,70 @@
   };
 
   // apps/live-viewer/src/analysis/detectors/battery-detector.ts
+  var PACK_CELLS = [3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24];
+  var MAX_CELL_V = 4.36;
+  var MIN_PLAUSIBLE_LIMIT_CELL_V = 2.7;
+  var MAX_PLAUSIBLE_LIMIT_CELL_V = 4.2;
+  var MIN_PACK_V = 2;
   var BatteryFaultDetector = class {
     constructor(config = {}) {
       __publicField(this, "id", "battery");
+      __publicField(this, "packs", /* @__PURE__ */ new Map());
+      __publicField(this, "config");
+      this.config = { ...DEFAULT_BATTERY_DETECTOR_CONFIG, ...config };
+    }
+    evaluate(sample) {
+      const index = sample.values["battery.index"] ?? 0;
+      let pack = this.packs.get(index);
+      if (!pack) this.packs.set(index, pack = new BatteryPack(this.config));
+      const findings = pack.evaluate(sample);
+      if (index === 0) return findings;
+      return findings.map((finding) => finding.status === "cleared" ? { ...finding, key: `${finding.key}-${index + 1}` } : {
+        ...finding,
+        key: `${finding.key}-${index + 1}`,
+        message: `Battery ${index + 1}: ${finding.message}`,
+        evidence: finding.evidence.map((item) => ({ ...item, description: `Battery ${index + 1}. ${item.description}` }))
+      });
+    }
+    reset() {
+      this.packs.clear();
+    }
+  };
+  var BatteryPack = class {
+    constructor(config) {
+      __publicField(this, "config", config);
       __publicField(this, "voltageLatch", new ConditionLatch());
       __publicField(this, "dropLatch", new ConditionLatch());
       /** Raw samples from the last smoothing interval. */
       __publicField(this, "recent", []);
       /** Smoothed values over the drop window. */
       __publicField(this, "smoothed", []);
-      __publicField(this, "config");
-      this.config = { ...DEFAULT_BATTERY_DETECTOR_CONFIG, ...config };
+      /** Highest smoothed voltage seen; one noisy reading must not change the estimated cell count. */
+      __publicField(this, "peakV", 0);
+      __publicField(this, "aircraftLowV");
+      __publicField(this, "aircraftCriticalV");
     }
     evaluate(sample) {
+      this.aircraftLowV = sample.values["battery.low_limit_v"] ?? this.aircraftLowV;
+      this.aircraftCriticalV = sample.values["battery.critical_limit_v"] ?? this.aircraftCriticalV;
       const voltageV = sample.values["battery.voltage_v"];
-      if (voltageV === void 0 || !(voltageV > 0)) return [];
+      if (voltageV === void 0 || !(voltageV > 0) || this.peakV === 0 && voltageV < MIN_PACK_V) return [];
       const rawCurrentA = sample.values["battery.current_a"];
       const currentA = rawCurrentA !== void 0 && rawCurrentA >= 0 ? rawCurrentA : void 0;
+      const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
+      this.peakV = Math.max(this.peakV, this.smoothed.at(-1).voltageV);
+      const limits = this.limits();
       const findings = [];
       const voltageState = this.voltageLatch.update(
-        voltageV <= this.config.warningVoltageV,
+        voltageV <= limits.warningV,
         sample.timestampMs,
         this.config.activationDelayMs,
         this.config.recoveryDelayMs
       );
       if (voltageState.cleared) findings.push({ status: "cleared", key: "low-voltage" });
-      if (voltageState.active) {
-        const critical = voltageV <= this.config.criticalVoltageV;
-        const threshold = critical ? this.config.criticalVoltageV : this.config.warningVoltageV;
+      if (voltageState.breaching) {
+        const critical = voltageV <= limits.criticalV;
+        const threshold = critical ? limits.criticalV : limits.warningV;
         findings.push({
           status: "active",
           key: "low-voltage",
@@ -382,12 +428,11 @@
             value: voltageV,
             unit: "V",
             threshold,
-            description: `Battery voltage is at or below the configured ${critical ? "critical" : "warning"} limit`
+            description: limits.source
           }],
           suggestedAction: critical ? "Land immediately in the nearest safe area" : "Prepare to land and monitor battery voltage"
         });
       }
-      const drop = this.recordAndCalculateDrop(sample.timestampMs, voltageV, currentA);
       if (drop !== void 0) {
         const dropRate = drop.rateVPerSecond;
         const loadSag = drop.currentRiseA !== void 0 && drop.currentRiseA >= this.config.rapidDropCurrentRiseA;
@@ -398,7 +443,7 @@
           this.config.recoveryDelayMs
         );
         if (dropState.cleared) findings.push({ status: "cleared", key: "rapid-drop" });
-        if (dropState.active) findings.push({
+        if (dropState.breaching) findings.push({
           status: "active",
           key: "rapid-drop",
           faultType: "BATTERY_VOLTAGE_RAPID_DROP",
@@ -417,11 +462,26 @@
       }
       return findings;
     }
-    reset() {
-      this.voltageLatch.reset();
-      this.dropLatch.reset();
-      this.recent.length = 0;
-      this.smoothed.length = 0;
+    /** The aircraft's own low-battery settings when known, otherwise an estimate from the cell count. */
+    limits() {
+      const { warningCellV, criticalCellV } = this.config;
+      const cells = PACK_CELLS.find((count) => this.peakV <= count * MAX_CELL_V) ?? Math.ceil(this.peakV / MAX_CELL_V);
+      const plausible = (limitV) => limitV !== void 0 && limitV >= cells * MIN_PLAUSIBLE_LIMIT_CELL_V && limitV < cells * MAX_PLAUSIBLE_LIMIT_CELL_V ? limitV : void 0;
+      const low = plausible(this.aircraftLowV);
+      const critical = plausible(this.aircraftCriticalV);
+      const ratio2 = criticalCellV / warningCellV;
+      if (low !== void 0 || critical !== void 0) {
+        return {
+          warningV: low ?? roundV(critical / ratio2),
+          criticalV: critical ?? roundV(low * ratio2),
+          source: "Limit set on the aircraft (BATT_LOW_VOLT, BATT_CRT_VOLT)"
+        };
+      }
+      return {
+        warningV: roundV(cells * warningCellV),
+        criticalV: roundV(cells * criticalCellV),
+        source: `Limit estimated for a ${cells}-cell battery. Load the aircraft parameters to use its own limit`
+      };
     }
     /**
      * Drop rate of the smoothed voltage over the drop window, and how much the
@@ -451,6 +511,9 @@
       };
     }
   };
+  function roundV(value) {
+    return Number(value.toFixed(2));
+  }
 
   // apps/live-viewer/src/analysis/detectors/gps-detector.ts
   var GpsFaultDetector = class {
@@ -513,7 +576,7 @@
     evaluateCondition(findings, key, isBad, timestampMs, activeFinding) {
       const state = this.latches[key].update(isBad, timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) findings.push({ status: "cleared", key });
-      if (state.active) findings.push(activeFinding());
+      if (state.breaching) findings.push(activeFinding());
     }
   };
 
@@ -545,7 +608,7 @@
           this.config.recoveryDelayMs
         );
         if (state.cleared) findings.push({ status: "cleared", key: "telemetry" });
-        if (state.active) findings.push(this.activeFinding(
+        if (state.breaching) findings.push(this.activeFinding(
           "telemetry",
           "TELEMETRY_TIMEOUT",
           "critical",
@@ -564,7 +627,7 @@
           this.config.recoveryDelayMs
         );
         if (state.cleared) findings.push({ status: "cleared", key: "heartbeat" });
-        if (state.active) findings.push(this.activeFinding(
+        if (state.breaching) findings.push(this.activeFinding(
           "heartbeat",
           "HEARTBEAT_TIMEOUT",
           "warning",
@@ -619,7 +682,7 @@
         const peak = Math.max(...axes.map(Math.abs));
         const state = this.vibrationLatch.update(peak >= this.config.warningMps2, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
         if (state.cleared) findings.push({ status: "cleared", key: "excessive" });
-        if (state.active) {
+        if (state.breaching) {
           const critical = peak >= this.config.criticalMps2;
           findings.push({ status: "active", key: "excessive", faultType: critical ? "VIBRATION_CRITICAL" : "VIBRATION_EXCESSIVE", severity: critical ? "critical" : "warning", confidence: 0.94, message: critical ? "Airframe vibration is critical" : "Airframe vibration is excessive", evidence: [{ signal: "vibration.peak_mps2", value: peak, unit: "m/s\xB2", threshold: critical ? this.config.criticalMps2 : this.config.warningMps2, description: "Peak vibration exceeds the configured limit" }], suggestedAction: "Land safely and inspect propellers, motors, and frame mounting" });
         }
@@ -631,7 +694,7 @@
         this.clippingTotal = total;
         const state = this.clippingLatch.update(increased, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
         if (state.cleared) findings.push({ status: "cleared", key: "clipping" });
-        if (state.active) findings.push({ status: "active", key: "clipping", faultType: "IMU_CLIPPING", severity: "warning", confidence: 0.97, message: "IMU clipping is increasing", evidence: [{ signal: "imu.clipping_total", value: total, unit: "count", description: "Cumulative accelerometer clipping count continues to increase" }], suggestedAction: "Reduce vibration and inspect IMU isolation before the next flight" });
+        if (state.breaching) findings.push({ status: "active", key: "clipping", faultType: "IMU_CLIPPING", severity: "warning", confidence: 0.97, message: "IMU clipping is increasing", evidence: [{ signal: "imu.clipping_total", value: total, unit: "count", description: "Cumulative accelerometer clipping count continues to increase" }], suggestedAction: "Reduce vibration and inspect IMU isolation before the next flight" });
       }
       return findings;
     }
@@ -675,7 +738,7 @@
       const monitoring = fresh && (sample.flightPhase === "flying" || sample.flightPhase === "landing");
       const state = this.latch.update(monitoring && maximumError >= this.config.warningErrorRad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) return [{ status: "cleared", key: "tracking" }];
-      if (!state.active) return [];
+      if (!state.breaching) return [];
       const critical = maximumError >= this.config.criticalErrorRad;
       return [{ status: "active", key: "tracking", faultType: critical ? "ATTITUDE_TRACKING_CRITICAL" : "ATTITUDE_TRACKING_ERROR", severity: critical ? "critical" : "warning", confidence: 0.9, message: "Vehicle attitude is not following its target", evidence: [{ signal: rollError >= pitchError ? "attitude.roll_error_rad" : "attitude.pitch_error_rad", value: maximumError, unit: "rad", threshold: critical ? this.config.criticalErrorRad : this.config.warningErrorRad, description: "Maximum roll or pitch tracking error exceeds the configured limit" }], suggestedAction: "Reduce manoeuvring demand and land if attitude control remains degraded" }];
     }
@@ -719,7 +782,7 @@
       const bad = flying && this.throttlePct >= this.config.minimumThrottlePct && this.descentMps >= this.config.warningDescentMps;
       const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) return [{ status: "cleared", key: "high-throttle-descent" }];
-      if (!state.active) return [];
+      if (!state.breaching) return [];
       const critical = this.descentMps >= this.config.criticalDescentMps;
       return [{ status: "active", key: "high-throttle-descent", faultType: critical ? "ALTITUDE_LOSS_CRITICAL" : "ALTITUDE_LOSS_HIGH_THROTTLE", severity: critical ? "critical" : "warning", confidence: 0.93, message: critical ? "Rapid altitude loss despite high throttle" : "Vehicle is descending despite high throttle", evidence: [
         { signal: "velocity.descent_mps", value: this.descentMps, unit: "m/s", threshold: critical ? this.config.criticalDescentMps : this.config.warningDescentMps, description: "Descent rate exceeds the configured limit" },
@@ -752,7 +815,7 @@
       const bad = errorFlags !== 0 || maximum >= this.config.warningVariance;
       const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) return [{ status: "cleared", key: "health" }];
-      if (!state.active) return [];
+      if (!state.breaching) return [];
       const critical = errorFlags !== 0 || maximum >= this.config.criticalVariance;
       const evidence = errorFlags !== 0 ? { signal: "ekf.error_flags", value: errorFlags, unit: "bitmask", threshold: 0, description: "EKF reports GPS glitch or accelerometer error flags" } : { signal: "ekf.maximum_variance", value: maximum, unit: "variance", threshold: critical ? this.config.criticalVariance : this.config.warningVariance, description: "Maximum EKF variance exceeds the configured limit" };
       return [{ status: "active", key: "health", faultType: critical ? "EKF_HEALTH_CRITICAL" : "EKF_VARIANCE_HIGH", severity: critical ? "critical" : "warning", confidence: 0.95, message: critical ? "Navigation estimator health is critical" : "Navigation estimator variance is high", evidence: [evidence], suggestedAction: "Avoid GPS-dependent modes and land safely if navigation remains unreliable" }];
@@ -763,12 +826,14 @@
   };
 
   // apps/live-viewer/src/analysis/detectors/sensor-staleness-detector.ts
+  var LOG_PAUSE_MS = 1e3;
   var SensorStalenessFaultDetector = class {
     constructor(config = {}) {
       __publicField(this, "id", "sensor-staleness");
       __publicField(this, "missingLatch", new ConditionLatch());
       __publicField(this, "frozenLatch", new ConditionLatch());
       __publicField(this, "config");
+      __publicField(this, "lastSampleMs");
       __publicField(this, "lastReceivedMs");
       __publicField(this, "lastChangedMs");
       __publicField(this, "lastRoll");
@@ -776,6 +841,12 @@
       this.config = { ...DEFAULT_SENSOR_STALENESS_DETECTOR_CONFIG, ...config };
     }
     evaluate(sample) {
+      const gapMs = sample.timestampMs - (this.lastSampleMs ?? sample.timestampMs);
+      this.lastSampleMs = sample.timestampMs;
+      if (sample.source === "dataflash" && gapMs > LOG_PAUSE_MS) {
+        if (this.lastReceivedMs !== void 0) this.lastReceivedMs += gapMs;
+        if (this.lastChangedMs !== void 0) this.lastChangedMs += gapMs;
+      }
       const roll = sample.values["attitude.roll_rad"];
       const pitch = sample.values["attitude.pitch_rad"];
       if (roll !== void 0 || pitch !== void 0) {
@@ -819,12 +890,12 @@
     reset() {
       this.missingLatch.reset();
       this.frozenLatch.reset();
-      this.lastReceivedMs = this.lastChangedMs = this.lastRoll = this.lastPitch = void 0;
+      this.lastSampleMs = this.lastReceivedMs = this.lastChangedMs = this.lastRoll = this.lastPitch = void 0;
     }
     apply(findings, latch, key, bad, timestampMs, detail) {
       const state = latch.update(bad, timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) findings.push({ status: "cleared", key });
-      if (state.active) findings.push({ status: "active", key, faultType: detail.faultType, severity: detail.severity, confidence: detail.confidence, message: detail.message, evidence: [{ signal: detail.signal, value: detail.value, unit: "ms", threshold: detail.threshold, description: detail.description }], suggestedAction: detail.action });
+      if (state.breaching) findings.push({ status: "active", key, faultType: detail.faultType, severity: detail.severity, confidence: detail.confidence, message: detail.message, evidence: [{ signal: detail.signal, value: detail.value, unit: "ms", threshold: detail.threshold, description: detail.description }], suggestedAction: detail.action });
     }
   };
 
@@ -844,7 +915,7 @@
       const bad = mean2 >= this.config.minimumMeanRpm && deviation >= this.config.warningDeviationRatio;
       const state = this.latch.update(bad, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) return [{ status: "cleared", key: "rpm" }];
-      if (!state.active) return [];
+      if (!state.breaching) return [];
       const critical = deviation >= this.config.criticalDeviationRatio;
       return [{ status: "active", key: "rpm", faultType: critical ? "MOTOR_IMBALANCE_CRITICAL" : "MOTOR_ESC_IMBALANCE", severity: critical ? "critical" : "warning", confidence: 0.88, message: critical ? "Motor RPM imbalance is critical" : "Motor or ESC RPM imbalance detected", evidence: [
         { signal: "motor.maximum_rpm_deviation_ratio", value: deviation, unit: "ratio", threshold: critical ? this.config.criticalDeviationRatio : this.config.warningDeviationRatio, description: "Maximum motor RPM deviation from the group mean exceeds the limit" },
@@ -884,7 +955,7 @@
       const criticalLimit = this.config[`${kind}CriticalC`];
       const state = this.latches[kind].update(value >= warning, sample.timestampMs, this.config.activationDelayMs, this.config.recoveryDelayMs);
       if (state.cleared) findings.push({ status: "cleared", key: kind });
-      if (!state.active) return;
+      if (!state.breaching) return;
       const critical = value >= criticalLimit;
       findings.push({ status: "active", key: kind, faultType: `${kind.toUpperCase()}_TEMPERATURE_${critical ? "CRITICAL" : "HIGH"}`, severity: critical ? "critical" : "warning", confidence: 0.96, message: `${kind === "esc" ? "ESC" : kind[0].toUpperCase() + kind.slice(1)} temperature is ${critical ? "critical" : "high"}`, evidence: [{ signal, value, unit: "\xB0C", threshold: critical ? criticalLimit : warning, description: "Measured temperature exceeds the configured limit" }], suggestedAction: "Reduce load and land safely to inspect cooling and hardware condition" });
     }
@@ -892,6 +963,7 @@
 
   // apps/live-viewer/src/analysis/detectors/status-text-detector.ts
   var IMPORTANT_PATTERN = /failsafe|failure|failed|critical|emergency|crash|ekf|vibration|temperature high|overheat|motor error|esc error|battery (low|critical|failed)|gps (lost|glitch|failed)/i;
+  var ROUTINE_PATTERN = /(yaw|tilt) alignment complete|yaw aligned|ekf\d? active|is using gps|origin set|(?<!not )initiali[sz]ed|failsafe:? (off|cleared)|: resolved$|^logging @sys/i;
   var StatusTextFaultDetector = class {
     constructor(config = {}) {
       __publicField(this, "id", "vehicle-status");
@@ -908,15 +980,17 @@
         const abnormal = systemStatus >= 5;
         const state = this.systemLatch.update(abnormal, sample.timestampMs, 0, 2e3);
         if (state.cleared) findings.push({ status: "cleared", key: "system-failsafe" });
-        if (state.active) {
+        if (state.breaching) {
           const critical = systemStatus >= 6;
           findings.push({ status: "active", key: "system-failsafe", faultType: critical ? "VEHICLE_EMERGENCY_STATE" : "VEHICLE_CRITICAL_STATE", severity: critical ? "critical" : "warning", confidence: 0.99, message: critical ? "Vehicle reports an emergency or termination state" : "Vehicle reports a critical system state", evidence: [{ signal: "flight.system_status", value: systemStatus, unit: "enum", threshold: 5, description: "MAVLink system status is critical or worse" }], suggestedAction: "Follow the vehicle failsafe procedure and land as soon as safely possible" });
         }
       }
       const text = sample.textValues?.["status.text"];
       const severityCode = sample.values["status.severity"];
-      if (text && severityCode !== void 0 && (severityCode <= 3 || IMPORTANT_PATTERN.test(text))) {
-        this.textAlert = { text, severityCode, seenAtMs: sample.timestampMs };
+      if (text && severityCode !== void 0 && (severityCode <= 3 || IMPORTANT_PATTERN.test(text) && !ROUTINE_PATTERN.test(text))) {
+        const current = this.textAlert;
+        const milder = current && severityCode > current.severityCode && sample.timestampMs - current.seenAtMs <= this.config.activeDurationMs;
+        if (!milder) this.textAlert = { text, severityCode, seenAtMs: sample.timestampMs };
       }
       if (this.textAlert) {
         const expired = sample.timestampMs - this.textAlert.seenAtMs > this.config.activeDurationMs;
@@ -980,7 +1054,20 @@
     "actuator_spread_mean",
     "actuator_max_mean",
     "actuator_saturation_frac",
-    "actuator_std_max"
+    "actuator_std_max",
+    "rate_error_abs_mean",
+    "rate_error_abs_max",
+    "ekf_velocity_ratio_max",
+    "ekf_position_ratio_max",
+    "ekf_height_ratio_max",
+    "ekf_compass_ratio_max",
+    "position_jump_max",
+    "height_jump_max",
+    "position_velocity_gap",
+    "height_velocity_gap",
+    "position_error_mean",
+    "height_error_mean",
+    "height_std"
   ];
   var EKF_RATIO_SIGNALS = [
     "ekf.velocity_variance",
@@ -994,13 +1081,21 @@
     "ekf.height_test_ratio",
     "ekf.magnetometer_test_ratio"
   ];
+  var EKF_AXIS_SIGNALS = {
+    ekfVelocity: ["ekf.velocity_test_ratio", "ekf.velocity_variance"],
+    ekfPosition: ["ekf.position_test_ratio", "ekf.position_variance", "ekf.pos_horiz_variance"],
+    ekfHeight: ["ekf.height_test_ratio", "ekf.height_variance", "ekf.pos_vert_variance"],
+    ekfCompass: ["ekf.magnetometer_test_ratio", "ekf.compass_variance"]
+  };
   var ACTUATOR_SIGNALS = Array.from({ length: 16 }, (_, index) => `actuator.output_${index + 1}_us`);
   var PWM_MIN = 800;
   var PWM_MAX = 2200;
   var SATURATION_LOW = 1050;
   var SATURATION_HIGH = 1950;
   var WindowFeatureExtractor = class {
-    constructor() {
+    /** `onGridPoint` receives every 5 Hz snapshot, for models that read raw sequences. */
+    constructor(onGridPoint) {
+      __publicField(this, "onGridPoint", onGridPoint);
       __publicField(this, "latest", /* @__PURE__ */ new Map());
       __publicField(this, "grid", []);
       __publicField(this, "nextGridMs");
@@ -1021,7 +1116,9 @@
       this.nextGridMs ?? (this.nextGridMs = sample.timestampMs);
       this.nextWindowEndMs ?? (this.nextWindowEndMs = sample.timestampMs + WINDOW_MS);
       while (this.nextGridMs < sample.timestampMs) {
-        this.grid.push(this.snapshot(this.nextGridMs));
+        const point = this.snapshot(this.nextGridMs);
+        this.grid.push(point);
+        this.onGridPoint?.(this.nextGridMs, point, this.phase);
         if (this.grid.length > GRID_POINTS) this.grid.shift();
         this.nextGridMs += GRID_MS;
         if (this.nextGridMs >= this.nextWindowEndMs && this.grid.length === GRID_POINTS) {
@@ -1059,6 +1156,11 @@
       const east = get("velocity.east_mps");
       const ekf = EKF_RATIO_SIGNALS.map(get).filter(isNumber);
       const vibration = ["x", "y", "z"].map((axis) => get(`vibration.${axis}_mps2`)).filter(isNumber);
+      const first = (signals) => signals.map(get).find(isNumber);
+      const localNorth = get("position.north_m");
+      const localEast = get("position.east_m");
+      const localDown = get("position.down_m");
+      const rateErrors = [["x", "roll"], ["y", "pitch"], ["z", "yaw"]].map(([axis, name]) => difference(get(`imu.${axis}gyro_radps`) ?? get(`attitude.${name}speed_rad_per_s`), get(`attitude.target_${name}speed_rad_per_s`)));
       const actuators = ACTUATOR_SIGNALS.map(get).map((pulse) => isNumber(pulse) && pulse >= PWM_MIN && pulse <= PWM_MAX ? pulse : void 0);
       return {
         voltage: get("battery.voltage_v"),
@@ -1075,6 +1177,19 @@
         throttle: get("throttle.pct"),
         vibration: vibration.length ? Math.max(...vibration) : void 0,
         ekf: ekf.length ? Math.max(...ekf) : void 0,
+        ekfVelocity: first(EKF_AXIS_SIGNALS.ekfVelocity),
+        ekfPosition: first(EKF_AXIS_SIGNALS.ekfPosition),
+        ekfHeight: first(EKF_AXIS_SIGNALS.ekfHeight),
+        ekfCompass: first(EKF_AXIS_SIGNALS.ekfCompass),
+        rateError: magnitude(...rateErrors),
+        north: localNorth,
+        east: localEast,
+        down: localDown,
+        velocityNorth: north,
+        velocityEast: east,
+        velocityDown: down,
+        positionError: magnitude(difference(localNorth, get("position.target_north_m")), difference(localEast, get("position.target_east_m"))),
+        heightError: magnitude(difference(localDown, get("position.target_down_m"))),
         satellites: get("gps.satellites"),
         hdop: get("gps.hdop"),
         actuators: actuators.some(isNumber) ? actuators : void 0
@@ -1103,6 +1218,8 @@
     const currentMean = stat(current, mean);
     const rollErrorMax = stat(absolute(rollError), max);
     const pitchErrorMax = stat(absolute(pitchError), max);
+    const horizontal = unexplainedSteps(grid, [["north", "velocityNorth"], ["east", "velocityEast"]]);
+    const vertical = unexplainedSteps(grid, [["down", "velocityDown"]]);
     const features = {
       battery_voltage_slope_pct_s: ratio(stat(voltage, slope), voltageMean, 100),
       battery_sag_ratio: voltageMean !== null && voltageMean > 0 ? (voltageMean - stat(voltage, min)) / voltageMean : null,
@@ -1133,10 +1250,36 @@
       actuator_spread_mean: stat(spreads, mean),
       actuator_max_mean: stat(maxima, mean),
       actuator_saturation_frac: stat(saturation, mean),
-      actuator_std_max: channelStdMax(actuators)
+      actuator_std_max: channelStdMax(actuators),
+      rate_error_abs_mean: stat(series("rateError"), mean),
+      rate_error_abs_max: stat(series("rateError"), max),
+      ekf_velocity_ratio_max: stat(series("ekfVelocity"), max),
+      ekf_position_ratio_max: stat(series("ekfPosition"), max),
+      ekf_height_ratio_max: stat(series("ekfHeight"), max),
+      ekf_compass_ratio_max: stat(series("ekfCompass"), max),
+      position_jump_max: stat(horizontal.map(length), max),
+      height_jump_max: stat(vertical.map(length), max),
+      position_velocity_gap: stat(horizontal, netLength),
+      height_velocity_gap: stat(vertical, netLength),
+      position_error_mean: stat(series("positionError"), mean),
+      height_error_mean: stat(series("heightError"), mean),
+      height_std: stat(series("down"), std)
     };
     return FEATURE_NAMES.map((name) => features[name]);
   }
+  function unexplainedSteps(grid, axes) {
+    return grid.map((point, index) => {
+      const before = index > 0 ? grid[index - 1] : void 0;
+      const steps = axes.map(([position, velocity]) => {
+        const moved = difference(point?.[position], before?.[position]);
+        const speeds = [point?.[velocity], before?.[velocity]];
+        return moved === void 0 || !speeds.every(isNumber) ? void 0 : moved - (speeds[0] + speeds[1]) / 2 * GRID_MS / 1e3;
+      });
+      return steps.every(isNumber) ? steps : void 0;
+    });
+  }
+  var length = (step) => step && Math.hypot(...step);
+  var netLength = (steps) => Math.hypot(...steps[0].map((_, axis) => steps.reduce((sum, step) => sum + step[axis], 0)));
   function stat(values, reducer) {
     const present = [];
     const indices = [];
@@ -1184,6 +1327,9 @@
   function magnitude(...parts) {
     return parts.every(isNumber) ? Math.hypot(...parts) : void 0;
   }
+  function difference(a, b) {
+    return a === void 0 || b === void 0 ? void 0 : a - b;
+  }
   function wrapAngle(radians) {
     return Math.atan2(Math.sin(radians), Math.cos(radians));
   }
@@ -1196,9 +1342,9 @@
     if (!value || typeof value !== "object") return null;
     const model = value;
     if (model.schema_version !== "2.0.0" || model.model_kind !== "aerovane-fault-model" || model.advisory_only !== true) return null;
-    if (model.features?.length !== FEATURE_NAMES.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
+    if (!model.features?.length || model.features.some((name, index) => name !== FEATURE_NAMES[index])) return null;
     if (!Number.isInteger(model.persistence_windows) || model.persistence_windows < 1) return null;
-    if (model.explanation?.median?.length !== FEATURE_NAMES.length || model.explanation?.scale?.length !== FEATURE_NAMES.length) return null;
+    if (model.explanation?.median?.length !== model.features.length || model.explanation?.scale?.length !== model.features.length) return null;
     const normal = model.normal_model;
     if (normal?.kind !== "isolation-forest" || !normal.trees?.length || normal.imputation?.length !== normal.feature_indices?.length) return null;
     if (!normal.trees.every(validTree) || !Number.isFinite(normal.threshold) || !(normal.normaliser > 0)) return null;
@@ -1305,7 +1451,20 @@
     actuator_spread_mean: { label: "Output spread", unit: "us" },
     actuator_max_mean: { label: "Highest output", unit: "us" },
     actuator_saturation_frac: { label: "Outputs at their limit", unit: "ratio" },
-    actuator_std_max: { label: "Output activity", unit: "us" }
+    actuator_std_max: { label: "Output activity", unit: "us" },
+    rate_error_abs_mean: { label: "Rotation-rate error", unit: "rad/s" },
+    rate_error_abs_max: { label: "Peak rotation-rate error", unit: "rad/s" },
+    ekf_velocity_ratio_max: { label: "EKF velocity check", unit: "ratio" },
+    ekf_position_ratio_max: { label: "EKF position check", unit: "ratio" },
+    ekf_height_ratio_max: { label: "EKF height check", unit: "ratio" },
+    ekf_compass_ratio_max: { label: "EKF compass check", unit: "ratio" },
+    position_jump_max: { label: "Position jump", unit: "m" },
+    height_jump_max: { label: "Height jump", unit: "m" },
+    position_velocity_gap: { label: "Position drift", unit: "m" },
+    height_velocity_gap: { label: "Height drift", unit: "m" },
+    position_error_mean: { label: "Distance from target position", unit: "m" },
+    height_error_mean: { label: "Distance from target height", unit: "m" },
+    height_std: { label: "Height variation", unit: "m" }
   };
   var FaultModelDetector = class {
     constructor(artifacts) {
@@ -1373,12 +1532,13 @@
       const name = FAULT_NAMES[score.fault] ?? "unusual flight behaviour";
       const calibrated = score.source === "classifier";
       const evidence = [
-        calibrated ? { signal: "ml.fault_probability", value: score.probability, unit: "probability", threshold: model.decision_threshold, description: "Calibrated probability of a fault in the last 5 s" } : { signal: "ml.anomaly_probability", value: score.probability, unit: "probability", threshold: model.normal_model.threshold, description: "Isolation-forest score (not a calibrated probability)" },
+        calibrated ? { signal: "ml.fault_probability", value: score.probability, unit: "probability", threshold: model.decision_threshold, description: `Calibrated on past flights, from the last 5 s (model ${model.version})` } : { signal: "ml.anomaly_probability", value: score.probability, unit: "probability", threshold: model.normal_model.threshold, description: `How unlike normal flight this is; not a probability (model ${model.version})` },
         ...drivers.map(({ name: feature, value, typical }) => ({
           signal: `ml.feature.${feature}`,
           value,
           unit: FEATURE_LABELS[feature].unit,
-          description: `${FEATURE_LABELS[feature].label}; typical in normal flight \u2248 ${formatNumber(typical)}`
+          typical,
+          description: "Compared with normal flights of this aircraft type"
         }))
       ];
       const because = drivers.map((driver) => FEATURE_LABELS[driver.name].label.toLowerCase()).join(", ");
@@ -1388,7 +1548,7 @@
         faultType: FAULT_TYPES[score.fault] ?? "ML_FLIGHT_ANOMALY",
         severity: score.probability >= 0.9 ? "warning" : "caution",
         confidence: calibrated ? score.probability : 0.5,
-        message: `Advisory: likely ${name}${because ? ` (unusual ${because})` : ""} [${model.version}]`,
+        message: `Possible ${name}${because ? `: unusual ${because}` : ""}`,
         evidence,
         suggestedAction: "Cross-check with the rule-based findings and the graphs; land safely for inspection if it persists"
       };
@@ -1402,9 +1562,6 @@
       const typical = model.explanation.median[index];
       return [{ name, value, typical, z: Math.abs(value - typical) / model.explanation.scale[index] }];
     }).sort((a, b) => b.z - a.z).slice(0, 3);
-  }
-  function formatNumber(value) {
-    return String(Number(value.toPrecision(3)));
   }
 
   // apps/live-viewer/src/analysis/models/v2/approved.ts
@@ -1607,7 +1764,7 @@
       fix: ["Check the log messages to see which failsafe triggered"]
     },
     IMPORTANT_STATUS_TEXT: {
-      title: "Message from aircraft",
+      title: "Warning from aircraft",
       what: "",
       now: ["Read the message and act on it"],
       fix: ["Look up this message in your autopilot documentation"]
@@ -1643,8 +1800,65 @@
       fix: [AI_CHECK, "Check propellers, motors and frame for damage or looseness"]
     }
   };
+  var MESSAGE_GUIDES = [
+    [/^(pre)?arm:/i, {
+      title: "Not ready to fly",
+      what: "A pre-flight check failed.",
+      urgency: "Do not take off until this is fixed.",
+      now: ["Fix the problem named in the message"],
+      fix: ["Fix the problem named in the message"]
+    }],
+    [/crash[_ ]?dump/i, {
+      title: "Flight controller crashed earlier",
+      what: "It saved an error report from an internal software crash.",
+      now: ["Land and do not take off again"],
+      fix: ["Update the flight controller firmware", "Send the crash report to your autopilot support"]
+    }],
+    [/crash/i, {
+      title: "Crash detected",
+      what: "The flight controller thinks the aircraft has crashed.",
+      now: ["Disarm the motors", "Keep clear until the propellers stop"],
+      fix: ["Inspect the whole aircraft before flying again"]
+    }],
+    [/battery/i, {
+      title: "Battery warning",
+      what: "The aircraft reports low battery power.",
+      now: ["Land at the nearest safe spot"],
+      fix: ["Check the battery and its connector", "Review the low-battery failsafe settings"]
+    }],
+    [/(radio|throttle|rc|short|long)\b.*failsafe/i, {
+      title: "Remote control signal lost",
+      what: "The aircraft lost the pilot\u2019s radio and started its safety action.",
+      now: ["Check the transmitter is on", "Be ready for the aircraft to return or land by itself"],
+      fix: ["Check transmitter, receiver and antennas", "Do a range check"]
+    }],
+    [/(gcs|ground station).*failsafe/i, {
+      title: "Ground station link lost",
+      what: "The aircraft lost contact with the ground station and started its safety action.",
+      now: ["Check the telemetry link", "Be ready to take manual control"],
+      fix: ["Check the telemetry radio, antennas and range"]
+    }],
+    [/thrust loss/i, {
+      title: "Not enough lift",
+      what: "A motor is at full power but the aircraft is not holding its height.",
+      now: ["Level out and land now"],
+      fix: ["Check motors, propellers and ESCs", "Reduce payload weight"]
+    }],
+    [/gps/i, {
+      title: "GPS problem",
+      what: "The aircraft reports that its GPS position is not reliable.",
+      now: GUIDES.GPS_FIX_INVALID.now,
+      fix: GUIDES.GPS_FIX_INVALID.fix
+    }],
+    [/ekf/i, {
+      title: "Navigation warning",
+      what: "The aircraft reports a problem with its position or heading estimate.",
+      now: GUIDES.EKF_VARIANCE_HIGH.now,
+      fix: GUIDES.EKF_VARIANCE_HIGH.fix
+    }]
+  ];
   var SIGNALS = {
-    "gps.fix_type": "GPS fix type",
+    "gps.fix_type": "GPS fix",
     "gps.satellites": "Satellites",
     "gps.hdop": "GPS HDOP",
     "battery.voltage_v": "Battery voltage",
@@ -1653,7 +1867,7 @@
     "battery.temperature_c": "Battery temperature",
     "vibration.peak_mps2": "Peak vibration",
     "imu.clipping_total": "Clipping events",
-    "ekf.maximum_variance": "EKF variance",
+    "ekf.maximum_variance": "Navigation error level",
     "ekf.error_flags": "EKF error flags",
     "velocity.descent_mps": "Descent rate",
     "throttle.pct": "Throttle",
@@ -1669,7 +1883,7 @@
     "status.severity": "Message severity",
     "ml.anomaly_probability": "AI anomaly score",
     "ml.simulated_pattern_probability": "AI pattern match",
-    "ml.fault_probability": "AI fault probability",
+    "ml.fault_probability": "Chance of a fault",
     ...Object.fromEntries(Object.entries(FEATURE_LABELS).map(([name, { label }]) => [`ml.feature.${name}`, label]))
   };
   var URGENCY = {
@@ -1688,33 +1902,47 @@
   };
   function presentFaultNotification(fault, context = "in-flight") {
     const isMachineLearned = fault.detectorId.includes("ml") || fault.detectorId.includes("anomaly") || fault.faultType.startsWith("ML_");
-    const guide = GUIDES[fault.faultType];
-    const evidence = fault.evidence.map((item) => ({ ...item, label: SIGNALS[item.signal] ?? humanize(item.signal) }));
-    const summary = fault.faultType === "IMPORTANT_STATUS_TEXT" ? `The aircraft reported: \u201C${fault.message}\u201D` : guide?.what || fault.message;
+    const isMessage = fault.faultType === "IMPORTANT_STATUS_TEXT";
+    const guide = (isMessage ? MESSAGE_GUIDES.find(([pattern]) => pattern.test(fault.message))?.[1] : void 0) ?? GUIDES[fault.faultType];
+    const evidence = fault.evidence.map((item) => ({ ...item, label: SIGNALS[item.signal] ?? humanize(item.signal), text: formatEvidence(item) }));
+    const probability = evidence.find((item) => item.signal === "ml.fault_probability")?.value;
+    const summary = isMessage ? `${guide.what} Message: \u201C${fault.message}\u201D`.trim() : guide?.what || fault.message;
     const actions = guide ? context === "in-flight" ? guide.now : guide.fix : splitActions(fault.suggestedAction);
     return {
       title: guide?.title ?? humanize(fault.faultType),
       summary,
-      reading: formatReading(evidence[0]),
+      reading: formatReading(evidence.find((item) => item.signal.startsWith("ml.feature.")) ?? evidence[0]),
       urgencyLabel: context === "in-flight" ? "Do now" : "Next step",
-      urgency: URGENCY[context][fault.severity],
+      urgency: guide?.urgency ?? URGENCY[context][fault.severity],
       actions: [...new Set(actions)].slice(0, 3),
-      note: isMachineLearned ? "AI estimate, not a confirmed fault. Confirm with the data before acting." : void 0,
+      note: isMachineLearned ? "AI estimate, not a confirmed fault. Check the data before repairing anything." : void 0,
       evidence,
+      certainty: !isMachineLearned ? isMessage || fault.detectorId === "vehicle-status" ? "Reported by the aircraft" : "Measured against a fixed safety limit" : probability !== void 0 ? `AI estimate: ${Math.round(probability * 100)}% chance of a fault` : "AI hint: unusual data, chance of a fault not known",
       sourceLabel: isMachineLearned ? "AI advisory" : "Safety rule",
       isMachineLearned
     };
   }
+  var MINIMUM_SIGNALS = /* @__PURE__ */ new Set(["gps.fix_type", "gps.satellites", "battery.voltage_v"]);
+  var CONDITION_SIGNALS = /* @__PURE__ */ new Set(["throttle.pct", "motor.mean_rpm"]);
+  var CODE_SIGNALS = /* @__PURE__ */ new Set(["ekf.error_flags", "status.severity", "flight.system_status"]);
+  var GPS_FIXES = ["none", "none", "2D only", "3D"];
   function formatReading(item) {
-    if (!item || item.unit === "bitmask" || item.signal === "status.severity" || item.signal === "flight.system_status") return void 0;
-    const value = formatValue(item.value, item.unit);
-    return item.threshold === void 0 ? `${item.label} ${value}` : `${item.label} ${value} (limit ${formatValue(item.threshold, item.unit)})`;
+    return !item || CODE_SIGNALS.has(item.signal) || item.signal.startsWith("ml.anomaly") ? void 0 : `${item.label} ${item.text}`;
   }
-  function formatValue(value, unit) {
-    if (unit === "probability" || unit === "ratio") return `${Math.round(value * 100)}%`;
-    if (unit === "rad") return `${round(value * 180 / Math.PI)}\xB0`;
+  function formatEvidence(item) {
+    const value = formatValue(item, item.value);
+    if (item.typical !== void 0) return `${value} (normally about ${formatValue(item, item.typical)})`;
+    if (item.threshold === void 0 || CONDITION_SIGNALS.has(item.signal) || CODE_SIGNALS.has(item.signal)) return value;
+    const word = item.signal.startsWith("ml.") ? "alert level" : MINIMUM_SIGNALS.has(item.signal) ? "minimum" : "limit";
+    return `${value} (${word} ${formatValue(item, item.threshold)})`;
+  }
+  function formatValue({ signal, unit }, value) {
+    if (signal === "gps.fix_type") return GPS_FIXES[value] ?? "3D";
+    if (unit === "probability" || unit === "ratio" && !/hdop|ekf/.test(signal)) return `${Math.round(value * 100)}%`;
+    if (unit === "rad" || unit === "rad/s") return `${round(value * 180 / Math.PI)}\xB0${unit === "rad/s" ? "/s" : ""}`;
     if (unit === "ms") return `${round(value / 1e3)} s`;
-    if (!unit || unit === "enum" || unit === "count" || unit === "variance") return `${round(value)}`;
+    if (unit === "us") return `${round(value)} \xB5s`;
+    if (!unit || ["enum", "count", "variance", "ratio", "bitmask"].includes(unit)) return `${round(value)}`;
     return unit === "%" || unit === "\xB0C" ? `${round(value)}${unit}` : `${round(value)} ${unit}`;
   }
   function round(value) {
@@ -1769,6 +1997,38 @@
   var BUILD_MAV_TYPES = { 1: 10, 2: 2, 3: 1, 4: 2, 7: 12 };
   var FIRMWARE_MAV_TYPES = [[/^ArduPlane\b/i, 1], [/^ArduCopter\b/i, 2], [/^ArduRover\b/i, 10], [/^ArduSub\b/i, 12]];
   var MAV_TYPE_FAMILIES = { 1: "fixed_wing", 2: "multicopter", 10: "ground_rover", 12: "submersible", 20: "vtol_hybrid" };
+  var ERROR_SUBSYSTEMS = {
+    1: "Main loop error",
+    2: "Radio receiver error",
+    3: "Compass error",
+    5: "Radio failsafe",
+    6: "Battery failsafe",
+    7: "GPS failsafe",
+    8: "Ground station failsafe",
+    9: "Fence failsafe",
+    10: "Flight mode change failed",
+    11: "GPS glitch",
+    12: "Crash detected",
+    13: "Flip error",
+    15: "Parachute error",
+    16: "EKF check failed",
+    17: "EKF failsafe",
+    18: "Barometer error",
+    19: "CPU failsafe",
+    20: "Air traffic failsafe",
+    21: "Terrain data error",
+    22: "Navigation error",
+    23: "Terrain failsafe",
+    24: "EKF switched to another sensor set",
+    25: "Thrust loss",
+    26: "Sensor failsafe",
+    27: "Leak failsafe",
+    28: "Pilot input error",
+    29: "Vibration failsafe",
+    30: "Internal software error",
+    31: "Dead-reckoning failsafe"
+  };
+  var ERRORS_WITHOUT_RESOLVED_CODE = /* @__PURE__ */ new Set([10, 24]);
   var DataFlashTelemetryAdapter = class {
     constructor() {
       __publicField(this, "phase", "unknown");
@@ -1794,8 +2054,11 @@
           else if (key === "Q_FRAME_CLASS") this.frame.vtolFrameClass = parameterValue;
           else if (key === "Q_FRAME_TYPE") this.frame.vtolFrameType = parameterValue;
           else if (key === "Q_ENABLE") this.quadPlane = parameterValue === 1;
+          else Object.assign(values, batteryLimitValues(key, parameterValue));
         }
       } else if (name === "BAT" || name === "CURR") {
+        const index = Number(record.instance ?? numberValue(record, "Instance", "Inst") ?? 0);
+        if (index > 0) values["battery.index"] = index;
         put(values, units, "battery.voltage_v", numberValue(record, "Volt", "Voltage"), "V");
         put(values, units, "battery.current_a", numberValue(record, "Curr", "Current"), "A");
         put(values, units, "battery.temperature_c", numberValue(record, "Temp"), "\xB0C");
@@ -1859,7 +2122,18 @@
           put(values, units, "velocity.north_mps", numberValue(record, "VN"), "m/s");
           put(values, units, "velocity.east_mps", numberValue(record, "VE"), "m/s");
           put(values, units, "velocity.down_mps", numberValue(record, "VD"), "m/s");
+          put(values, units, "position.north_m", numberValue(record, "PN"), "m");
+          put(values, units, "position.east_m", numberValue(record, "PE"), "m");
+          put(values, units, "position.down_m", numberValue(record, "PD"), "m");
         }
+      } else if (name === "RATE") {
+        for (const [axis, field] of [["roll", "R"], ["pitch", "P"], ["yaw", "Y"]]) {
+          put(values, units, `attitude.${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, field)), "rad/s");
+          put(values, units, `attitude.target_${axis}speed_rad_per_s`, degreesToRadians(numberValue(record, `${field}Des`)), "rad/s");
+        }
+      } else if (name === "PSCN" || name === "PSCE" || name === "PSCD") {
+        const axis = name[3];
+        put(values, units, `position.target_${{ N: "north", E: "east", D: "down" }[axis]}_m`, numberValue(record, `TP${axis}`), "m");
       } else if (name === "IMU" && instance > 0) {
       } else if (name === "IMU") {
         put(values, units, "imu.xacc_mps2", numberValue(record, "AccX"), "m/s\xB2");
@@ -1894,8 +2168,10 @@
       } else if (name === "ERR") {
         const subsystem = numberValue(record, "Subsys") ?? -1;
         const code = numberValue(record, "ECode") ?? -1;
-        textValues["status.text"] = `DataFlash error: subsystem ${subsystem}, code ${code}`;
-        values["status.severity"] = 2;
+        const resolved = code === 0 && !ERRORS_WITHOUT_RESOLVED_CODE.has(subsystem);
+        const label = ERROR_SUBSYSTEMS[subsystem] ?? "Flight controller error";
+        textValues["status.text"] = resolved ? `${label}: resolved` : `${label} (error ${subsystem}/${code})`;
+        values["status.severity"] = resolved ? 6 : 2;
         units["status.severity"] = "enum";
       }
       const availability = {};

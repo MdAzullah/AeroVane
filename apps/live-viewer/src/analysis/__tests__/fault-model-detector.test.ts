@@ -79,6 +79,7 @@ describe('FaultModelDetector', () => {
     const presented = presentFaultNotification({ ...active, detectorId: 'ml-fault-model' });
     expect(presented.title).toBe('Possible engine failure');
     expect(presented.isMachineLearned).toBe(true);
-    expect(presented.reading).toMatch(/^AI fault probability \d+%/);
+    expect(presented.reading).toMatch(/normally about/);
+    expect(presented.certainty).toMatch(/^AI estimate: \d+% chance of a fault$/);
   });
 });

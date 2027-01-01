@@ -11,8 +11,8 @@ Per family:
                 flight time after two-window persistence.
 The test split is not read here; ml/pipeline/evaluate.py scores it once.
 
-Writes ml/models/v2/<family>.json (portable, for the app) and
-data/interim/v2/scores-<family>.npz (scores for evaluation).
+Writes ml/models/v3/<family>.json (portable, for the app) and
+data/interim/v3/scores-<family>.npz (scores for evaluation).
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ from eda import load
 from portable_export import export_hist_gradient_boosting, export_isolation_forest, export_isotonic
 
 ROOT = Path(__file__).resolve().parents[2]
-MODELS = ROOT / "ml" / "models" / "v2"
-SCORES = ROOT / "data" / "interim" / "v2"
+MODELS = ROOT / "ml" / "models" / "v3"
+SCORES = ROOT / "data" / "interim" / "v3"
 SEED = 20261030
 STRIDE_MS = 2_500
 PERSISTENCE = 2

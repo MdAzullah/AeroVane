@@ -50,6 +50,19 @@ Downloads into `maps/` (git-ignored, outside the build, so rebuilds never touch 
 Without it the viewers still work offline, with a plain background and a note
 saying to run this command; flight paths, markers and coordinates are always shown.
 
+## What works offline
+
+| Place | Map | Satellite |
+|---|---|---|
+| Opened online before | Streets, from the saved tiles | World overview; zoomed in, the saved streets (Esri's close-up photos may not be kept offline) |
+| Downloaded with **Download area** | Streets | Sentinel-2 photo, 10 m, when that box was ticked |
+| Anywhere else | World overview, towns and major roads | World overview |
+
+Both viewers save the streets for a few kilometres around what you view online, and the Log Analyser
+around each flight it opens. The Live Viewer does this for a vehicle outside the view only with **Settings → Smart Offline Maps → Allow automatic map acquisition**.
+The browser keeps its own copy of the two world maps (about 220 MB), so they open even when
+the local server cannot be reached, e.g. with developer tools set to Offline.
+
 ## Download the areas where you fly
 
 **In either viewer:** press **Download area** (Log Analyser toolbar) or the
@@ -157,6 +170,6 @@ offline use).
 
 The Live Viewer records quantized geographic boxes when a valid telemetry position or saved-log path is opened. The record is local to the AeroVane server in `maps/smart-offline.json` and contains only the box, visit count, log count, timestamp and pin state.
 
-Automatic acquisition is disabled until the user gives consent in **Settings → General → Smart Offline Maps**. After consent, areas visited at least twice (or pinned) are queued through the existing regional installer. The queue is persistent, deduplicated, single-concurrency, retries transient failures with backoff, validates archives through the existing atomic installer, and never touches the pre-packaged `world.pmtiles` atlas.
+Automatic acquisition is disabled until the user gives consent in **Settings → Maps → Smart Offline Maps**. After consent, areas visited at least twice (or pinned) are queued through the existing regional installer. The queue is persistent, deduplicated, single-concurrency, retries transient failures with backoff, validates archives through the existing atomic installer, and never touches the pre-packaged `world.pmtiles` atlas.
 
 Automatic cleanup considers only regions marked `automatic`; all three pre-packaged world atlases, pinned regions and manually installed regions are protected. The storage limit is a soft budget checked before automatic installation. Daily update checks and the manual **Check for map updates** action use the existing queue/update path and record status locally. No flight log, telemetry history or external analytics request is sent by this feature.
