@@ -24,25 +24,12 @@ function build_navbar(itemlist) {
         const msgt = itemlist[i];
         if (!msgt || !msgt.name) continue;
 
-        if (msgt.with_instances && Array.isArray(msgt.data)) {
-            let instanceFound = false;
-            for (let inst = 0; inst < msgt.data.length; inst++) {
-                if (msgt.data[inst] && msgt.data[inst].length > 0) {
-                    const entry = create_entry(msgt, inst);
-                    vl.appendChild(entry);
-                    instanceFound = true;
-                }
-            }
-            if (!instanceFound) {
-                const entry = create_entry(msgt, -1);
-                vl.appendChild(entry);
-            }
-        } else {
-            const count = Array.isArray(msgt.data) ? msgt.data.length : 0;
-            if (count > 0 || msgt.subitemlist.length > 0) {
-                const entry = create_entry(msgt, -1);
-                vl.appendChild(entry);
-            }
+        const data = Array.isArray(msgt.data) ? msgt.data : [];
+        if (msgt.with_instances) {
+            const instances = [...data.keys()].filter(inst => data[inst]?.length > 0);
+            (instances.length ? instances : [-1]).forEach(inst => vl.appendChild(create_entry(msgt, inst)));
+        } else if (data.length > 0 || msgt.subitemlist.length > 0) {
+            vl.appendChild(create_entry(msgt, -1));
         }
     }
 }
@@ -65,7 +52,7 @@ function create_entry(msgt, instance) {
     header.innerHTML = `
         <span class="msg-title">
             <span class="caret-icon">▶</span>
-            <strong>${msgt.name}${instance >= 0 ? ` [${instance}]` : ''}</strong>
+            <strong>${escape_app_html(msgt.name)}${instance >= 0 ? ` [${instance}]` : ''}</strong>
         </span>
         <span class="msg-count">${count.toLocaleString()}</span>
     `;
@@ -97,7 +84,7 @@ function create_entry(msgt, instance) {
         li.dataset.instance = instance >= 0 ? instance : -1;
         li.dataset.field = subname;
         li.innerHTML = `
-            <span class="signal-name">${subname}</span>
+            <span class="signal-name">${escape_app_html(subname)}</span>
             <button class="add-btn" title="Plot signal">+</button>
         `;
 
@@ -152,7 +139,7 @@ function toggle_signal_plot(msgName, instance, fieldName) {
     if (!lf) return;
 
     const seriesName = msgName + (instance >= 0 ? instance : "") + "." + fieldName;
-    const existingIdx = activeTraces.findIndex(t => t.name.startsWith(seriesName));
+    const existingIdx = activeTraces.findIndex(t => t.name === `${seriesName}:${t.axis}`);
 
     if (existingIdx >= 0) {
         remove_trace(existingIdx);
@@ -340,7 +327,7 @@ function render_active_traces_pill_bar() {
     container.innerHTML = activeTraces.map((t, idx) => `
         <div class="trace-pill" style="border-left-color: ${t.color}">
             <span class="trace-color-dot" style="background-color: ${t.color}"></span>
-            <span class="trace-label">${t.name.split(':')[0]}</span>
+            <span class="trace-label">${escape_app_html(t.name.split(':')[0])}</span>
             <select class="axis-select" onchange="change_trace_axis(${idx}, this.value)">
                 <option value="y" ${t.axis === 'y' ? 'selected' : ''}>Left · ${t.unit}</option>
                 <option value="y2" ${t.axis === 'y2' ? 'selected' : ''}>Right · ${t.unit}</option>

@@ -66,6 +66,7 @@ export class MavlinkWorkerBridge {
   private readonly faultAnalysisStartedEmitter = new EventEmitter<(recordCount: number) => void>();
   private readonly faultAnalysisCompleteEmitter = new EventEmitter<(result: FaultAnalysisResult) => void>();
   private initResolve: (() => void) | null = null;
+  private initReject: ((error: Error) => void) | null = null;
   private lastUpdate: Map<string, { timestamps: Float64Array; values: Float64Array }> | null = null;
   private lastAvailableFields: string[] | null = null;
 
@@ -75,6 +76,19 @@ export class MavlinkWorkerBridge {
       { type: 'module' },
     );
     this.worker.onmessage = this.handleMessage.bind(this);
+    // A worker script that fails to load or a message that cannot be cloned
+    // would otherwise leave init() pending forever.
+    this.worker.onerror = event => {
+      event.preventDefault();
+      this.failInit(new Error(`MAVLink worker failed: ${event.message || 'script error'}`));
+    };
+    this.worker.onmessageerror = () => this.failInit(new Error('MAVLink worker sent an unreadable message'));
+  }
+
+  private failInit(error: Error): void {
+    this.initReject?.(error);
+    this.initResolve = null;
+    this.initReject = null;
   }
 
   /** Type-safe wrapper for sending commands to the worker. */
@@ -84,8 +98,9 @@ export class MavlinkWorkerBridge {
 
   /** Initialize worker with dialect JSON. */
   init(dialectJson: string): Promise<void> {
-    return new Promise<void>(resolve => {
+    return new Promise<void>((resolve, reject) => {
       this.initResolve = resolve;
+      this.initReject = reject;
       this.postCommand({ type: 'init', dialectJson });
     });
   }
@@ -308,6 +323,12 @@ export class MavlinkWorkerBridge {
       case 'initComplete': {
         this.initResolve?.();
         this.initResolve = null;
+        this.initReject = null;
+        break;
+      }
+
+      case 'initFailed': {
+        this.failInit(new Error(msg.message));
         break;
       }
 

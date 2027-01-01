@@ -771,7 +771,7 @@ export class SerialSessionController {
     this.mainThreadSource = source;
     this.unsubWriteBytes?.();
     this.unsubWriteBytes = this.workerBridge.onWriteBytes(data => {
-      void source.write(data);
+      source.write(data).catch(error => console.warn('[Serial] write failed:', error instanceof Error ? error.message : error));
     });
     const portIdentity = getSerialPortIdentity(port);
     this.setWebUsbAvailability('granted');

@@ -3,11 +3,10 @@ let savedLogAiResult = null;
 
 function run_dataflash_ai_analysis(log, filename) {
     const status = document.getElementById('ai-analysis-status');
-    const timeline = document.getElementById('ai-fault-timeline');
     try {
         status.textContent = 'Running shared safety detectors…';
         const records = log.get_records();
-        const aiApi = window.AeroVaneAI || window.AeroVaneAI;
+        const aiApi = window.AeroVaneAI;
         savedLogAiResult = aiApi.analyzeDataFlashRecords(records);
         render_dataflash_ai_analysis(savedLogAiResult, filename, log.boot_time_ms_since_epoch || 0);
     } catch (error) {
@@ -41,7 +40,7 @@ function render_dataflash_ai_analysis(result, filename, bootTimeMs) {
         result.faults.forEach((fault, index) => {
             const card = document.createElement('article');
             card.className = `ai-fault-card severity-${fault.severity}`;
-            const aiApi = window.AeroVaneAI || window.AeroVaneAI;
+            const aiApi = window.AeroVaneAI;
             const presented = aiApi.presentFaultNotification(fault, 'post-flight');
             const evidence = presented.evidence.slice(0, 3).map(item => `<li><strong>${escape_ai_html(item.label)}:</strong> ${format_ai_value(item.value)} ${escape_ai_html(item.unit || '')}${Number.isFinite(item.threshold) ? `; warning level ${format_ai_value(item.threshold)} ${escape_ai_html(item.unit || '')}` : ''}<small>${escape_ai_html(item.description)}</small></li>`).join('');
             const actions = presented.actions.map(item => `<li>${escape_ai_html(item)}</li>`).join('');

@@ -75,4 +75,24 @@ test.describe('Plot Creation and Signals', () => {
 
     await expect(mavdeck.page.locator('.grid-stack-item')).toHaveCount(0);
   });
+
+  test('restores plots, selected signals, and the active map workspace after refresh', async () => {
+    await mavdeck.addPlot();
+    await mavdeck.addPlot();
+    const plotHeader = mavdeck.page.locator('.grid-stack-item .cursor-grab').first();
+    await plotHeader.dblclick();
+    await mavdeck.page.getByTestId('signal-group-ATTITUDE').click();
+    await mavdeck.page.getByText('roll', { exact: true }).click();
+    await mavdeck.page.getByLabel('Close signal selector').click();
+    await mavdeck.switchTab('Map');
+    await expect(mavdeck.page.locator('.maplibregl-canvas')).toBeVisible();
+    await mavdeck.page.waitForTimeout(500); // layout persistence is intentionally debounced
+
+    await mavdeck.page.reload();
+    await mavdeck.page.locator('footer').waitFor({ state: 'visible', timeout: 15_000 });
+    await expect(mavdeck.page.locator('.maplibregl-canvas')).toBeVisible();
+    await mavdeck.switchTab('Telemetry');
+    await expect(mavdeck.page.locator('.grid-stack-item')).toHaveCount(2);
+    await expect(mavdeck.page.getByText('No signals')).toHaveCount(1);
+  });
 });

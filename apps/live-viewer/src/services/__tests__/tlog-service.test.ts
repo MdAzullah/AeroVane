@@ -156,6 +156,30 @@ describe('tlog-service', () => {
     expect(Array.from(bytes)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('recovers a session staged by an older release and removes its old keys', async () => {
+    kvStore.set('mavdeck-tlog-stage-meta-old', { sessionId: 'old', startedAtMs: 1000, packetCount: 2, maxSeq: 1, firstPacketUs: 1_000_000, lastPacketUs: 2_000_000 });
+    kvStore.set('mavdeck-tlog-stage-chunk-old-000000', Uint8Array.from([7, 8]).buffer);
+    kvStore.set('mavdeck-tlog-stage-chunk-old-000001', Uint8Array.from([9]).buffer);
+
+    await recoverStagedSessions();
+
+    const remaining = [...kvStore.keys()] as string[];
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]).toContain('aerovane-tlog-meta-');
+    const bytes = await readLogFile(remaining[0].replace('aerovane-tlog-meta-', ''));
+    expect(Array.from(bytes)).toEqual([7, 8, 9]);
+  });
+
+  it('reads and deletes log metadata saved by an older release', async () => {
+    files.set('old.tlog', { bytes: Uint8Array.from([1]), lastModified: 1 });
+    kvStore.set('skyforge-tlog-meta-old.tlog', { fileName: 'old.tlog', displayName: 'Field test', notes: 'gusty', updatedAt: 1 });
+
+    expect((await getLogMetadata('old.tlog')).displayName).toBe('Field test');
+
+    await deleteLogFile('old.tlog');
+    expect(kvStore.size).toBe(0);
+  });
+
   it('finalizeSession returns null and creates no file when no chunks were staged', async () => {
     const sessionId = 'empty-session';
     await stageSessionStart({ sessionId, startedAtMs: Date.now() });

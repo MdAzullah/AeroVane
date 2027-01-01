@@ -7,6 +7,8 @@ const MAP_REQUIRED_FIELDS = [
   'GLOBAL_POSITION_INT.lon',
   'GLOBAL_POSITION_INT.alt',
   'GLOBAL_POSITION_INT.hdg',
+  'HOME_POSITION.latitude',
+  'HOME_POSITION.longitude',
 ];
 
 export function useInterestedFields(): void {

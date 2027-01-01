@@ -47,14 +47,47 @@ describe('BatteryFaultDetector', () => {
       .toMatchObject({ type: 'cleared' });
   });
 
+  /** Feeds `voltage(t)` / `current(t)` every 200 ms; returns the first rapid-drop event. */
+  function run(durationMs: number, voltage: (t: number) => number, current?: (t: number) => number) {
+    const detector = engine();
+    for (let t = 0; t <= durationMs; t += 200) {
+      const values: Record<string, number> = { 'battery.voltage_v': voltage(t) };
+      if (current) values['battery.current_a'] = current(t);
+      const rapid = fault(detector.processSample(sample(t, values)), 'rapid-drop');
+      if (rapid) return rapid;
+    }
+    return undefined;
+  }
+
   it('detects a sustained rapid voltage drop and ignores missing battery data', () => {
     const detector = engine();
-    detector.processSample(sample(0, { 'battery.voltage_v': 14 }));
-    detector.processSample(sample(1_000, { 'battery.voltage_v': 13.4 }));
-    expect(detector.processSample(sample(1_500, { 'gps.fix_type': 3 }))).toEqual([]);
-    const rapid = fault(detector.processSample(sample(2_000, { 'battery.voltage_v': 12.8 })), 'rapid-drop');
+    expect(detector.processSample(sample(0, { 'gps.fix_type': 3 }))).toEqual([]);
+    const rapid = run(6_000, t => 14 - 0.8 * t / 1_000);
     expect(rapid).toMatchObject({ type: 'created', fault: { faultType: 'BATTERY_VOLTAGE_RAPID_DROP' } });
     expect(rapid?.fault.evidence[0].threshold).toBe(0.5);
+  });
+
+  it('ignores a brief voltage dip (noise or one bad reading)', () => {
+    expect(run(10_000, t => (t >= 1_000 && t < 2_400 ? 12.6 : 14))).toBeUndefined();
+  });
+
+  it('ignores voltage sag caused by a current spike (punch-out, climb)', () => {
+    // 1.5 V sag while current jumps from 10 A to 40 A for 4 s: load, not a failing battery.
+    const load = (t: number) => t >= 2_000 && t < 6_000;
+    expect(run(10_000, t => (load(t) ? 12.5 : 14), t => (load(t) ? 40 : 10))).toBeUndefined();
+  });
+
+  it('skips "not measured" readings from an empty second battery slot (0 V, -1 A)', () => {
+    const detector = engine();
+    for (let t = 0; t <= 10_000; t += 100) {
+      const empty = t % 200 === 100;
+      const events = detector.processSample(sample(t, { 'battery.voltage_v': empty ? 0 : 12, 'battery.current_a': empty ? -1 : 5 }));
+      expect(events).toEqual([]);
+    }
+  });
+
+  it('still detects a drop when current stays steady', () => {
+    expect(run(8_000, t => 14 - 0.8 * t / 1_000, () => 10)).toMatchObject({ type: 'created' });
   });
 });
 

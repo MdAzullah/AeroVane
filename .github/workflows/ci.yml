@@ -34,7 +34,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/live-viewer/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            apps/live-viewer/package-lock.json
+      # The shared map packages are installed at the repository root.
+      - run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm run e2e

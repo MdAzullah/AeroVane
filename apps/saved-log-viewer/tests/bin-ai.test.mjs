@@ -258,3 +258,32 @@ test('map path preparation rejects impossible GPS jumps without joining route se
   assert.equal(result.segments[0].length, 2);
   assert.equal(result.segments[1].length, 2);
 });
+
+test('a sampled flight with a GPS gap keeps valid coordinates in every route segment', async () => {
+  const context = await loadMapRuntime();
+  const result = vm.runInContext(`(() => {
+    const gps = { lat: [], lon: [], alt: [], vel: [], time: [] };
+    for (let i = 0; i < 12000; i++) {
+      gps.lat.push((i < 7000 ? 12 : 13) + i * 1e-6); gps.lon.push(77 + i * 1e-6);
+      gps.alt.push(i); gps.vel.push(1); gps.time.push(i * .2);
+    }
+    const path = prepare_gps_path(gps);
+    const coordinates = route_feature(path).features.flatMap(feature => feature.geometry.coordinates).flat();
+    return { segments: path.segments.length, points: path.lat.length, valid: coordinates.every(Number.isFinite), last: path.alt.at(-1) };
+  })()`, context);
+  assert.equal(result.segments, 2);
+  assert.ok(result.points <= 5002);
+  assert.equal(result.valid, true);
+  assert.equal(result.last, 11999);
+});
+
+test('a very long text log yields its GPS path instead of overflowing the stack', async () => {
+  const context = await loadRuntime();
+  const count = vm.runInContext(`(() => {
+    const log = Object.create(textlogfile.prototype);
+    log.boot_time_ms_since_epoch = 0;
+    log.records = Array.from({ length: 200000 }, (_, i) => ({ name: 'GPS', timestampMs: i, values: { Lat: 12, Lng: 77, Alt: i, Spd: 1 } }));
+    return log.get_gps_series().lat.length;
+  })()`, context);
+  assert.equal(count, 200000);
+});

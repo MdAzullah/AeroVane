@@ -2,11 +2,10 @@ import { get, set, del, keys } from 'idb-keyval';
 
 const LOGS_DIR = 'logs';
 const STAGE_META_PREFIX = 'aerovane-tlog-stage-meta-';
-const LEGACY_STAGE_META_PREFIX = 'mavdeck-tlog-stage-meta-';
 const STAGE_CHUNK_PREFIX = 'aerovane-tlog-stage-chunk-';
-const LEGACY_STAGE_CHUNK_PREFIX = 'mavdeck-tlog-stage-chunk-';
 const LOG_META_PREFIX = 'aerovane-tlog-meta-';
-const LEGACY_LOG_META_PREFIX = 'mavdeck-tlog-meta-';
+// Key prefixes used by the SkyForge and MavDeck releases.
+const LEGACY_BRANDS = ['skyforge', 'mavdeck'];
 const RECOVERY_LOCK_KEY = 'aerovane-tlog-recovery-lock';
 
 const MAX_NOTE_LENGTH = 2000;
@@ -69,12 +68,24 @@ function stageMetaKey(sessionId: string): string {
   return `${STAGE_META_PREFIX}${sessionId}`;
 }
 
-function stageChunkKey(sessionId: string, seq: number): string {
-  return `${STAGE_CHUNK_PREFIX}${sessionId}-${seq.toString().padStart(6, '0')}`;
+function stageChunkKey(sessionId: string, seq: number, prefix = STAGE_CHUNK_PREFIX): string {
+  return `${prefix}${sessionId}-${seq.toString().padStart(6, '0')}`;
 }
 
 function logMetaKey(fileName: string): string {
   return `${LOG_META_PREFIX}${fileName}`;
+}
+
+function logMetaKeys(fileName: string): string[] {
+  return [logMetaKey(fileName), ...LEGACY_BRANDS.map(brand => `${brand}-tlog-meta-${fileName}`)];
+}
+
+async function getStoredLogMetadata(fileName: string): Promise<LogMetadata | undefined> {
+  for (const key of logMetaKeys(fileName)) {
+    const meta = await get<LogMetadata>(key);
+    if (meta) return meta;
+  }
+  return undefined;
 }
 
 async function getLogsDirectory(): Promise<FileSystemDirectoryHandle> {
@@ -199,14 +210,37 @@ async function cleanupStagedSession(sessionId: string, maxSeq: number): Promise<
   await Promise.all(deletes);
 }
 
+/** Moves sessions staged by an older release under the current keys, so finalizeSession can find them. */
+async function adoptLegacyStagedSessions(allKeys: IDBValidKey[]): Promise<void> {
+  for (const brand of LEGACY_BRANDS) {
+    const metaPrefix = `${brand}-tlog-stage-meta-`;
+    const chunkPrefix = `${brand}-tlog-stage-chunk-`;
+    for (const key of allKeys) {
+      if (typeof key !== 'string' || !key.startsWith(metaPrefix)) continue;
+      const meta = await get<StageMeta>(key);
+      if (!meta) continue;
+      // Copy everything before deleting anything, so an interrupted move loses no data.
+      for (let seq = 0; seq <= meta.maxSeq; seq++) {
+        const chunk = await get<ArrayBuffer>(stageChunkKey(meta.sessionId, seq, chunkPrefix));
+        if (chunk) await set(stageChunkKey(meta.sessionId, seq), chunk);
+      }
+      await set(stageMetaKey(meta.sessionId), meta);
+      await del(key);
+      for (let seq = 0; seq <= meta.maxSeq; seq++) {
+        await del(stageChunkKey(meta.sessionId, seq, chunkPrefix));
+      }
+    }
+  }
+}
+
 export async function recoverStagedSessions(): Promise<void> {
   const hasLock = await get<boolean>(RECOVERY_LOCK_KEY);
   if (hasLock) return;
   await set(RECOVERY_LOCK_KEY, true);
   try {
-    const allKeys = await keys();
-    const stageKeys = allKeys
-      .filter((k): k is string => typeof k === 'string' && (k.startsWith(STAGE_META_PREFIX) || k.startsWith(LEGACY_STAGE_META_PREFIX)));
+    await adoptLegacyStagedSessions(await keys());
+    const stageKeys = (await keys())
+      .filter((k): k is string => typeof k === 'string' && k.startsWith(STAGE_META_PREFIX));
 
     for (const key of stageKeys) {
       const meta = await get<StageMeta>(key);
@@ -230,7 +264,7 @@ export async function listLogs(): Promise<LogLibraryEntry[]> {
   for await (const entry of dir.values()) {
     if (entry.kind !== 'file') continue;
     const file = await (entry as FileSystemFileHandle).getFile();
-    const meta = await get<LogMetadata>(logMetaKey(entry.name));
+    const meta = await getStoredLogMetadata(entry.name);
     entries.push({
       fileName: entry.name,
       displayName: meta?.displayName || entry.name,
@@ -265,7 +299,7 @@ export async function exportLogFile(fileName: string): Promise<void> {
 export async function deleteLogFile(fileName: string): Promise<void> {
   const dir = await getLogsDirectory();
   await dir.removeEntry(fileName);
-  await del(logMetaKey(fileName));
+  await Promise.all(logMetaKeys(fileName).map(key => del(key)));
 }
 
 export async function clearAllLogs(): Promise<void> {
@@ -284,7 +318,7 @@ export async function setLogMetadata(fileName: string, input: { displayName: str
 }
 
 export async function getLogMetadata(fileName: string): Promise<LogMetadata> {
-  const meta = await get<LogMetadata>(logMetaKey(fileName));
+  const meta = await getStoredLogMetadata(fileName);
   if (meta) return meta;
   return {
     fileName,

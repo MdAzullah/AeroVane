@@ -1,5 +1,5 @@
 import { FaultDetectionEngine, createDefaultFaultDetectors, presentFaultNotification } from '../live-viewer/src/analysis';
-import type { FaultRecord, FlightPhase, FrameMetadata, TelemetrySample } from '../live-viewer/src/analysis';
+import type { FaultRecord, FlightPhase, FrameMetadata, TelemetrySample, VehicleIdentity } from '../live-viewer/src/analysis';
 
 export interface DataFlashRecord {
   name: string;
@@ -42,6 +42,10 @@ const EXPECTED_DATAFLASH_SIGNALS: Readonly<Record<string, readonly string[]>> = 
   BARO: ['position.altitude_m', 'barometer.pressure_pa', 'barometer.temperature_c', 'velocity.climb_mps'],
   MAG: ['magnetometer.x_milligauss', 'magnetometer.y_milligauss', 'magnetometer.z_milligauss'],
   RSSI: ['radio.rssi', 'radio.link_quality'],
+  RCOU: [],
+  ARSP: ['speed.air_mps'],
+  XKF1: ['velocity.north_mps', 'velocity.east_mps', 'velocity.down_mps'],
+  NKF1: ['velocity.north_mps', 'velocity.east_mps', 'velocity.down_mps'],
   IMU: ['imu.xacc_mps2', 'imu.yacc_mps2', 'imu.zacc_mps2', 'imu.xgyro_radps', 'imu.ygyro_radps', 'imu.zgyro_radps', 'imu.temperature_c'],
   EKF: ['ekf.velocity_variance', 'ekf.position_variance', 'ekf.height_variance', 'ekf.compass_variance', 'ekf.flags'],
   XKF4: ['ekf.velocity_variance', 'ekf.position_variance', 'ekf.height_variance', 'ekf.compass_variance', 'ekf.flags'],
@@ -50,11 +54,23 @@ const EXPECTED_DATAFLASH_SIGNALS: Readonly<Record<string, readonly string[]>> = 
   ERR: ['status.severity', 'status.text'],
 };
 
+const degreesToRadians = (degrees: number | undefined): number | undefined =>
+  degrees === undefined ? undefined : degrees * Math.PI / 180;
+
+const MAV_AUTOPILOT_ARDUPILOTMEGA = 3;
+// VER.BU build types and firmware-name prefixes, mapped to representative MAV_TYPE values.
+const BUILD_MAV_TYPES: Readonly<Record<number, number>> = { 1: 10, 2: 2, 3: 1, 4: 2, 7: 12 };
+const FIRMWARE_MAV_TYPES: ReadonlyArray<[RegExp, number]> = [[/^ArduPlane\b/i, 1], [/^ArduCopter\b/i, 2], [/^ArduRover\b/i, 10], [/^ArduSub\b/i, 12]];
+const MAV_TYPE_FAMILIES: Readonly<Record<number, VehicleIdentity['family']>> = { 1: 'fixed_wing', 2: 'multicopter', 10: 'ground_rover', 12: 'submersible', 20: 'vtol_hybrid' };
+
 /** Maps ArduPilot DataFlash fields to the source-independent detector schema. */
 export class DataFlashTelemetryAdapter {
   private phase: FlightPhase = 'unknown';
   private readonly escRpm = new Map<number, number>();
   private readonly frame: FrameMetadata = {};
+  private firmwareMavType?: number;
+  private quadPlane = false;
+  private identity?: VehicleIdentity;
 
   normalize(record: DataFlashRecord): TelemetrySample {
     const values: Record<string, number> = {};
@@ -72,6 +88,7 @@ export class DataFlashTelemetryAdapter {
         else if (key === 'FRAME_TYPE') this.frame.frameType = parameterValue;
         else if (key === 'Q_FRAME_CLASS') this.frame.vtolFrameClass = parameterValue;
         else if (key === 'Q_FRAME_TYPE') this.frame.vtolFrameType = parameterValue;
+        else if (key === 'Q_ENABLE') this.quadPlane = parameterValue === 1;
       }
     } else if (name === 'BAT' || name === 'CURR') {
       put(values, units, 'battery.voltage_v', numberValue(record, 'Volt', 'Voltage'), 'V');
@@ -110,6 +127,9 @@ export class DataFlashTelemetryAdapter {
       const climb = numberValue(record, 'CRt', 'ClimbRate');
       put(values, units, 'velocity.climb_mps', climb !== undefined && Math.abs(climb) > 30 ? climb / 100 : climb, 'm/s');
       if ((throttle ?? 0) > 0.2) this.phase = 'flying';
+      // ArduPlane logs its navigation targets here rather than in ATT.DesRoll/DesPitch.
+      put(values, units, 'attitude.target_roll_rad', degreesToRadians(numberValue(record, 'NavRoll')), 'rad');
+      put(values, units, 'attitude.target_pitch_rad', degreesToRadians(numberValue(record, 'NavPitch')), 'rad');
     } else if (name === 'BARO') {
       put(values, units, 'position.altitude_m', numberValue(record, 'Alt'), 'm');
       put(values, units, 'barometer.pressure_pa', numberValue(record, 'Press'), 'Pa');
@@ -123,6 +143,21 @@ export class DataFlashTelemetryAdapter {
     } else if (name === 'RSSI') {
       put(values, units, 'radio.rssi', numberValue(record, 'RXRSSI'), 'dBm');
       put(values, units, 'radio.link_quality', numberValue(record, 'RXLQ'), '%');
+    } else if (name === 'RCOU') {
+      for (let channel = 1; channel <= 16; channel += 1) {
+        const pulse = numberValue(record, `C${channel}`);
+        if (pulse !== undefined && pulse > 0) put(values, units, `actuator.output_${channel}_us`, pulse, 'us');
+      }
+    } else if (name === 'ARSP') {
+      if (instance === 0) put(values, units, 'speed.air_mps', numberValue(record, 'Airspeed'), 'm/s');
+    } else if (name === 'XKF1' || name === 'NKF1') {
+      if (instance === 0) {
+        put(values, units, 'velocity.north_mps', numberValue(record, 'VN'), 'm/s');
+        put(values, units, 'velocity.east_mps', numberValue(record, 'VE'), 'm/s');
+        put(values, units, 'velocity.down_mps', numberValue(record, 'VD'), 'm/s');
+      }
+    } else if (name === 'IMU' && instance > 0) {
+      // Redundant IMUs would interleave with IMU0 on the same canonical signals.
     } else if (name === 'IMU') {
       put(values, units, 'imu.xacc_mps2', numberValue(record, 'AccX'), 'm/s²');
       put(values, units, 'imu.yacc_mps2', numberValue(record, 'AccY'), 'm/s²');
@@ -142,9 +177,15 @@ export class DataFlashTelemetryAdapter {
       put(values, units, 'ekf.height_variance', numberValue(record, 'SH', 'HgtVar'), 'variance');
       put(values, units, 'ekf.compass_variance', numberValue(record, 'SM', 'MagVar'), 'variance');
       put(values, units, 'ekf.flags', numberValue(record, 'FS', 'Flags'), 'bitmask');
+    } else if (name === 'VER') {
+      const build = numberValue(record, 'BU');
+      if (build !== undefined && BUILD_MAV_TYPES[build] !== undefined) this.firmwareMavType = BUILD_MAV_TYPES[build];
     } else if (name === 'MSG') {
       const message = record.values.Message ?? record.values.Msg;
-      if (typeof message === 'string') textValues['status.text'] = message;
+      if (typeof message === 'string') {
+        textValues['status.text'] = message;
+        this.firmwareMavType ??= FIRMWARE_MAV_TYPES.find(([pattern]) => pattern.test(message.trim()))?.[1];
+      }
       values['status.severity'] = 4;
       units['status.severity'] = 'enum';
     } else if (name === 'ERR') {
@@ -176,8 +217,18 @@ export class DataFlashTelemetryAdapter {
       availability,
       ...(Object.keys(qualityFlags).length > 0 ? { qualityFlags } : {}),
       ...(Object.keys(this.frame).length > 0 ? { frame: { ...this.frame } } : {}),
+      ...(this.vehicle() ? { vehicle: this.vehicle() } : {}),
       flightPhase: this.phase,
     };
+  }
+
+  private vehicle(): VehicleIdentity | undefined {
+    if (this.firmwareMavType === undefined) return undefined;
+    const mavType = this.firmwareMavType === 1 && this.quadPlane ? 20 : this.firmwareMavType;
+    if (this.identity?.mavType !== mavType) {
+      this.identity = Object.freeze({ systemId: 1, componentId: 1, mavType, autopilot: MAV_AUTOPILOT_ARDUPILOTMEGA, family: MAV_TYPE_FAMILIES[mavType] ?? 'unknown' });
+    }
+    return this.identity;
   }
 }
 

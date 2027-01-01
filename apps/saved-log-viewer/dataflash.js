@@ -20,6 +20,7 @@ const typelen = {
     'i': 4,  // int32_t
     'I': 4,  // uint32_t
     'f': 4,  // float
+    'g': 2,  // float16 (newer ArduPilot)
     'd': 8,  // double
     'n': 4,  // char[4]
     'N': 16, // char[16]
@@ -36,6 +37,16 @@ const typelen = {
     'A': 64  // uint16_t[32]
 };
 
+/** IEEE 754 half precision; without it every later field offset was 2 bytes off. */
+function float16(bits) {
+    const sign = bits & 0x8000 ? -1 : 1;
+    const exponent = (bits >> 10) & 0x1f;
+    const fraction = bits & 0x3ff;
+    if (exponent === 0) return sign * 2 ** -14 * (fraction / 1024);
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    return sign * 2 ** (exponent - 15) * (1 + fraction / 1024);
+}
+
 const readfunc = {
     'b': (dv, off) => dv.getInt8(off),
     'B': (dv, off) => dv.getUint8(off),
@@ -44,6 +55,7 @@ const readfunc = {
     'i': (dv, off) => dv.getInt32(off, true),
     'I': (dv, off) => dv.getUint32(off, true),
     'f': (dv, off) => dv.getFloat32(off, true),
+    'g': (dv, off) => float16(dv.getUint16(off, true)),
     'd': (dv, off) => dv.getFloat64(off, true),
     'L': (dv, off) => dv.getInt32(off, true) / 10000000.0,
     'c': (dv, off) => dv.getInt16(off, true) / 100.0,
@@ -154,7 +166,10 @@ class logfile {
                     if (idx + 89 <= len) {
                         try {
                             const msgt = new msgformat(dv, idx + 3);
-                            if (msgt.name) {
+                            const known = this.msgtypes[msgt.type];
+                            // A repeated identical FMT (concatenated logs) must not drop records already indexed.
+                            const repeat = known && known.name === msgt.name && known.fields === msgt.fields && known.columns === msgt.columns;
+                            if (msgt.name && !repeat) {
                                 this.msgtypes[msgt.type] = msgt;
                                 this.msgtype_name_hash[msgt.name] = msgt.type;
                             }
@@ -518,8 +533,6 @@ class logfile {
         let validCount = 0;
         let latmin = 90.0, latmax = -90.0;
         let lonmin = 180.0, lonmax = -180.0;
-        let altmin = 99999.0, altmax = -99999.0;
-        let velmax = 0.0;
 
         for (let i = 0; i < dataindexlist.length; i++) {
             const msgoffset = dataindexlist[i];
@@ -550,15 +563,12 @@ class logfile {
                 const alt = altrf(dv, msgoffset + altoffset + coordinateShift);
                 if (Number.isFinite(alt) && Math.abs(alt) < 100000) {
                     ds.alt.push(alt);
-                    altmin = Math.min(altmin, alt);
-                    altmax = Math.max(altmax, alt);
                 } else ds.alt.push(0);
             }
 
             if (velrf && veloffset != null && msgoffset + veloffset + coordinateShift < dv.byteLength) {
                 const vel = velrf(dv, msgoffset + veloffset + coordinateShift);
                 ds.vel.push(vel);
-                velmax = Math.max(velmax, vel);
             }
 
             if (timerf && timeoffset != null && msgoffset + timeoffset < dv.byteLength) {
@@ -574,9 +584,6 @@ class logfile {
         ds.latmax = latmax;
         ds.lonmin = lonmin;
         ds.lonmax = lonmax;
-        ds.altmin = altmin;
-        ds.altmax = altmax;
-        ds.velmax = velmax;
         ds.cenlat = latcen / validCount;
         ds.cenlon = loncen / validCount;
         return ds;
@@ -674,6 +681,6 @@ class textlogfile {
             time: rows.map(row => this.boot_time_ms_since_epoch > 0 ? new Date(this.boot_time_ms_since_epoch + row.timestampMs) : row.timestampMs / 1000),
             vel: rows.map(row => Number(row.values.Spd) || 0), status: rows.map(row => Number(row.values.Status) || 0) };
         ds.cenlat = ds.lat.reduce((a, b) => a + b, 0) / ds.lat.length; ds.cenlon = ds.lon.reduce((a, b) => a + b, 0) / ds.lon.length;
-        ds.altmin = Math.min(...ds.alt); ds.altmax = Math.max(...ds.alt); ds.velmax = Math.max(...ds.vel); return ds;
+        return ds;
     }
 }

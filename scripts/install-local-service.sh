@@ -49,6 +49,19 @@ Terminal=false
 StartupNotify=true
 Categories=Science;Utility;
 Keywords=drone;telemetry;MAVLink;flight log;analyzer;
+Actions=LiveViewer;LogAnalyzer;UpdateMaps;
+
+[Desktop Action LiveViewer]
+Name=Live Flight Monitor
+Exec=xdg-open http://127.0.0.1:4173/live/
+
+[Desktop Action LogAnalyzer]
+Name=Flight Log Analyzer
+Exec=xdg-open http://127.0.0.1:4173/logs/
+
+[Desktop Action UpdateMaps]
+Name=Update Offline Maps
+Exec=$PROJECT_DIR/scripts/update-local-maps.sh
 EOF
 
 # Also provide the same launcher on the desktop for environments that expose it.

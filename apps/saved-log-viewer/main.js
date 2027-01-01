@@ -3,7 +3,18 @@
 
 let activeAnalysisWorker = null;
 let lastProgressRender = { stage: '', progress: -1, at: 0 };
-let safetyBannerVisible = false;
+let plotlyLoading = null;
+
+/** Plotly is 3.6 MB of script, so it loads with the first log instead of blocking page start. */
+function load_plotly() {
+    return plotlyLoading ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'plotly-2.14.0.min.js';
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); plotlyLoading = null; reject(new Error('The graph library could not be loaded. Reload the page and try again.')); };
+        document.head.appendChild(script);
+    });
+}
 
 function cancel_log_analysis() {
     if (!activeAnalysisWorker) return;
@@ -69,10 +80,10 @@ function render_safety_banner(percent, done, skipped) {
     }
     if (done || skipped) {
         banner.remove();
-        safetyBannerVisible = false;
         return;
     }
-    safetyBannerVisible = true;
+    if (banner.dataset.percent === String(percent)) return;
+    banner.dataset.percent = percent;
     banner.innerHTML = `
         <div class="safety-banner-inner">
             <span class="safety-banner-icon">🔍</span>
@@ -96,8 +107,11 @@ function readfiles(files) {
     lastProgressRender = { stage: '', progress: -1, at: 0 };
     const startedAt = performance.now();
 
+    const plotly = load_plotly();
+    plotly.catch(() => {}); // reported below, once the file is read
     const reader = new FileReader();
-    reader.onload = function(event) {
+    reader.onload = async function() {
+        try { await plotly; } catch (error) { render_file_picker(error.message); return; }
         const worker = new Worker('analysis-worker.js?v=2');
         activeAnalysisWorker = worker;
         worker.onmessage = async function(workerEvent) {
@@ -123,6 +137,7 @@ function readfiles(files) {
                 try {
                     const lf = message.format === 'text' ? textlogfile.from_snapshot(message.buffer, message.snapshot) : logfile.from_snapshot(message.buffer, message.snapshot);
                     document.logfile = lf;
+                    savedLogAiResult = null; // the previous log's findings
                     const duration = ((performance.now() - startedAt) / 1000).toFixed(2);
                     const dropCard = document.querySelector('.drop-card');
                     if (dropCard) {
@@ -152,6 +167,7 @@ function readfiles(files) {
                     if (gpsds) {
                         draw_flight_map(gpsds);
                     } else {
+                        currentGpsData = null;
                         const mapCard = document.querySelector('.map-card');
                         if (mapCard) mapCard.style.display = "none";
                     }
@@ -212,7 +228,7 @@ function readfiles(files) {
             if (activeAnalysisWorker === worker) activeAnalysisWorker = null;
             render_file_picker('The background analyzer failed to start. Reload the page and try again.');
         };
-        worker.postMessage({ type: 'analyze', buffer: event.target.result, filename: file.name }, [event.target.result]);
+        worker.postMessage({ type: 'analyze', buffer: reader.result, filename: file.name }, [reader.result]);
     };
     reader.onerror = () => render_file_picker('The browser could not read that file.');
     reader.onprogress = event => {
@@ -286,8 +302,8 @@ async function init_main_plot() {
 function get_plot_theme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     return dark
-        ? { background: '#111820', text: '#e6edf5', muted: '#9aabba', grid: '#293746', zero: '#405164', slider: '#17212c', primary: '#56b4e9', secondary: '#45c495' }
-        : { background: '#ffffff', text: '#16202d', muted: '#66778a', grid: '#e6ebf1', zero: '#c9d3df', slider: '#f5f8fb', primary: '#1268a8', secondary: '#16835d' };
+        ? { background: '#0c1823', text: '#edf7ff', muted: '#9db1c0', grid: '#1a3242', zero: '#2b5064', slider: '#08121b', primary: '#4fdcff', secondary: '#45c495' }
+        : { background: '#ffffff', text: '#0b1a26', muted: '#5a6f80', grid: '#e3eaf0', zero: '#b4c6d3', slider: '#f5f8fb', primary: '#0a74a0', secondary: '#16835d' };
 }
 
 function reset_graph_view() {
@@ -320,9 +336,7 @@ function set_theme(theme) {
     if (button) button.setAttribute('aria-label', normalized === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
     try {
         localStorage.setItem('aerovane-theme', normalized);
-        localStorage.setItem('aerovane-theme', normalized);
     } catch (_) { /* private mode */ }
-    window.dispatchEvent(new CustomEvent('aerovane-theme-change', { detail: { theme: normalized } }));
     window.dispatchEvent(new CustomEvent('aerovane-theme-change', { detail: { theme: normalized } }));
     apply_plot_theme();
 }
@@ -331,9 +345,9 @@ function toggle_theme() { set_theme(document.documentElement.dataset.theme === '
 
 function init_theme() {
     let saved = null;
-    try { saved = localStorage.getItem('aerovane-theme') || localStorage.getItem('aerovane-theme'); } catch (_) { /* private mode */ }
-    const preferred = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    set_theme(saved || preferred);
+    try { saved = localStorage.getItem('aerovane-theme') || localStorage.getItem('skyforge-theme'); } catch (_) { /* private mode */ }
+    // Dark by default, matching the portal; a saved choice still wins.
+    set_theme(saved || 'dark');
 }
 
 function plot_default_signal(lf) {
@@ -418,15 +432,6 @@ document.addEventListener('keydown', function(e) {
             toggle_map_fullscreen();
         }
     }
-});
-
-// Window resize handler for Plotly and Leaflet
-window.addEventListener('resize', function() {
-    const plot = document.getElementById('plot');
-    if (plot && window.Plotly) {
-        Plotly.Plots.resize(plot);
-    }
-    if (leafletMap?.resize) leafletMap.resize();
 });
 
 function handle_ondrop(event) {

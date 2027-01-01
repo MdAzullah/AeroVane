@@ -11,15 +11,12 @@ import type { PortLike } from './serial-backend';
 
 export type SerialBytesCallback = (data: Uint8Array) => void;
 
-// Re-export baud rate constants from the shared module for backward compatibility.
-export { BAUD_RATES, DEFAULT_BAUD_RATE, isWebSerialSupported } from './baud-rates';
-export type { BaudRate } from './baud-rates';
-
 export class WebSerialByteSource {
   private port: PortLike | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private _isConnected = false;
   private _isReading = false;
+  private writeChain: Promise<void> = Promise.resolve();
   private readonly baudRate: number;
   private readonly onBytes: SerialBytesCallback;
   private readonly onDisconnect?: () => void;
@@ -44,19 +41,26 @@ export class WebSerialByteSource {
 
     this._isConnected = true;
 
-    // Start read loop
-    this.readLoop();
+    // Start read loop (handles its own errors and reports disconnects)
+    void this.readLoop();
   }
 
-  /** Write bytes to the serial port. */
-  async write(data: Uint8Array): Promise<void> {
-    if (!this.port?.writable) throw new Error('Serial port not writable');
-    const writer = this.port.writable.getWriter();
-    try {
-      await writer.write(data);
-    } finally {
-      writer.releaseLock();
-    }
+  /**
+   * Write bytes to the serial port. Writes are chained: a stream accepts one
+   * writer at a time, so an overlapping getWriter() would throw and drop the frame.
+   */
+  write(data: Uint8Array): Promise<void> {
+    const write = this.writeChain.then(async () => {
+      if (!this.port?.writable) throw new Error('Serial port not writable');
+      const writer = this.port.writable.getWriter();
+      try {
+        await writer.write(data);
+      } finally {
+        writer.releaseLock();
+      }
+    });
+    this.writeChain = write.catch(() => undefined);
+    return write;
   }
 
   /** Disconnect and clean up. */

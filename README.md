@@ -34,10 +34,10 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 
 | Common pain point | AeroVane's approach |
 |---|---|
-| Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. |
+| Logs uploaded to third-party clouds | **Everything runs on your machine.** The server binds to `127.0.0.1` only; logs and telemetry never leave the computer. (With internet, the map loads tiles for the area on screen from public map services, see the [Maps guide](docs/MAPS.md).) |
 | Browser tabs freeze on large logs | **Two-phase, off-thread parsing.** Charts and map appear within seconds; deep safety analysis continues in a Web Worker. |
 | Heavy desktop GCS installs | **Just Node.js and a browser.** Works on Windows, macOS, and Linux. |
-| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA; the Log Analyzer supports offline `.pmtiles` basemaps. |
+| No connectivity in the field | **Offline-ready.** The Live Viewer is an installable PWA, and both viewers switch to local PMTiles maps when the connection drops: no API keys, online or offline. |
 | Manually hunting for faults | **Built-in detectors.** Rule-based detectors plus small embedded models flag battery, GPS, EKF, vibration, motor, and link issues as *advisories*. |
 
 ---
@@ -53,7 +53,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 - **High-speed plotting** with [uPlot](https://github.com/leeoniya/uPlot): synchronized crosshairs, zoom, and draggable grid layouts.
 - **Parameter manager**: read, search, group, and edit autopilot parameters, with metadata downloaded over MAVLink FTP.
 - **Dynamic dialects**: MAVLink XML dialects are loaded at runtime — no hard-coded message IDs.
-- **Live map** (Leaflet): position, heading, and trajectory.
+- **Live map** ([MapLibre GL](https://maplibre.org/)): Map, Satellite and Terrain with streets and buildings worldwide, position, heading and trajectory, and a fit button that keeps the launch point and the drone in view. Works online and offline ([Maps guide](docs/MAPS.md)).
 - **AI Safety panel**: 13 fault detectors — 11 rule-based (battery, GPS, EKF, attitude, altitude loss, vibration, motor imbalance, temperature, comms loss, sensor staleness, status text) plus two embedded ML models — with optional audible critical alerts.
 - **TLOG recording and replay**, message monitor, debug console, and a log library.
 - **Installable PWA** that keeps working offline.
@@ -67,7 +67,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
   1. **Phase 1 – instant view.** The worker decodes the log and unlocks charts, signal explorer, and map within seconds.
   2. **Phase 2 – background safety analysis.** Deep diagnostics run off the main thread behind a sticky progress banner (*Running safety analysis… X%*), which you can skip at any time.
 - **Synchronized multi-axis charts** ([Plotly.js](https://plotly.com/javascript/)) for attitude, altitude, battery, vibration, motor outputs, and any custom signal.
-- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with street, terrain, dark, and satellite layers plus **offline [PMTiles](https://protomaps.com/docs/pmtiles) basemaps** for air-gapped use.
+- **WebGL flight map** ([MapLibre GL](https://maplibre.org/)) with a Google-style street map and Satellite, plus terrain shading. Works offline from local [PMTiles](https://docs.protomaps.com/pmtiles/) files; download the areas you fly in from the map ([Maps guide](docs/MAPS.md)).
 - **Flight overview**: duration, distance, altitude delta, and velocity statistics.
 - **Safety findings** reuse the Live Viewer's fault-detection engine, so live and post-flight results stay consistent.
 
@@ -78,7 +78,7 @@ AeroVane is a local-first flight operations suite for drones and robotic vehicle
 
 - Routes raw MAVLink bytes between any number of endpoints: `udpserver`, `udpclient`, `tcpserver`, `tcpclient`, `wsserver`, and `fakesource` (test telemetry).
 - Lets Mission Planner / QGroundControl and AeroVane share one telemetry link.
-- An optional legacy Linux x86-64 binary with extra serial/REST features lives in [`bridge/`](bridge/README.md).
+- Usage and options: [`bridge/README.md`](bridge/README.md).
 
 </details>
 
@@ -131,7 +131,9 @@ flowchart LR
     Portal --> Logs
 ```
 
-**How the pieces fit:** `npm run build` compiles the Live Viewer (Vite), bundles the Log Analyzer's AI and map runtimes (esbuild), and assembles everything into `dist/`. `npm start` serves `dist/` from a small, dependency-free Node.js server bound to loopback only.
+**How the pieces fit:** `npm run build` copies the shared design tokens into the portal and the Log Analyzer, compiles the Live Viewer (Vite), bundles the Log Analyzer's AI and map runtimes (esbuild), and assembles everything into `dist/`. `npm start` serves `dist/` from a small, dependency-free Node.js server bound to loopback only.
+
+**One look across the suite:** the portal, the Live Viewer and the Log Analyzer share one set of design tokens (`apps/shared/theme/tokens.css`): navy ground, cyan for live operations, violet for saved-log analysis, square edges and monospace labels. Both viewers open in dark and keep a light theme. See **[docs/DESIGN.md](docs/DESIGN.md)**.
 
 ---
 
@@ -154,6 +156,7 @@ cd AeroVane
 npm ci                              # root tooling (map runtime)
 npm --prefix apps/live-viewer ci    # Live Viewer dependencies
 npm run build                       # build everything into dist/
+npm run maps:setup                  # optional: offline world map (~191 MB) into maps/
 
 npm start                           # serves http://127.0.0.1:4173 and opens your browser
 ```
@@ -165,6 +168,7 @@ npm start                           # serves http://127.0.0.1:4173 and opens you
 | Saved Log Analyzer | http://127.0.0.1:4173/logs/ |
 
 Keep the terminal open while you use AeroVane; press `Ctrl+C` to stop.
+The home page's **Live Flight Monitor** card opens the Live Viewer directly.
 
 > **Linux (optional):** `npm run install:local` installs a per-user systemd service and a desktop shortcut so AeroVane starts automatically.
 
@@ -225,8 +229,10 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 | `npm run dev:saved` | Serve the Log Analyzer source on http://127.0.0.1:8080 |
 | `npm run dev:bridge` | Bridge with fake telemetry on `ws://127.0.0.1:9988` |
 | `npm run build` | Full production build into `dist/` |
+| `npm run sync:theme` | Copy `apps/shared/theme/tokens.css` into the portal and the Log Analyzer (run by `build` and `verify`) |
 | `npm run typecheck` | TypeScript type-check (Live Viewer) |
 | `npm test` | Log Analyzer + Live Viewer unit tests |
+| `npm run test:offline` | Open the built app in Chromium with networking off |
 | `npm run verify` | Type-check, build, and test everything — **run before every PR** |
 | `npm --prefix apps/live-viewer run e2e` | Playwright end-to-end tests |
 
@@ -234,9 +240,10 @@ Mission Planner sharing, telemetry antennas, offline maps, and troubleshooting a
 
 | Suite | Runner | Location | Size |
 |---|---|---|---|
-| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 68 files · ~600 tests |
-| Live Viewer end-to-end | Playwright (Chromium) | `apps/live-viewer/e2e` | 4 specs |
-| Log Analyzer | `node --test` | `apps/saved-log-viewer/tests` | 17 tests |
+| Live Viewer unit & component | Vitest + happy-dom | `apps/live-viewer/src/**/__tests__` | 69 files · ~700 tests |
+| Live Viewer end-to-end | Playwright (Chromium) | `apps/live-viewer/e2e` | 6 specs |
+| Log Analyzer | `node --test` | `apps/saved-log-viewer/tests` | 19 tests |
+| Scripts (server, build, maps, theme sync) | `node --test` | `scripts/tests` | 30 tests |
 | ML pipeline | pytest | `ml/` | ~90 tests |
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `npm run verify` and the Playwright suite on every push and pull request to `main`.
@@ -251,6 +258,9 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup details, coding conventions
 AeroVane/
 ├── apps/
 │   ├── portal/               # Landing page served at /
+│   ├── shared/               #    Code and styles used by more than one app
+│   │   ├── theme/tokens.css  #    Design tokens (colour, type, radius, motion), see docs/DESIGN.md
+│   │   └── maps/             #    Shared MapLibre map and offline region picker
 │   ├── live-viewer/          # 📡 Real-time MAVLink viewer (SolidJS, Vite, PWA)
 │   │   ├── src/mavlink/      #    Frame parser/builder, decoder, dialect registry
 │   │   ├── src/services/     #    Serial/WebSocket/simulator sources, params, FTP, TLOG
@@ -264,6 +274,7 @@ AeroVane/
 │       ├── analysis-worker.js#    Two-phase background parser
 │       ├── main.js           #    App shell, charts, safety banner
 │       ├── map-gl.js         #    MapLibre map + PMTiles
+│       ├── analyzer.css      #    The analyzer's one stylesheet, built on tokens.css
 │       ├── ai-entry.ts       #    → ai-analysis.js (esbuild, reuses live-viewer engine)
 │       ├── map-entry.ts      #    → map-runtime.js (esbuild)
 │       └── tests/
@@ -271,6 +282,7 @@ AeroVane/
 ├── bridge/                   #    Optional legacy Linux bridge binary
 ├── ml/                       # 🧠 Governed ML pipeline: ingestion, training, export
 ├── docs/USER_GUIDE.md        # 📖 End-user guide
+├── docs/DESIGN.md            # 🎨 Shared design language and how to style new UI
 ├── .github/                  #    CI, issue & PR templates
 ├── data/  models/  dist/     #    Local-only (git-ignored)
 └── ATTRIBUTION.md            #    Third-party notices
@@ -283,9 +295,7 @@ AeroVane/
 AeroVane's fault detection is **advisory only**. It never commands the vehicle, changes parameters, or triggers failsafes.
 
 - **Rule-based detectors** check thresholds and trends (battery sag, GPS fix/HDOP, EKF variances, vibration, motor imbalance, link loss, and more).
-- **Two embedded models** run in the browser through a portable, schema-validated format (`apps/live-viewer/src/analysis/models/`):
-  - `aerovane-basic-sensor-1.0.0`: a small dense network **trained on simulated data**.
-  - `aerovane-real-anomaly-2.0.0`: a decision tree trained and evaluated on the reviewed UAV-SEAD flight dataset (see `ml/experiments/`).
+- **AI fault models** (per vehicle family, `apps/live-viewer/src/analysis/ml/`) alert only for fault classes that passed the release gate on held-out test flights. None has passed yet, so today all warnings come from the rules.
 - The [`ml/`](ml/README.md) workspace documents data governance, licence audits, training preflight checks, and evaluation reports.
 
 Treat every warning as a prompt to inspect the vehicle, not as a diagnosis.

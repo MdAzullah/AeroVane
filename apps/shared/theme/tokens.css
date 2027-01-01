@@ -1,0 +1,93 @@
+/*
+ * AeroVane design tokens: the one source for colour, type, shape and motion
+ * shared by the portal, the Live viewer and the Saved Log Analyzer.
+ *
+ * Values come from the portal (apps/portal): navy ground, cyan for live
+ * operations, violet for saved-log analysis, square edges, monospace labels.
+ * Each app maps its own variable names onto these, so components never
+ * reference --av-* directly unless they are new.
+ *
+ * Edit this file, then run `node scripts/sync-theme.mjs`: the portal and the
+ * Saved Log Analyzer are served as plain folders, so they hold copies.
+ *
+ * Light theme: the Live viewer sets `.light` on <html>, the Saved Log Analyzer
+ * sets data-theme="light". The portal is dark only.
+ */
+
+:root {
+  /* Type */
+  --av-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --av-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --av-label-size: 10px;
+  --av-label-tracking: .14em;
+
+  /* Shape: the portal is square; controls and panels only soften slightly. */
+  --av-radius-control: 2px;
+  --av-radius-panel: 4px;
+  --av-radius-pill: 999px;
+
+  /* Motion */
+  --av-ease: cubic-bezier(.2, .8, .2, 1);
+  --av-duration-fast: .15s;
+  --av-duration: .25s;
+
+  /* Brand hues (fixed across themes, for marks on dark grounds) */
+  --av-brand-cyan: #4fdcff;
+  --av-brand-violet: #9d82ff;
+
+  /* Dark theme (default) */
+  --av-bg: #050b12;
+  --av-bg-gradient: linear-gradient(145deg, #050b12, #081421 65%, #061019);
+  --av-surface: #0c1823;
+  --av-surface-sunken: #08121b;
+  --av-surface-raised: #102230;
+  --av-surface-hover: #132a3b;
+  --av-control: #0f2130;
+  --av-border: #1d3646;
+  --av-border-strong: #2b5064;
+  --av-border-subtle: rgba(95, 213, 255, .09);
+  --av-text: #edf7ff;
+  --av-text-secondary: #9db1c0;
+  --av-text-muted: #7d93a3;
+  --av-accent: #4fdcff;
+  --av-accent-hover: #86e8ff;
+  --av-accent-soft: rgba(79, 220, 255, .10);
+  --av-on-accent: #04121b;
+  --av-live: #4fdcff;
+  --av-logs: #ad9dff;
+  --av-logs-soft: rgba(157, 130, 255, .12);
+  --av-grid-line: rgba(95, 213, 255, .08);
+  --av-overlay: rgba(5, 11, 18, .86);
+  --av-shadow-panel: 0 1px 2px rgba(0, 0, 0, .45);
+  --av-shadow-raised: 0 18px 55px rgba(0, 0, 0, .53);
+  --av-focus-ring: 0 0 0 3px rgba(79, 220, 255, .22);
+}
+
+:root.light,
+:root[data-theme="light"] {
+  --av-bg: #eef3f7;
+  --av-bg-gradient: linear-gradient(145deg, #f2f6f9, #eaf0f5 65%, #edf2f6);
+  --av-surface: #ffffff;
+  --av-surface-sunken: #f5f8fb;
+  --av-surface-raised: #ffffff;
+  --av-surface-hover: #e7eff5;
+  --av-control: #f1f5f8;
+  --av-border: #d3dee6;
+  --av-border-strong: #b4c6d3;
+  --av-border-subtle: rgba(16, 52, 77, .10);
+  --av-text: #0b1a26;
+  --av-text-secondary: #3f5566;
+  --av-text-muted: #5a6f80;
+  --av-accent: #0a74a0;
+  --av-accent-hover: #075f84;
+  --av-accent-soft: rgba(10, 116, 160, .09);
+  --av-on-accent: #ffffff;
+  --av-live: #0a74a0;
+  --av-logs: #5b43c9;
+  --av-logs-soft: rgba(91, 67, 201, .09);
+  --av-grid-line: rgba(10, 40, 60, .07);
+  --av-overlay: rgba(255, 255, 255, .92);
+  --av-shadow-panel: 0 1px 2px rgba(16, 40, 60, .07);
+  --av-shadow-raised: 0 12px 32px rgba(16, 40, 60, .12);
+  --av-focus-ring: 0 0 0 3px rgba(10, 116, 160, .18);
+}

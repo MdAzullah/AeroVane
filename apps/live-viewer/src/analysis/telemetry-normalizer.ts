@@ -1,8 +1,11 @@
 import type { MavlinkMessage } from '../mavlink/decoder';
 import type { FlightPhase, TelemetrySample, TelemetrySource, VehicleIdentity } from './types';
-import { routeMavTypeToVehicleFamily } from './vehicle-family';
+import { isAutopilotHeartbeat, routeMavTypeToVehicleFamily } from './vehicle-family';
 
 const MAV_MODE_FLAG_SAFETY_ARMED = 128;
+const MAV_AUTOPILOT_ARDUPILOTMEGA = 3;
+const STANDARD_GRAVITY = 9.80665;
+const DEG_TO_RAD = Math.PI / 180;
 const UINT16_MAX = 65_535;
 const UINT32_MAX = 4_294_967_295;
 
@@ -22,6 +25,10 @@ const EXPECTED_SIGNALS: Readonly<Record<string, readonly string[]>> = {
   VIBRATION: ['vibration.x_mps2', 'vibration.y_mps2', 'vibration.z_mps2', 'imu.clipping_0', 'imu.clipping_1', 'imu.clipping_2'],
   EKF_STATUS_REPORT: ['ekf.flags', 'ekf.velocity_variance', 'ekf.pos_horiz_variance', 'ekf.pos_vert_variance', 'ekf.compass_variance', 'ekf.terrain_alt_variance', 'ekf.airspeed_variance'],
   EXTENDED_SYS_STATE: ['flight.landed_state'],
+  NAV_CONTROLLER_OUTPUT: ['attitude.target_roll_rad', 'attitude.target_pitch_rad', 'nav.altitude_error_m', 'nav.airspeed_error_mps', 'nav.crosstrack_error_m'],
+  SERVO_OUTPUT_RAW: [],
+  SCALED_IMU: ['imu.xacc_mps2', 'imu.yacc_mps2', 'imu.zacc_mps2', 'imu.xgyro_radps', 'imu.ygyro_radps', 'imu.zgyro_radps'],
+  RAW_IMU: ['imu.xacc_mps2', 'imu.yacc_mps2', 'imu.zacc_mps2', 'imu.xgyro_radps', 'imu.ygyro_radps', 'imu.zgyro_radps'],
   HIGHRES_IMU: ['imu.xacc_mps2', 'imu.yacc_mps2', 'imu.zacc_mps2', 'imu.xgyro_radps', 'imu.ygyro_radps', 'imu.zgyro_radps', 'magnetometer.x_milligauss', 'magnetometer.y_milligauss', 'magnetometer.z_milligauss', 'barometer.pressure_pa', 'barometer.temperature_c', 'imu.temperature_c'],
   STATUSTEXT: ['status.severity', 'status.text'],
 };
@@ -52,6 +59,7 @@ export class MavlinkTelemetryNormalizer {
 
     switch (message.name) {
       case 'HEARTBEAT':
+        if (!isAutopilotHeartbeat(message.values)) return null;
         this.readHeartbeat(message, values, units);
         break;
       case 'AUTOPILOT_VERSION':
@@ -59,6 +67,8 @@ export class MavlinkTelemetryNormalizer {
         break;
       case 'SYS_STATUS':
         addScaled(message, 'voltage_battery', values, units, 'battery.voltage_v', 0.001, 'V', UINT16_MAX);
+        // ArduPilot reports 0 mV when no battery monitor is fitted; that is "unknown", not a flat battery.
+        if (values['battery.voltage_v'] === 0) { delete values['battery.voltage_v']; delete units['battery.voltage_v']; }
         addScaled(message, 'current_battery', values, units, 'battery.current_a', 0.01, 'A', -1);
         addNumber(message, 'battery_remaining', values, units, 'battery.remaining_pct', '%', -1);
         break;
@@ -124,6 +134,24 @@ export class MavlinkTelemetryNormalizer {
         addScaled(message, 'abs_pressure', values, units, 'barometer.pressure_pa', 100, 'Pa');
         addNumber(message, 'temperature', values, units, 'imu.temperature_c', '°C');
         addNumber(message, 'temperature', values, units, 'barometer.temperature_c', '°C');
+        break;
+      case 'NAV_CONTROLLER_OUTPUT':
+        addScaled(message, 'nav_roll', values, units, 'attitude.target_roll_rad', DEG_TO_RAD, 'rad');
+        addScaled(message, 'nav_pitch', values, units, 'attitude.target_pitch_rad', DEG_TO_RAD, 'rad');
+        addNumber(message, 'alt_error', values, units, 'nav.altitude_error_m', 'm');
+        addNumber(message, 'aspd_error', values, units, 'nav.airspeed_error_mps', 'm/s');
+        addNumber(message, 'xtrack_error', values, units, 'nav.crosstrack_error_m', 'm');
+        break;
+      case 'SERVO_OUTPUT_RAW':
+        this.readServoOutputs(message, values, units);
+        break;
+      case 'RAW_IMU':
+        // Only ArduPilot fills RAW_IMU with scaled mG / mrad/s; other autopilots send raw ADC counts.
+        if (this.vehicles.get(message.systemId)?.autopilot !== MAV_AUTOPILOT_ARDUPILOTMEGA) return null;
+        this.readScaledImu(message, values, units);
+        break;
+      case 'SCALED_IMU':
+        this.readScaledImu(message, values, units);
         break;
       case 'ESC_STATUS':
         this.readEscStatus(message, values, units);
@@ -285,6 +313,24 @@ export class MavlinkTelemetryNormalizer {
     values['attitude.target_pitch_rad'] = Math.asin(Math.max(-1, Math.min(1, 2 * (qw * qy - qz * qx))));
     units['attitude.target_roll_rad'] = 'rad';
     units['attitude.target_pitch_rad'] = 'rad';
+  }
+
+  private readScaledImu(message: Readonly<MavlinkMessage>, values: Values, units: Units): void {
+    for (const axis of ['x', 'y', 'z']) {
+      addScaled(message, `${axis}acc`, values, units, `imu.${axis}acc_mps2`, STANDARD_GRAVITY / 1000, 'm/s²');
+      addScaled(message, `${axis}gyro`, values, units, `imu.${axis}gyro_radps`, 0.001, 'rad/s');
+    }
+  }
+
+  private readServoOutputs(message: Readonly<MavlinkMessage>, values: Values, units: Units): void {
+    const port = numericField(message, 'port') ?? 0;
+    if (port !== 0) return;
+    for (let channel = 1; channel <= 16; channel += 1) {
+      const pulse = numericField(message, `servo${channel}_raw`);
+      if (pulse === undefined || pulse <= 0 || pulse === UINT16_MAX) continue;
+      values[`actuator.output_${channel}_us`] = pulse;
+      units[`actuator.output_${channel}_us`] = 'us';
+    }
   }
 
   private readEscStatus(message: Readonly<MavlinkMessage>, values: Values, units: Units): void {

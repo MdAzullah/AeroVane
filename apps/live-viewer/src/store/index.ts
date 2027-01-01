@@ -14,6 +14,7 @@ export {
   clearFaultHistory,
   resetFaultState,
   selectHighestFaultSeverity,
+  selectSafetyStatus,
   beginFaultAnalysis,
   completeFaultAnalysis,
   requestFaultNavigation,

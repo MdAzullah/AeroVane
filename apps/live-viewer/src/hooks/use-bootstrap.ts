@@ -46,6 +46,7 @@ export function useBootstrap(): BootstrapResult {
   let unsubThroughput: (() => void) | undefined;
   let unsubSessionState: (() => void) | undefined;
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the body catches every error
   onMount(async () => {
     try {
       await recoverStagedSessions();
@@ -62,32 +63,25 @@ export function useBootstrap(): BootstrapResult {
       let dialectName: string;
 
       if (settings.dialectUrl) {
-        // Remote dialect URL configured — try to fetch latest
-        try {
-          const fetchUrl = normalizeGithubUrl(settings.dialectUrl);
-          const remote = await loadRemoteDialect(fetchUrl);
-          json = remote.json;
-          dialectName = remote.name;
-          await saveDialect(dialectName, json);
-        } catch (err) {
-          console.warn('[Bootstrap] Remote dialect fetch failed, trying cache:', err);
-          logDebugWarn('bootstrap', 'Remote dialect fetch failed; trying cached dialect', {
-            dialectUrl: settings.dialectUrl,
-            error: err instanceof Error ? err.message : String(err),
-          });
-          const cached = await loadDialect();
-          if (cached) {
-            json = cached.json;
-            dialectName = cached.name;
-            logDebugInfo('bootstrap', 'Loaded cached dialect after remote fetch failure', {
-              dialectName,
-            });
-          } else {
-            console.warn('[Bootstrap] No cached dialect, falling back to bundled');
-            logDebugWarn('bootstrap', 'No cached dialect available; falling back to bundled dialect', {
+        // A URL is validated when it is saved. Its decoded local copy is the
+        // startup source of truth; refreshing it is an explicit user action.
+        const cached = await loadDialect();
+        if (cached) {
+          json = cached.json;
+          dialectName = cached.name;
+          logDebugInfo('bootstrap', 'Loaded cached custom dialect', { dialectName });
+        } else {
+          try {
+            const remote = await loadRemoteDialect(normalizeGithubUrl(settings.dialectUrl));
+            json = remote.json;
+            dialectName = remote.name;
+            await saveDialect(dialectName, json);
+          } catch (err) {
+            logDebugWarn('bootstrap', 'Custom dialect unavailable; using bundled dialect', {
               dialectUrl: settings.dialectUrl,
+              error: err instanceof Error ? err.message : String(err),
             });
-            dialectName = 'common';
+            dialectName = 'ardupilotmega';
             json = await loadBundledDialect();
           }
         }
@@ -98,7 +92,7 @@ export function useBootstrap(): BootstrapResult {
           json = cached.json;
           dialectName = cached.name;
         } else {
-          dialectName = 'common';
+          dialectName = 'ardupilotmega';
           json = await loadBundledDialect();
         }
       }
@@ -139,6 +133,11 @@ export function useBootstrap(): BootstrapResult {
       });
 
       setAppState('isReady', true);
+      // Only network telemetry is resumed automatically. Serial/USB still goes
+      // through the browser's granted-device checks in useAutoConnect.
+      if (settings.websocketAutoReconnect && settings.websocketUrl) {
+        connMgr.connect({ type: 'websocket', url: settings.websocketUrl });
+      }
       setLoading(false);
     } catch (err) {
       console.error('MavDeck initialization failed:', err);

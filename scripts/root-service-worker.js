@@ -1,0 +1,117 @@
+// Bump when cache matching semantics or a legacy runtime migration changes.
+const PRECACHE = 'aerovane-precache-v3';
+const MAP_CACHE = 'aerovane-map-openfreemap';
+const LOCAL_MAP_CACHE = 'aerovane-local-maps-v1';
+const PRECACHE_URLS = self.__WB_MANIFEST.map(entry => typeof entry === 'string' ? entry : entry.url);
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(PRECACHE).then(cache => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const precache = await caches.open(PRECACHE);
+    const current = new Set(PRECACHE_URLS.map(url => new URL(url, self.registration.scope).href));
+    await Promise.all((await precache.keys()).filter(request => !current.has(request.url)).map(request => precache.delete(request)));
+    // The old Live Viewer worker's Workbox precache contains only generated
+    // assets. Leave IndexedDB, user settings, logs, and map caches untouched.
+    await Promise.all((await caches.keys()).filter(name => name.startsWith('workbox-precache')).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+function offlinePage(pathname) {
+  if (pathname === '/live' || pathname.startsWith('/live/')) return '/live/index.html';
+  if (pathname === '/logs' || pathname.startsWith('/logs/')) return '/logs/index.html';
+  return '/index.html';
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+const MAX_ONLINE_TILES = 6000;
+
+/** Online map: tiles already seen come from the cache. The style and its tile index change weekly, so those ask the network first. */
+async function onlineMap(request) {
+  // The viewers' HEAD connection probe must reach the network; it also cannot be cached.
+  if (request.method !== 'GET') return fetch(request);
+  if (/\.(pbf|png|json)$/.test(new URL(request.url).pathname)) return cacheFirst(request, MAP_CACHE);
+  const cache = await caches.open(MAP_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      await cache.put(request, response.clone());
+      const keys = await cache.keys();
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ONLINE_TILES)).map(key => cache.delete(key)));
+    }
+    return response;
+  } catch (error) {
+    return (await cache.match(request)) ?? Promise.reject(error);
+  }
+}
+
+async function localMap(request) {
+  const cache = await caches.open(LOCAL_MAP_CACHE);
+  // The manifest is mutable: map updates and regional installs must become
+  // visible without waiting for a cache eviction.
+  if (new URL(request.url).pathname === '/maps/manifest.json') {
+    try {
+      const response = await fetch(request, { cache: 'no-store' });
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    } catch {
+      return (await cache.match(request, { ignoreSearch: true }))
+        || new Response('', { status: 404, statusText: 'Offline map manifest unavailable' });
+    }
+  }
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    // Cache Storage cannot store PMTiles' 206 byte-range responses. The local
+    // server already keeps those archives offline; returning the range directly
+    // avoids turning a successful map request into a synthetic 404.
+    if (response.status === 200) await cache.put(request, response.clone());
+    return response;
+  } catch {
+    // /maps is optional. A 404 lets the UI render its explicit local-map
+    // fallback instead of producing an unhandled failed network request.
+    return new Response('', { status: 404, statusText: 'Offline map data unavailable' });
+  }
+}
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.mode === 'navigate' && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/maps/')) {
+    event.respondWith(caches.open(PRECACHE).then(cache => cache.match(offlinePage(url.pathname))).then(response => response || fetch(request)));
+    return;
+  }
+  if (url.href.startsWith('https://tiles.openfreemap.org/')) {
+    event.respondWith(onlineMap(request));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith('/maps/')) {
+    event.respondWith(localMap(request));
+    return;
+  }
+  // API requests and WebSocket telemetry deliberately remain network-only: a
+  // disconnected local backend is reported by the app, never faked as offline.
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // Asset URLs carry a content hash in ?v=. Never ignore it: doing so lets an
+  // older worker answer a newer Log Analyzer shell with an incompatible runtime.
+  event.respondWith(caches.open(PRECACHE).then(cache => cache.match(request)).then(response => response || fetch(request))
+    // The precache stores assets without ?v=. Offline, the cached shell and assets
+    // come from the same install, so matching without the query is safe here only.
+    .catch(async error => (await caches.match(request, { cacheName: PRECACHE, ignoreSearch: true })) ?? Promise.reject(error)));
+});
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});

@@ -43,7 +43,7 @@ describe('presentFaultNotification', () => {
 
   it('clearly labels ML findings as advisory with a short caveat', () => {
     const result = presentFaultNotification({
-      detectorId: 'real-ml-anomaly', faultType: 'ML_FLIGHT_ANOMALY', severity: 'caution',
+      detectorId: 'ml-fault-model', faultType: 'ML_FLIGHT_ANOMALY', severity: 'caution',
       message: 'Advisory anomaly', suggestedAction: 'Inspect telemetry', evidence: [],
     });
     expect(result.title).toBe('Unusual flight behaviour');

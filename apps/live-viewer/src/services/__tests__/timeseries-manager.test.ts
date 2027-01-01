@@ -104,6 +104,18 @@ describe('TimeSeriesDataManager', () => {
     ]);
   });
 
+  it('reuses the field list until a new field is discovered', () => {
+    manager.processMessage(makeMessage('ATTITUDE', { roll: 0.1 }));
+    const fields = manager.getAvailableFields();
+
+    manager.processMessage(makeMessage('ATTITUDE', { roll: 0.2 }));
+    expect(manager.getAvailableFields()).toBe(fields);
+
+    manager.processMessage(makeMessage('ATTITUDE', { pitch: -0.2 }));
+    expect(manager.getAvailableFields()).toEqual(['ATTITUDE.pitch', 'ATTITUDE.roll']);
+    expect(manager.getAvailableFields()).not.toBe(fields);
+  });
+
   it('skips string fields — STATUSTEXT.text does NOT create a ring buffer', () => {
     const msg = makeMessage('STATUSTEXT', {
       severity: 4,

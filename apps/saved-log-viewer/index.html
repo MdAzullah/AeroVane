@@ -5,15 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AeroVane — Flight Log Analyzer</title>
     <link rel="stylesheet" href="map-runtime.css">
-    <link rel="stylesheet" href="sw.css">
-    <link rel="stylesheet" href="professional.css">
-    <link rel="stylesheet" href="comfort-upgrade.css?v=3">
+    <link rel="stylesheet" href="tokens.css">
+    <link rel="stylesheet" href="analyzer.css">
 </head>
 <body>
     <div class="app-container">
         <header class="app-header">
             <div class="brand">
-                <div class="brand-lockup"><a class="brand-mark" href="/" aria-label="AeroVane home">AV</a><div><a class="brand-name" href="/">AeroVane</a><h1>Flight Log Analyzer</h1></div><span class="workspace-label">POST-FLIGHT WORKSPACE</span></div>
+                <div class="brand-lockup"><a class="brand-mark" href="/" aria-label="AeroVane home">AV</a><div><a class="brand-name" href="/">Aero<i>Vane</i></a><h1>Flight Log Analyzer</h1></div><span class="workspace-label">POST-FLIGHT WORKSPACE</span></div>
                 <div class="header-actions"><div class="privacy-chip"><span></span>Local analysis · files stay on this device</div><button id="theme-toggle" class="theme-toggle" type="button" onclick="toggle_theme()" aria-label="Switch color theme"><span id="theme-icon">Moon</span></button></div>
             </div>
             <p class="brand-tagline">Find the important event, inspect the supporting signals, and locate it on the flight path.</p>
@@ -134,17 +133,27 @@
                                 <label class="map-layer-switcher">
                                     <span>Map</span>
                                     <select id="map-layer-select" aria-label="Map style" onchange="change_map_layer(this.value, this)">
-                                        <option value="street">Road</option>
-                                        <option value="satellite">Satellite hybrid</option>
+                                        <option value="map">Map</option>
+                                        <option value="satellite">Satellite</option>
                                         <option value="terrain">Terrain</option>
-                                        <option value="dark">Dark</option>
                                     </select>
                                 </label>
-                                <label class="fit-btn offline-map-picker" title="Choose a local raster PMTiles basemap">
-                                    Offline PMTiles
-                                    <input id="offline-pmtiles-input" type="file" accept=".pmtiles,application/vnd.pmtiles" onchange="load_offline_pmtiles(this.files && this.files[0])">
+                                <label class="map-layer-switcher">
+                                    <span>Colour by</span>
+                                    <select id="route-colour-select" aria-label="Flight path colour" onchange="change_route_colour(this.value, this)">
+                                        <option value="altitude">Altitude</option>
+                                        <option value="speed">Ground speed</option>
+                                        <option value="direction">Direction</option>
+                                        <option value="phase">Flight phase</option>
+                                        <option value="vertical-speed">Vertical speed</option>
+                                    </select>
                                 </label>
-                                <button class="fit-btn" onclick="fit_flight_path()" title="Center map on flight path">Fit path</button>
+                                <label class="map-layer-switcher map-terrain-toggle" title="Hill shading: online everywhere, offline in areas downloaded with terrain">
+                                    <input id="map-terrain-toggle" type="checkbox" onchange="toggle_map_terrain(this.checked)">
+                                    <span>Terrain</span>
+                                </label>
+                                <button class="fit-btn" onclick="open_region_picker(this)" title="Save an area of the map for offline use">Download area</button>
+                                <button class="fit-btn" onclick="fit_flight_path()" title="Zoom to the area the drone covered">Fit path</button>
                                 <button class="fit-btn" onclick="reset_map_orientation()" title="Reset map bearing and pitch">North up</button>
                                 <button id="map-fullscreen-btn" class="fullscreen-toggle-btn" onclick="toggle_map_fullscreen()" title="Toggle full screen map">Fullscreen</button>
                             </div>
@@ -164,8 +173,8 @@
     </div>
 
     <!-- Scripts -->
+    <script type="module" src="sw-register.js"></script>
     <script type="text/javascript" src="map-runtime.js"></script>
-    <script type="text/javascript" src="plotly-2.14.0.min.js"></script>
     <script type="text/javascript" src="dataflash.js"></script>
     <script type="text/javascript" src="ai-analysis.js"></script>
     <script type="text/javascript" src="ai-ui.js"></script>

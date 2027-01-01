@@ -7,17 +7,17 @@ import {
   buildFaultAnalysisExport,
   requestFaultNavigation,
   selectFaultHealthScore,
-  selectHighestFaultSeverity,
+  selectSafetyStatus,
   setAppState,
   type AppFaultRecord,
 } from '../store';
 import { playCriticalAlert } from '../services';
 
-type DisplayStatus = 'normal' | 'caution' | 'warning' | 'critical';
+type DisplayStatus = 'normal' | 'unknown' | 'caution' | 'warning' | 'critical';
 
 const STATUS_COLORS: Record<DisplayStatus, string> = {
   normal: 'var(--accent-green)', caution: 'var(--accent-yellow)',
-  warning: '#f97316', critical: 'var(--accent-red)',
+  unknown: 'var(--text-secondary)', warning: '#f97316', critical: 'var(--accent-red)',
 };
 
 export default function AISafetyPanel() {
@@ -25,9 +25,7 @@ export default function AISafetyPanel() {
   const [view, setView] = createSignal<'active' | 'history' | 'timeline'>('active');
   const soundedFaultIds = new Set<string>();
   const status = createMemo<DisplayStatus>(() => {
-    const severity = appState.logViewerState.isActive && appState.faultAnalysisStatus === 'complete'
-      ? highestSeverity([...appState.faultHistory, ...appState.activeFaults])
-      : selectHighestFaultSeverity();
+    const severity = selectSafetyStatus();
     if (severity === 'info' || severity === 'normal') return severity === 'info' ? 'caution' : 'normal';
     return severity;
   });
@@ -186,11 +184,6 @@ function FaultCard(props: { fault: AppFaultRecord; history: boolean; logMode: bo
       </Show>
     </article>
   );
-}
-
-function highestSeverity(faults: readonly AppFaultRecord[]): FaultSeverity | 'normal' {
-  const rank: Record<FaultSeverity, number> = { info: 0, caution: 1, warning: 2, critical: 3 };
-  return faults.reduce<FaultSeverity | 'normal'>((highest, fault) => highest === 'normal' || rank[fault.severity] > rank[highest] ? fault.severity : highest, 'normal');
 }
 
 function emptyMessage(view: 'active' | 'history' | 'timeline'): string {

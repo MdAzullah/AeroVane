@@ -56,6 +56,24 @@ that service, use `systemctl --user status aerovane.service`. After an
 application update, run `npm ci`, `npm --prefix apps/live-viewer ci`, and
 `npm run build` again.
 
+The application-menu shortcut and `npm start` show the **built** copy in `dist/`,
+not the source files. Changes to the code appear there only after
+`npm run build`; the service does not need a restart. Then reload the page. The
+Live Viewer works offline, so the first visit after a build may still show the
+previous version for a moment: it switches by itself once the update has
+downloaded (or press **Update — Reload** when it offers one).
+
+## Appearance
+
+Both tools open in a dark theme that matches the home page. Switch between dark
+and light with the **Sun**/**Moon** button in the Log Analyzer header, or under
+**Settings → General** in the Live Viewer; each tool remembers its own choice.
+
+On a phone or a narrow window the Live Viewer stacks the signal list above the
+plots and shows one plot per row. Your desktop plot layout is kept and returns
+when the window is wide again; moving or resizing plots at phone width is not
+saved.
+
 ## Analyze a saved flight log
 
 Open **Saved Flight Log Analyzer** (at `http://127.0.0.1:4173/logs/`), then choose a local `.bin` or `.log` file or drag it directly onto the drop card.
@@ -66,9 +84,13 @@ Even for very large flight logs (e.g. 500MB+ binaries with millions of telemetry
 2. **Immediate Dashboard Opening** — As soon as telemetry decoding completes, the full workspace opens instantly with Plotly multi-axis time-series graphs, sensor signal explorer, flight metrics, and flight trajectory map.
 3. **Phase 2: Asynchronous Background Safety Analysis** — Safety record extraction and AI rule/ML evaluation run in the background worker. A compact status banner (`🔍 Running safety analysis... X%`) appears unobtrusively at the top of the screen with a live progress bar and an optional "Skip" button. You can freely explore graphs and the map while this runs. Once finished, the safety report seamlessly populates in the **Findings** tab.
 
-### Offline Maps & PMTiles Support
-- Online map layers (Carto Dark, Satellite, Street) load when connected to the internet.
-- For air-gapped or remote field operations with no internet connectivity, click **Offline PMTiles** on the map toolbar to select a local `.pmtiles` vector/raster basemap. Flight trajectory, takeoff, landing, and fault markers will display over the local basemap offline.
+### Maps online and offline
+- Maps need no account or API key. Online they come from OpenFreeMap (Map) and Esri (Satellite); offline from map files on this computer. The viewers switch by themselves when the connection drops or returns, keeping the flight path and markers.
+- Run `npm run maps:setup` once to install the offline world map (≈ 191 MB), used when there is no internet.
+- For street-level detail without internet, press **Download area**, drag a box over the area, check the size and press **Download** (or `npm run maps:download`). Tick **Include terrain** for hill shading offline.
+- To let AeroVane learn useful areas locally, open **Settings → General → Smart Offline Maps**. Automatic acquisition is off until you explicitly give consent; only quantized geographic boxes, visit counts and timestamps are stored, never complete logs or telemetry. Downloads run through the local server and can be stopped by disabling the setting.
+- **Fit path** (Log Analyser) zooms to the area the drone covered. The fit button in the Live Viewer map toolbar keeps the launch point (green dot) and the drone on screen until you move the map. The launch point is the autopilot's home position, or the first position received if it sends none.
+- Map types: **Map**, **Satellite** and **Terrain**. With internet they load streets, buildings and close-up imagery for whatever you look at, with nothing to download; the map services can then see roughly which area you view. Without internet the local maps are used. Offline Satellite is a 2 km/pixel world overview; for a closer view tick **Include Sentinel-2 satellite image** (10 m/pixel) when downloading an area. Details, commands and licences: **[Maps guide](MAPS.md)**.
 
 ## Live Viewer with the built-in simulator
 
@@ -167,10 +189,11 @@ Test this setup with the drone safely on the ground first. Keep Mission Planner 
 ## Troubleshooting
 
 - Homepage unavailable: run `systemctl --user restart aerovane.service` and check `journalctl --user -u aerovane.service -n 50`.
+- Application menu shows an old version: run `npm run build`, then reload the page (`Ctrl+Shift+R` forces it). Open the Live Viewer twice if it is still showing the previous version, so its offline copy can update.
 - Port 4173 already in use: run `ss -ltnp | grep 4173` and stop the conflicting local program.
 - Live connection unavailable: ensure the bridge terminal shows port 9988 and the viewer uses `ws://127.0.0.1:9988`.
 - Desktop shortcut is untrusted: right-click it and choose **Allow Launching** (desktop environments differ).
-- Offline maps are blank: expected when external map tiles are unavailable; telemetry and analysis remain functional.
+- Offline map shows a plain background: run `npm run maps:setup` (world map) and download the areas you fly in. Telemetry, flight paths and analysis work either way.
 - Windows PowerShell blocks a command: use `npm.cmd` in place of `npm`, or allow
   locally installed scripts according to your organization's PowerShell policy.
 - macOS does not show a USB device: verify the cable supports data and allow the

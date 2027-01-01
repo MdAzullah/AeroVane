@@ -43,3 +43,15 @@ export function routeMavTypeToVehicleFamily(mavType: number): VehicleFamily {
       return 'unknown';
   }
 }
+
+const MAV_AUTOPILOT_INVALID = 8;
+const MAV_TYPE_GCS = 6;
+
+/**
+ * True for a HEARTBEAT sent by a flight controller. Gimbals, cameras, companion
+ * computers and ground stations send MAV_AUTOPILOT_INVALID (and GCS its own
+ * type); their heartbeats must not change the armed state or the command target.
+ */
+export function isAutopilotHeartbeat(values: Readonly<Record<string, unknown>>): boolean {
+  return values['autopilot'] !== MAV_AUTOPILOT_INVALID && values['type'] !== MAV_TYPE_GCS;
+}

@@ -116,7 +116,7 @@ self.onmessage = async function(event) {
         self.postMessage({ type: 'analysis_progress', progress: 0.08 });
 
         // ── STEP 5: Run safety detectors ─────────────────────────────────────────────
-        const ai = self.AeroVaneAI || self.AeroVaneAI;
+        const ai = self.AeroVaneAI;
         const analysis = await ai.analyzeDataFlashRecordsWithProgress(records, progress => {
             self.postMessage({ type: 'analysis_progress', progress: 0.08 + progress * 0.92 });
         });

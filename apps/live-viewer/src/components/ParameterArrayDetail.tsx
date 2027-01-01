@@ -31,7 +31,6 @@ export default function ParameterArrayDetail(props: ParameterArrayDetailProps) {
   };
 
   const [flashMap, setFlashMap] = createSignal<Map<string, 'success' | 'error'>>(new Map());
-  const [flashKeyMap, setFlashKeyMap] = createSignal<Map<string, number>>(new Map());
   const elemRefs = new Map<string, HTMLDivElement>();
   const flashTimeouts = new Set<ReturnType<typeof setTimeout>>();
 
@@ -52,11 +51,6 @@ export default function ParameterArrayDetail(props: ParameterArrayDetailProps) {
     setFlashMap((prev: Map<string, 'success' | 'error'>) => {
       const next = new Map(prev);
       next.set(result.paramId, state);
-      return next;
-    });
-    setFlashKeyMap((prev: Map<string, number>) => {
-      const next = new Map(prev);
-      next.set(result.paramId, (prev.get(result.paramId) ?? 0) + 1);
       return next;
     });
 

@@ -38,6 +38,7 @@ describe('settings-service', () => {
 
   it('returns saved settings when they exist', async () => {
     const saved: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: true,
@@ -48,6 +49,7 @@ describe('settings-service', () => {
       dataRetentionMinutes: 30,
       updateIntervalMs: 32,
       mapShowPath: false,
+      mapTerrain: false,
       mapTrailLength: 200,
       mapLayer: 'satellite',
       mapZoom: 12,
@@ -63,6 +65,8 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: '',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: false,
     };
     mockStore.set('aerovane-settings-v1', saved);
 
@@ -80,6 +84,13 @@ describe('settings-service', () => {
     const settings = await loadSettings();
     expect(settings.theme).toBe('light');
     expect(settings.baudRate).toBe(57600);
+  });
+
+  it('falls back to SkyForge settings before MavDeck ones', async () => {
+    mockStore.set('skyforge-settings-v1', { baudRate: 921600 });
+    mockStore.set('mavdeck-settings-v1', { baudRate: 57600 });
+
+    expect((await loadSettings()).baudRate).toBe(921600);
   });
 
   it('merges defaults for missing keys (forward-compatible)', async () => {
@@ -105,6 +116,7 @@ describe('settings-service', () => {
 
   it('saveSettings persists to IndexedDB', async () => {
     const settings: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: true,
@@ -115,8 +127,9 @@ describe('settings-service', () => {
       dataRetentionMinutes: 20,
       updateIntervalMs: 32,
       mapShowPath: true,
+      mapTerrain: true,
       mapTrailLength: 500,
-      mapLayer: 'street',
+      mapLayer: 'map',
       mapZoom: 15,
       mapCenterLat: 34.0522,
       mapCenterLon: -118.2437,
@@ -130,16 +143,19 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: '',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: false,
     };
 
     await saveSettings(settings);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings);
   });
 
   it('saveSettings round-trips through loadSettings', async () => {
     const settings: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: false,
@@ -150,6 +166,7 @@ describe('settings-service', () => {
       dataRetentionMinutes: 60,
       updateIntervalMs: 50,
       mapShowPath: false,
+      mapTerrain: false,
       mapTrailLength: 1000,
       mapLayer: 'satellite',
       mapZoom: 18,
@@ -165,6 +182,8 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: 'https://example.com/test.xml',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: true,
     };
 
     await saveSettings(settings);
@@ -181,12 +200,12 @@ describe('settings-service', () => {
     saveSettingsDebounced(settings);
 
     // Not saved yet
-    expect(mockStore.has('aerovane-settings-v1')).toBe(false);
+    expect(mockStore.has('aerovane-settings-v2')).toBe(false);
 
     // Advance past debounce period
     await vi.advanceTimersByTimeAsync(2000);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings);
   });
 
@@ -202,12 +221,12 @@ describe('settings-service', () => {
     await vi.advanceTimersByTimeAsync(1000); // 1s more — still within debounce of second call
 
     // First call's settings should NOT have been saved
-    expect(mockStore.has('aerovane-settings-v1')).toBe(false);
+    expect(mockStore.has('aerovane-settings-v2')).toBe(false);
 
     // Advance to complete the second debounce
     await vi.advanceTimersByTimeAsync(1000);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings2);
   });
 
@@ -217,7 +236,7 @@ describe('settings-service', () => {
     saveSettingsDebounced(settings);
     await flushSettings();
 
-    expect(mockStore.get('aerovane-settings-v1')).toEqual(settings);
+    expect(mockStore.get('aerovane-settings-v2')).toEqual(settings);
   });
 
   it('immediate save cancels stale debounced settings', async () => {
@@ -228,19 +247,24 @@ describe('settings-service', () => {
     await saveSettings(latestSettings);
     await flushSettings();
 
-    expect(mockStore.get('aerovane-settings-v1')).toEqual(latestSettings);
+    expect(mockStore.get('aerovane-settings-v2')).toEqual(latestSettings);
   });
 
-  it('round-trips hybrid map layer setting', async () => {
-    const settings: AeroVaneSettings = {
-      ...DEFAULT_SETTINGS,
-      mapLayer: 'hybrid',
-    };
-
-    await saveSettings(settings);
-    const loaded = await loadSettings();
-    expect(loaded.mapLayer).toBe('hybrid');
+  it('round-trips the satellite map layer setting', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'satellite' });
+    expect((await loadSettings()).mapLayer).toBe('satellite');
   });
+
+  it('round-trips the terrain map layer setting', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'terrain' });
+    expect((await loadSettings()).mapLayer).toBe('terrain');
+  });
+
+  it.each([['street', 'map'], ['road', 'map'], ['dark', 'map'], ['hybrid', 'satellite'], ['offline', 'map'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
+    'migrates the old %s map layer to %s', async (old, expected) => {
+      mockStore.set('aerovane-settings-v1', { ...DEFAULT_SETTINGS, mapLayer: old });
+      expect((await loadSettings()).mapLayer).toBe(expected);
+    });
 
   it('DEFAULT_SETTINGS has expected default values', () => {
     expect(DEFAULT_SETTINGS.activeTab).toBe('telemetry');
@@ -275,6 +299,14 @@ describe('settings-service', () => {
     it('clearDialect removes the cached dialect', async () => {
       await saveDialect('common', '{"messages":[]}');
       expect(await loadDialect()).toBeDefined();
+
+      await clearDialect();
+      expect(await loadDialect()).toBeUndefined();
+    });
+
+    it('loads a dialect saved by an older release, and clearDialect removes it', async () => {
+      mockStore.set('mavdeck-dialect-v1', { name: 'common', json: '{}' });
+      expect((await loadDialect())?.name).toBe('common');
 
       await clearDialect();
       expect(await loadDialect()).toBeUndefined();

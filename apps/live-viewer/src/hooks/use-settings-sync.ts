@@ -1,4 +1,4 @@
-import { createEffect, type Accessor } from 'solid-js';
+import { createEffect, onCleanup, type Accessor } from 'solid-js';
 import { appState, mergeAppStateIntoSettings } from '../store';
 import {
   flushSettings,
@@ -40,16 +40,6 @@ export function useSettingsSync(
     connectionStatus: typeof appState.connectionStatus;
     connectedBaudRate: typeof appState.connectedBaudRate;
   } | undefined) => {
-    if (!settingsReady() || !appState.isReady) {
-      return {
-        baudRate: appState.baudRate,
-        autoDetectBaud: appState.autoDetectBaud,
-        connectionSourceType: appState.connectionSourceType,
-        connectionStatus: appState.connectionStatus,
-        connectedBaudRate: appState.connectedBaudRate,
-      };
-    }
-
     const current = {
       baudRate: appState.baudRate,
       autoDetectBaud: appState.autoDetectBaud,
@@ -58,7 +48,7 @@ export function useSettingsSync(
       connectedBaudRate: appState.connectedBaudRate,
     };
 
-    if (!prev) {
+    if (!prev || !settingsReady() || !appState.isReady) {
       return current;
     }
 
@@ -118,9 +108,9 @@ export function useSettingsSync(
     window.addEventListener('beforeunload', flush);
     document.addEventListener('visibilitychange', flush);
 
-    return () => {
+    onCleanup(() => {
       window.removeEventListener('beforeunload', flush);
       document.removeEventListener('visibilitychange', flush);
-    };
+    });
   });
 }

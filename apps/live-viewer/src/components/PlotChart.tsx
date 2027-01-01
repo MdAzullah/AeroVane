@@ -302,7 +302,8 @@ export default function PlotChart(props: PlotChartProps) {
     });
 
     function tick() {
-      if (chart && hasNewBuffers) {
+      // Plots in background tabs stay mounted but hidden: draw them once they are shown again.
+      if (chart && hasNewBuffers && containerRef!.checkVisibility?.({ visibilityProperty: true }) !== false) {
         updateChart();
         hasNewBuffers = false;
       }
@@ -324,10 +325,7 @@ export default function PlotChart(props: PlotChartProps) {
     });
     resizeObserver.observe(containerRef);
 
-    mounted = true;
-    recreateChart();
-    hasNewBuffers = true;
-    updateChart();
+    mounted = true; // the effect below builds the chart
   });
 
   function updateChart() {

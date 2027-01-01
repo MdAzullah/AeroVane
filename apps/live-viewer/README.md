@@ -2,7 +2,7 @@
 
 Real-time MAVLink telemetry viewer and flight monitor. It is part of the [AeroVane](../../README.md) suite and is served at `/live/`.
 
-Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**, and **Leaflet**, and ships as an installable **PWA**.
+Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**, and **MapLibre GL** (shared keyless online/offline maps, see [docs/MAPS.md](../../docs/MAPS.md)), and ships as an installable **PWA**.
 
 ## Features
 
@@ -10,10 +10,13 @@ Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**
 - **Runtime dialects:** MAVLink v1/v2 XML dialects are parsed at load time, so no message IDs are hard-coded.
 - **Fast plotting:** uPlot canvas charts with synchronized crosshairs, zoom, and draggable grid layouts.
 - **Parameters:** read, search, group, and edit, with metadata fetched over MAVLink FTP.
-- **Live map:** GPS position, heading, and trajectory.
+- **Live map:** Map, Satellite and Terrain with GPS position, heading, trajectory, and a fit button for launch point + drone.
 - **AI Safety panel:** advisory fault detection from rule-based detectors plus two embedded models.
 - **TLOG** recording and replay, message monitor, status-text log, and debug console.
 - **Offline-capable PWA.**
+- **Responsive:** below 700px the signal list stacks above the plots and the grid shows one plot per row; the desktop layout is kept.
+
+Colours, type and radii come from the suite's shared tokens (`apps/shared/theme/tokens.css`, imported by `src/global.css`); see [docs/DESIGN.md](../../docs/DESIGN.md).
 
 ## Source map
 

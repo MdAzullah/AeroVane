@@ -1,6 +1,6 @@
 import { onMount, onCleanup, createEffect, on, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { GridStack } from 'gridstack';
+import { GridStack, type GridStackNode } from 'gridstack';
 import 'gridstack/dist/gridstack.css';
 import PlotPanel from './PlotPanel';
 import type { PlotConfig } from '../models';
@@ -89,6 +89,45 @@ export default function GridLayout(props: GridLayoutProps) {
     mountedIds.delete(plotId);
   }
 
+  /**
+   * Phones get one plot per row. The grid always starts at 12 columns and the
+   * saved positions (props.plots) stay the source of truth: returning to 12
+   * columns puts every plot back where it was, and nothing is saved meanwhile.
+   */
+  const phoneQuery = window.matchMedia('(max-width: 700px)');
+  let applyingColumns = false;
+
+  function emitPositions(nodes: GridStackNode[]) {
+    const positions = new Map<string, { x: number; y: number; w: number; h: number }>();
+    for (const node of nodes) {
+      if (node.id && node.x != null && node.y != null && node.w != null && node.h != null) {
+        positions.set(node.id, { x: node.x, y: node.y, w: node.w, h: node.h });
+      }
+    }
+    if (positions.size > 0) {
+      props.onGridChange(positions);
+    }
+  }
+
+  function applyColumns() {
+    if (!grid) return;
+    const target = phoneQuery.matches ? 1 : 12;
+    if (grid.getColumn() === target) return;
+    applyingColumns = true;
+    grid.batchUpdate();
+    grid.column(target, 'list');
+    if (target === 12) {
+      for (const el of grid.getGridItems()) {
+        const plot = props.plots.find(p => p.id === el.gridstackNode?.id);
+        if (plot) grid.update(el, { ...plot.gridPos });
+      }
+    }
+    grid.batchUpdate(false);
+    applyingColumns = false;
+    // Plots added on a phone may have pushed others down: save where they settled.
+    if (target === 12) emitPositions(grid.engine.nodes);
+  }
+
   onMount(() => {
     if (!containerRef) return;
 
@@ -102,21 +141,16 @@ export default function GridLayout(props: GridLayoutProps) {
     }, containerRef);
 
     grid.on('change', (_event, nodes) => {
-      if (!nodes) return;
-      const positions = new Map<string, { x: number; y: number; w: number; h: number }>();
-      for (const node of nodes) {
-        if (node.id && node.x != null && node.y != null && node.w != null && node.h != null) {
-          positions.set(node.id, { x: node.x, y: node.y, w: node.w, h: node.h });
-        }
-      }
-      if (positions.size > 0) {
-        props.onGridChange(positions);
-      }
+      // Only the 12-column layout is saved; the phone column is derived from it.
+      if (!nodes || applyingColumns || grid?.getColumn() !== 12) return;
+      emitPositions(nodes);
     });
 
     for (const plot of props.plots) {
       addPlotWidget(plot);
     }
+    applyColumns();
+    phoneQuery.addEventListener('change', applyColumns);
 
     // Enable animations after initial layout settles so drag/drop animates
     // but mount doesn't cause visual noise on tab switch.
@@ -149,6 +183,7 @@ export default function GridLayout(props: GridLayoutProps) {
   ));
 
   onCleanup(() => {
+    phoneQuery.removeEventListener('change', applyColumns);
     for (const dispose of disposeMap.values()) {
       dispose();
     }
