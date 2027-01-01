@@ -17,3 +17,16 @@ for (const viewport of viewports) {
     expect(await page.locator('html').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 }
+
+test('the empty-plot card can be scrolled to its top on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const card = page.getByRole('heading', { name: 'No Telemetry Plots in this Tab' }).locator('..');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  const hiddenAbove = await card.evaluate(element => {
+    const scroller = element.closest('.absolute')!;
+    scroller.scrollTop = 0;
+    return scroller.getBoundingClientRect().top - element.getBoundingClientRect().top;
+  });
+  expect(hiddenAbove).toBeLessThanOrEqual(0);
+});

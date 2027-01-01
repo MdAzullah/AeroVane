@@ -182,10 +182,13 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
     const terrain = element('input', { type: 'checkbox' });
     const terrainLabel = element('label', {}, terrain, ' Include terrain (hill shading)');
     terrainLabel.hidden = true;
+    const satellite = element('input', { type: 'checkbox' });
+    const satelliteLabel = element('label', {}, satellite, ' Include Sentinel-2 satellite image');
+    satelliteLabel.hidden = true;
     const bar = element('div', { className: 'av-region-bar' }, element('i'));
     bar.hidden = true;
     cancel.addEventListener('click', close);
-    showPanel(element('h3', {}, 'Save this area offline'), element('label', {}, 'Name'), name, status, terrainLabel, bar,
+    showPanel(element('h3', {}, 'Save this area offline'), element('label', {}, 'Name'), name, status, terrainLabel, satelliteLabel, bar,
       element('div', { className: 'av-region-actions' }, cancel, download));
     name.focus();
     name.select();
@@ -200,6 +203,10 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
         terrainLabel.hidden = false;
         terrainLabel.lastChild!.textContent = ` Include terrain (hill shading) · +${megabytes(estimate.terrainBytes)}`;
       }
+      if (estimate.satellite) {
+        satelliteLabel.hidden = false;
+        satelliteLabel.lastChild!.textContent = ` Include Sentinel-2 image · +${megabytes(estimate.satellite.bytes)} · ${estimate.satellite.resolution} m · ${String(estimate.satellite.acquired).slice(0, 10)}`;
+      }
       download.disabled = false;
     } catch (error) {
       status.textContent = (error as Error).message;
@@ -209,9 +216,10 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
       download.disabled = true;
       name.disabled = true;
       terrain.disabled = true;
+      satellite.disabled = true;
       bar.hidden = false;
       try {
-        let job = await api('/regions', { method: 'POST', body: JSON.stringify({ name: name.value, bbox, maxzoom: 15, includeTerrain: terrain.checked }) });
+        let job = await api('/regions', { method: 'POST', body: JSON.stringify({ name: name.value, bbox, maxzoom: 15, includeTerrain: terrain.checked, includeSatellite: satellite.checked }) });
         while (job.state === 'running') {
           await new Promise(resolve => setTimeout(resolve, 500));
           job = await api(`/jobs/${job.id}`);
@@ -230,6 +238,7 @@ export function attachRegionPicker(map: MapLibreMap, options: RegionPickerOption
         download.disabled = false;
         name.disabled = false;
         terrain.disabled = false;
+        satellite.disabled = false;
       }
     });
   }

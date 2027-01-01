@@ -1,15 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import type { StyleSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import {
-  ONLINE_STYLE, cleanMapJson, googleLook, migrateMapChoice, isChoiceAvailable, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
-  type OfflineManifest, type OfflineRegion,
+  MAP_TYPES, ONLINE_STYLE, cleanMapJson, googleLook, hybridStyle, isChoiceAvailable, localSatelliteStyle, localZoomLimit, migrateMapChoice, offlineStyle, regionsForTile, safeAttribution, safeUrl, styleFor, withTerrain,
+  type MapChoice, type OfflineManifest, type OfflineRegion,
 } from '../../../../shared/maps/aerovane-map';
 
 const ORIGIN = 'http://127.0.0.1:4173';
 const BERLIN: OfflineRegion = { id: 'berlin', name: 'Berlin', file: 'regions/berlin.pmtiles', bbox: [13.0, 52.3, 13.8, 52.7], maxzoom: 15 };
 const WORLD_ONLY: OfflineManifest = { build: '20261030', basemapVersion: '4.15.2', world: { file: 'world.pmtiles', maxzoom: 6 }, regions: [] };
+const WORLD_ATLASES: OfflineManifest = {
+  ...WORLD_ONLY,
+  worldSatellite: { file: 'satellite/world-blue-marble.pmtiles', maxzoom: 4, bytes: 100, version: 'NASA BMNG', acquired: '2004-01', source: 'NASA', attribution: 'NASA', format: 'pmtiles' },
+  worldTerrain: { file: 'terrain/world-etopo2022.pmtiles', maxzoom: 5, bytes: 100, version: 'NOAA ETOPO 2022', acquired: '2022', source: 'NOAA', attribution: 'NOAA', format: 'pmtiles' },
+};
 const WITH_BERLIN: OfflineManifest = { ...WORLD_ONLY, regions: [BERLIN] };
 
 /** Tile x/y containing a lon/lat at zoom z. */
@@ -39,6 +45,16 @@ describe('regionsForTile', () => {
   });
 });
 
+describe('localZoomLimit', () => {
+  it('uses the worldwide atlas outside installed detailed regions', () => {
+    expect(localZoomLimit(WORLD_ATLASES, -122.42, 37.78)).toBe(WORLD_ATLASES.world!.maxzoom);
+  });
+
+  it('uses regional detail when the point is covered', () => {
+    expect(localZoomLimit({ ...WORLD_ATLASES, regions: [{ ...BERLIN, maxzoom: 15 }] }, 13.4, 52.5)).toBe(15);
+  });
+});
+
 describe('offlineStyle', () => {
   it('uses only the world archive and local fonts/sprites when no region is downloaded', () => {
     const style = offlineStyle(WORLD_ONLY, ORIGIN);
@@ -54,23 +70,64 @@ describe('offlineStyle', () => {
 
   it('adds a detail source above the world zoom range when regions exist', () => {
     const style = offlineStyle(WITH_BERLIN, ORIGIN);
-    expect(style.sources.detail).toMatchObject({ type: 'vector', minzoom: 7, maxzoom: 15, tiles: ['aerovane-regions://tiles/{z}/{x}/{y}'] });
+    expect(style.sources['detail-15']).toMatchObject({ type: 'vector', minzoom: 7, maxzoom: 15, tiles: ['aerovane-regions://tiles/15/{z}/{x}/{y}'] });
     const ids = style.layers.map(layer => layer.id);
     const lastWorld = ids.length - 1 - [...ids].reverse().findIndex(id => id.startsWith('world-'));
     expect(ids.findIndex(id => id.startsWith('detail-'))).toBeGreaterThan(lastWorld);
     expect(style.layers.filter(layer => layer.type === 'background')).toHaveLength(1);
   });
+
+  it('gives areas of different detail their own source, the sharpest on top', () => {
+    const style = offlineStyle({ ...WITH_BERLIN, regions: [BERLIN, { ...BERLIN, id: 'country', maxzoom: 12 }] }, ORIGIN);
+    expect(Object.keys(style.sources)).toEqual(['world', 'detail-12', 'detail-15']);
+    expect(style.sources['detail-12']).toMatchObject({ maxzoom: 12, tiles: ['aerovane-regions://tiles/12/{z}/{x}/{y}'] });
+    expect(style.layers.at(-1)!.id).toMatch(/^detail-15-/);
+  });
+
+  it.each(Object.keys(MAP_TYPES) as MapChoice[])('%s is a valid style, with and without hill shading', choice => {
+    const style = styleFor(choice, { online: false, manifest: WORLD_ATLASES, origin: ORIGIN }) as StyleSpecification;
+    expect(validateStyleMin(style as never).map(error => error.message)).toEqual([]);
+    const shaded = withTerrain(style, { online: false, manifest: WORLD_ATLASES, dark: false, origin: ORIGIN });
+    expect(validateStyleMin(shaded as never).map(error => error.message)).toEqual([]);
+  });
+
 });
 
 describe('styleFor', () => {
-  it('uses OpenFreeMap online, Protomaps offline, and falls back to the map for satellite offline', () => {
-    expect(styleFor('map', { online: true, manifest: WORLD_ONLY, origin: ORIGIN })).toBe('aerovane-safe://tiles.openfreemap.org/styles/liberty');
+  it('streams the detailed online maps with internet and uses the installed maps without', () => {
+    expect(styleFor('map', { online: true, manifest: WITH_BERLIN, origin: ORIGIN })).toBe(safeUrl(ONLINE_STYLE));
+    expect(styleFor('satellite', { online: true, manifest: WORLD_ATLASES, origin: ORIGIN })).toBe(`${safeUrl(ONLINE_STYLE)}#satellite`);
+    expect(styleFor('map', { online: false, manifest: WORLD_ONLY, origin: ORIGIN })).toMatchObject({ sources: { world: { url: `pmtiles://${ORIGIN}/maps/world.pmtiles` } } });
     expect(styleFor('map', { online: true, manifest: null, origin: ORIGIN })).toBe(safeUrl(ONLINE_STYLE));
     const offlineSatellite = styleFor('satellite', { online: false, manifest: WORLD_ONLY, origin: ORIGIN });
     expect(typeof offlineSatellite).toBe('object');
     expect((offlineSatellite as { sprite: string }).sprite).toMatch(/light$/);
     expect(isChoiceAvailable('satellite', false)).toBe(false);
+    expect(isChoiceAvailable('terrain', false)).toBe(true);
     expect(isChoiceAvailable('map', false)).toBe(true);
+  });
+
+  it('uses the matching worldwide atlas offline instead of silently substituting a vector map', () => {
+    const satellite = styleFor('satellite', { online: false, manifest: WORLD_ATLASES, origin: ORIGIN }) as StyleSpecification;
+    expect(satellite.sources.worldSatellite).toMatchObject({ type: 'raster', url: `pmtiles://${ORIGIN}/maps/satellite/world-blue-marble.pmtiles` });
+    expect(satellite.layers.some(layer => layer.id === 'world-satellite')).toBe(true);
+    const terrain = withTerrain(offlineStyle(WORLD_ATLASES, ORIGIN), { online: false, manifest: WORLD_ATLASES, dark: false, origin: ORIGIN });
+    expect(terrain.sources['world-terrain']).toMatchObject({ type: 'raster-dem', url: `pmtiles://${ORIGIN}/maps/terrain/world-etopo2022.pmtiles`, encoding: 'terrarium' });
+    expect(isChoiceAvailable('satellite', false, WORLD_ATLASES)).toBe(true);
+  });
+
+  it('uses installed Sentinel imagery offline and keeps local labels above it', () => {
+    const manifest = {
+      ...WITH_BERLIN,
+      regions: [{ ...BERLIN, satellite: { file: 'satellite/berlin.jpg', format: 'image' as const, bytes: 1024, resolution: 10, maxzoom: 14, acquired: '2025-12-29T00:00:00Z', source: 'S2', attribution: 'Contains modified Copernicus Sentinel data' } }],
+    };
+    const style = localSatelliteStyle(manifest, ORIGIN);
+    expect(style.sources['satellite-berlin']).toMatchObject({ type: 'image', url: `${ORIGIN}/maps/satellite/berlin.jpg`, coordinates: [[13, 52.7], [13.8, 52.7], [13.8, 52.3], [13, 52.3]] });
+    const imageIndex = style.layers.findIndex(layer => layer.id === 'satellite-berlin');
+    expect(imageIndex).toBeGreaterThan(0);
+    expect(style.layers.slice(imageIndex + 1).some(layer => layer.type === 'symbol')).toBe(true);
+    expect(styleFor('satellite', { online: false, manifest, origin: ORIGIN })).toEqual(style);
+    expect(isChoiceAvailable('satellite', false, manifest)).toBe(true);
   });
 
   it('shows a plain background when offline with no maps installed', () => {
@@ -88,6 +145,20 @@ describe('withTerrain', () => {
     expect(shade).toBeGreaterThan(0);
     expect(style.layers.slice(shade + 1).some(layer => layer.type === 'symbol')).toBe(true);
     expect(style.layers.slice(0, shade).every(layer => layer.type !== 'symbol')).toBe(true);
+  });
+
+  it('draws shading over the ground of downloaded areas and leaves imagery uncoloured', () => {
+    const options = { online: false, manifest: WORLD_ATLASES, origin: ORIGIN };
+    const base = offlineStyle({ ...WORLD_ATLASES, regions: [BERLIN] }, ORIGIN);
+    const ids = withTerrain(base, { ...options, dark: false }).layers.map(layer => layer.id);
+    expect(ids.indexOf('world-terrain-hillshade')).toBeGreaterThan(ids.indexOf('detail-15-earth'));
+    expect(ids).toContain('world-terrain-relief');
+    expect(withTerrain(base, { ...options, dark: true }).layers.some(layer => layer.id.endsWith('-relief'))).toBe(false);
+  });
+
+  it('online: detailed elevation even when the coarse world elevation is installed', () => {
+    const style = withTerrain(offlineStyle(WORLD_ONLY, ORIGIN), { online: true, manifest: WORLD_ATLASES, dark: false, origin: ORIGIN });
+    expect(Object.keys(style.sources)).toEqual(['world', 'terrain']);
   });
 
   it('offline: only regions downloaded with terrain, each bounded to its box', () => {
@@ -167,8 +238,16 @@ describe('Google-like look', () => {
     const style = googleLook(cleanMapJson(liberty) as Parameters<typeof googleLook>[0]);
     expect(validateStyleMin(style as never).map(error => error.message)).toEqual([]);
     expect(paint(style as never, 'waterway_line_label')['text-color']).toBe('#3b78b5');
+    // Houses must not disappear at close zoom, where the style expects its 3D buildings.
+    expect(style.layers!.find(layer => layer.id === 'building')!.maxzoom).toBeUndefined();
+
+    const own = { ...BERLIN, satellite: { file: 'satellite/berlin.jpg', format: 'image' as const, bytes: 1, resolution: 0.1, maxzoom: 20, acquired: '', source: '', attribution: 'Me' } };
+    const sentinel = { ...own, id: 'sentinel', satellite: { ...own.satellite, resolution: 10 } };
+    const hybrid = hybridStyle(style as never, [own, sentinel], ORIGIN);
+    expect(validateStyleMin(hybrid as never).map(error => error.message)).toEqual([]);
+    expect(hybrid.layers.slice(0, 3).map(layer => layer.id)).toEqual(['imagery', 'satellite-berlin', hybrid.layers.find(layer => layer.type === 'symbol')!.id]);
   });
 
-  it.each([['road', 'map'], ['dark', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite']])(
+  it.each([['road', 'map'], ['dark', 'map'], ['light', 'map'], ['toString', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
     'old choice %s becomes %s', (old, expected) => expect(migrateMapChoice(old)).toBe(expected));
 });

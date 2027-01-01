@@ -3,7 +3,8 @@ import maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  isChoiceAvailable, loadOfflineManifest, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
+  isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
+  MAP_TYPES, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -12,12 +13,18 @@ import type { MapLayerType } from '../services';
 import { appState, setAppState } from '../store';
 
 /** One map setup for both viewers (apps/shared/maps): keyless online, local PMTiles offline. */
-const LAYER_ORDER: MapLayerType[] = ['map', 'satellite'];
-const LAYER_LABELS: Record<MapLayerType, string> = { map: 'Map', satellite: 'Satellite' };
+const LAYER_ORDER = Object.keys(MAP_TYPES) as MapLayerType[];
 /** Sources this component owns; they are carried over whenever the basemap style changes. */
 const OVERLAY_SOURCES = ['aerovane-trail', 'aerovane-endpoints'];
 const MAX_LOG_PATH_POINTS = 5000;
 const MAX_SEGMENT_JUMP_M = 5000;
+
+const READOUTS = [
+  { label: 'Lat', field: 'lat', unit: 'degE7' },
+  { label: 'Lon', field: 'lon', unit: 'degE7' },
+  { label: 'Alt', field: 'alt', unit: 'mm' },
+  { label: 'Hdg', field: 'hdg', unit: 'cdeg' },
+] as const;
 
 type LngLat = [number, number];
 
@@ -89,6 +96,8 @@ export default function MapView() {
   let trailPoints: LngLat[] = [];
   let logSegments: LngLat[][] | undefined;
   let endpoints: { start: LngLat; end: LngLat } | undefined;
+  /** Where the live flight started: the autopilot's home position, or else the first position received. */
+  let launch: LngLat | undefined;
   let rafId: number | undefined;
   let unsubUpdate: (() => void) | undefined;
   let latestBuffers: Map<string, { timestamps: Float64Array; values: Float64Array }> | undefined;
@@ -96,63 +105,66 @@ export default function MapView() {
   let manifest: OfflineManifest | null = null;
   let connectivity: ReturnType<typeof watchConnectivity> | undefined;
   let tileFailureCount = 0;
+  let usageReported = false;
+  let smartTick: ReturnType<typeof setInterval> | undefined;
   let regionPicker: ReturnType<typeof attachRegionPicker> | undefined;
-  // Offline until the map service answers: a downloaded map shows at once instead of waiting for the probe.
-  const [online, setOnline] = createSignal(false);
+  // Trust the network at first so the detailed map shows at once; the probe corrects it.
+  const [online, setOnline] = createSignal(navigator.onLine);
   const [connectionKnown, setConnectionKnown] = createSignal(false);
   const [offlineMaps, setOfflineMaps] = createSignal<OfflineManifest | null>(null);
 
-  const [, setCoords] = createSignal({
-    lat: appState.mapCenterLat,
-    lon: appState.mapCenterLon,
-    alt: 0,
-    hdg: 0,
-  });
   const [hasMapData, setHasMapData] = createSignal(false);
+  /** Keeps the launch point and the vehicle on screen until the user moves the map. */
+  const [fitFlight, setFitFlight] = createSignal(false);
 
   let latestLat = appState.mapCenterLat;
   let latestLon = appState.mapCenterLon;
-  let latestAlt = 0;
   let latestHdg = 0;
-  let latestLatRaw = appState.mapCenterLat * 1e7;
-  let latestLonRaw = appState.mapCenterLon * 1e7;
-  let latestAltRaw = 0;
-  let latestHdgRaw = 0;
+  /** Latest values in raw MAVLink units, as shown in the readout. */
+  const latestRaw = { lat: latestLat * 1e7, lon: latestLon * 1e7, alt: 0, hdg: 0 };
+  const [coords, setCoords] = createSignal({ ...latestRaw });
   let hasNewData = false;
 
-  /** What is on screen: satellite needs the internet, so offline it shows the map. */
-  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online()) ? appState.mapLayer : 'map');
+  /** What is on screen: Satellite needs local imagery or the internet. */
+  const shownLayer = (): MapLayerType => (isChoiceAvailable(appState.mapLayer, online(), offlineMaps()) ? appState.mapLayer : 'map');
 
   function trailColor(): string {
     return shownLayer() === 'satellite' ? cssVar('--accent-green', '#00ff88') : cssVar('--accent', '#00d4ff');
+  }
+
+  /** Newest home position, or else the first valid position of this connection. */
+  function updateLaunch(buffers: NonNullable<typeof latestBuffers>) {
+    const homeLat = (buffers.get('HOME_POSITION.latitude')?.values.at(-1) ?? NaN) / 1e7;
+    const homeLon = (buffers.get('HOME_POSITION.longitude')?.values.at(-1) ?? NaN) / 1e7;
+    let next = launch;
+    if (validCoordinate(homeLat, homeLon)) {
+      next = [homeLon, homeLat];
+    } else if (!launch) {
+      const lats = buffers.get('GLOBAL_POSITION_INT.lat')?.values ?? new Float64Array();
+      const lons = buffers.get('GLOBAL_POSITION_INT.lon')?.values ?? new Float64Array();
+      const first = lats.findIndex((lat, index) => validCoordinate(lat / 1e7, lons[index] / 1e7));
+      if (first >= 0) next = [lons[first] / 1e7, lats[first] / 1e7];
+    }
+    if (next?.[0] === launch?.[0] && next?.[1] === launch?.[1]) return;
+    launch = next;
+    refreshEndpoints();
   }
 
   function subscribeToUpdates() {
     unsubUpdate = workerBridge.onUpdate(buffers => {
       latestBuffers = buffers;
 
-      const latBuf = buffers.get('GLOBAL_POSITION_INT.lat');
-      const lonBuf = buffers.get('GLOBAL_POSITION_INT.lon');
-      const altBuf = buffers.get('GLOBAL_POSITION_INT.alt');
-      const hdgBuf = buffers.get('GLOBAL_POSITION_INT.hdg');
-
-      if (latBuf && latBuf.values.length > 0) {
-        latestLatRaw = latBuf.values[latBuf.values.length - 1];
-        latestLat = latestLatRaw / 1e7;
-        setHasMapData(true);
+      for (const { field } of READOUTS) {
+        latestRaw[field] = buffers.get(`GLOBAL_POSITION_INT.${field}`)?.values.at(-1) ?? latestRaw[field];
       }
-      if (lonBuf && lonBuf.values.length > 0) {
-        latestLonRaw = lonBuf.values[lonBuf.values.length - 1];
-        latestLon = latestLonRaw / 1e7;
-        setHasMapData(true);
-      }
-      if (altBuf && altBuf.values.length > 0) {
-        latestAltRaw = altBuf.values[altBuf.values.length - 1];
-        latestAlt = latestAltRaw / 1000;
-      }
-      if (hdgBuf && hdgBuf.values.length > 0) {
-        latestHdgRaw = hdgBuf.values[hdgBuf.values.length - 1];
-        latestHdg = latestHdgRaw / 100;
+      latestLat = latestRaw.lat / 1e7;
+      latestLon = latestRaw.lon / 1e7;
+      latestHdg = latestRaw.hdg / 100;
+      const hasLat = Boolean(buffers.get('GLOBAL_POSITION_INT.lat')?.values.length);
+      if (hasLat || buffers.get('GLOBAL_POSITION_INT.lon')?.values.length) setHasMapData(true);
+      if (hasLat && !usageReported && validCoordinate(latestLat, latestLon)) {
+        usageReported = true;
+        reportSmartMapUsage([latestLon - 0.01, latestLat - 0.01, latestLon + 0.01, latestLat + 0.01]);
       }
       hasNewData = true;
 
@@ -160,6 +172,8 @@ export default function MapView() {
       // Show the full flight path as soon as the data arrives.
       if (appState.logViewerState.isActive) {
         showFullFlightPath();
+      } else {
+        updateLaunch(buffers);
       }
     });
   }
@@ -172,11 +186,10 @@ export default function MapView() {
   }
 
   function endpointData(): GeoJSON.FeatureCollection {
-    const features: GeoJSON.Feature[] = endpoints ? [
-      { type: 'Feature', properties: { kind: 'start' }, geometry: { type: 'Point', coordinates: endpoints.start } },
-      { type: 'Feature', properties: { kind: 'end' }, geometry: { type: 'Point', coordinates: endpoints.end } },
-    ] : [];
-    return { type: 'FeatureCollection', features };
+    const { start, end } = endpoints ?? { start: launch, end: undefined };
+    const point = (kind: string, coordinates?: LngLat): GeoJSON.Feature[] =>
+      coordinates ? [{ type: 'Feature', properties: { kind }, geometry: { type: 'Point', coordinates } }] : [];
+    return { type: 'FeatureCollection', features: [...point('start', start), ...point('end', end)] };
   }
 
   function ensureOverlays() {
@@ -223,9 +236,11 @@ export default function MapView() {
     return { ...next, sources, layers: [...next.layers, ...overlays] };
   }
 
-  /** The new basemap, plus hill shading if enabled, plus our overlays on top. */
+  /** The terrain style always has hill shading; it remains an optional detail layer on the other styles. */
   function transformStyle(previous: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
-    const shaded = appState.mapTerrain ? withTerrain(next, { online: online(), manifest, dark: shownLayer() === 'satellite' }) : next;
+    const shaded = (shownLayer() === 'terrain' || appState.mapTerrain)
+      ? withTerrain(next, { online: online(), manifest, dark: shownLayer() === 'satellite' })
+      : next;
     return keepOverlays(previous, shaded);
   }
 
@@ -242,7 +257,7 @@ export default function MapView() {
 
   /** After a region download or removal: re-read the manifest and redraw. */
   async function reloadOfflineMaps() {
-    manifest = await loadOfflineManifest();
+    manifest = await loadOfflineManifest(location.origin, false);
     setOfflineMaps(manifest);
     registerMapProtocols(maplibregl, manifest);
     applyStyle();
@@ -252,6 +267,40 @@ export default function MapView() {
     if (!map) return;
     regionPicker ??= attachRegionPicker(map, { regions: () => manifest?.regions ?? [], onRegionsChanged: reloadOfflineMaps });
     regionPicker.start();
+  }
+
+  // --- Fit ---------------------------------------------------------------------
+
+  function boundsOf(points: LngLat[]): maplibregl.LngLatBounds {
+    return points.reduce((bounds, point) => bounds.extend(point), new maplibregl.LngLatBounds());
+  }
+
+  /** Fits the launch point and the vehicle. With `force` false, moves only when one left the view or the view is far too wide. */
+  function showLaunchAndVehicle(force: boolean) {
+    if (!map || !launch || !validCoordinate(latestLat, latestLon)) return;
+    const points: LngLat[] = [launch, [latestLon, latestLat]];
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    const side = Math.min(60, width / 5);
+    // Extra room at the top for the readout and toolbar.
+    const padding = { top: Math.min(140, height / 4), bottom: Math.min(60, height / 5), left: side, right: side };
+    const camera = map.cameraForBounds(boundsOf(points), { padding, maxZoom: 18 });
+    if (!camera) return;
+    const allVisible = points.every(point => {
+      const { x, y } = map!.project(point);
+      return x > 20 && x < width - 20 && y > 20 && y < height - 20;
+    });
+    if (force || !allVisible || (camera.zoom ?? 0) - map.getZoom() > 1) map.easeTo({ ...camera, duration: 500 });
+  }
+
+  function toggleFit() {
+    if (appState.logViewerState.isActive) {
+      if (trailPoints.length) map?.fitBounds(boundsOf(trailPoints), { padding: 30, maxZoom: 19, duration: 500 });
+      return;
+    }
+    setFitFlight(!fitFlight());
+    if (!fitFlight()) return;
+    setAppState('mapAutoCenter', false); // would pull the view back to the vehicle
+    showLaunchAndVehicle(true);
   }
 
   // --- Log mode ---------------------------------------------------------------
@@ -270,14 +319,16 @@ export default function MapView() {
     logSegments = pathSegments;
     trailPoints = fullPath;
     endpoints = { start: fullPath[0], end: fullPath[fullPath.length - 1] };
+    const lons = fullPath.map(point => point[0]);
+    const lats = fullPath.map(point => point[1]);
+    reportSmartMapUsage([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], true);
     setHasMapData(true);
     refreshTrail();
     refreshEndpoints();
 
     // Fit the map to show the entire path
-    const bounds = new maplibregl.LngLatBounds(fullPath[0], fullPath[0]);
-    for (const point of fullPath) bounds.extend(point);
-    map.fitBounds(bounds, { padding: 30, animate: false, maxZoom: 19 });
+    setFitFlight(false);
+    map.fitBounds(boundsOf(fullPath), { padding: 30, animate: false, maxZoom: 19 });
 
     // Save and disable auto-center in log mode
     if (savedAutoCenter === undefined) {
@@ -325,6 +376,7 @@ export default function MapView() {
       maxTileCacheZoomLevels: 10,
       refreshExpiredTiles: false,
     });
+    speedUpZoom(map);
     void removeRetiredMapCaches();
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -336,7 +388,9 @@ export default function MapView() {
       persistViewportCenter();
     });
     map.on('moveend', persistViewportCenter);
-    map.on('dragstart', () => setAppState('mapAutoCenter', false));
+    map.on('dragstart', () => { setAppState('mapAutoCenter', false); setFitFlight(false); });
+    // Only zooming by hand carries an original event; the fit's own zooming does not.
+    map.on('zoomstart', event => { if (event.originalEvent) setFitFlight(false); });
     map.on('error', event => {
       if (!online()) return;
       const message = String((event as { error?: Error }).error?.message ?? '');
@@ -359,13 +413,34 @@ export default function MapView() {
       manifest = loaded;
       setOfflineMaps(loaded);
       registerMapProtocols(maplibregl, loaded);
-      if (loaded && !connectionKnown()) applyStyle();
-      connectivity = watchConnectivity(isOnline => {
-        setConnectionKnown(true);
-        setOnline(isOnline);
+      if (loaded && !online()) {
+        const center = map?.getCenter();
+        const limit = localZoomLimit(loaded, center?.lng ?? appState.mapCenterLon, center?.lat ?? appState.mapCenterLat);
+        if (map && map.getZoom() > limit) map.setZoom(limit);
         applyStyle();
-      });
+      }
     });
+    connectivity = watchConnectivity(isOnline => {
+      setConnectionKnown(true);
+      if (isOnline === online()) return;
+      setOnline(isOnline);
+      applyStyle();
+    });
+
+    const syncSmart = () => syncSmartOffline({
+      consent: appState.smartOfflineConsent,
+      enabled: appState.smartOfflineDownloads,
+      updates: appState.smartOfflineUpdates,
+      wifiOnly: appState.smartOfflineWifiOnly,
+      styles: { map: appState.smartOfflineMap, satellite: appState.smartOfflineSatellite, terrain: appState.smartOfflineTerrain },
+      storageLimitBytes: appState.smartOfflineStorageGb * 1_000_000_000,
+      maxConcurrent: appState.smartOfflineMaxConcurrent,
+      cleanup: appState.smartOfflineCleanup,
+    });
+    syncSmart();
+    smartTick = setInterval(() => {
+      if (appState.smartOfflineDownloads && navigator.onLine) syncSmart();
+    }, 60_000);
 
     if (appState.isReady) {
       subscribeToUpdates();
@@ -391,10 +466,12 @@ export default function MapView() {
 
           if (appState.mapAutoCenter) {
             map.jumpTo({ center: position });
+          } else if (fitFlight() && !map.isMoving()) {
+            showLaunchAndVehicle(false);
           }
         }
 
-        setCoords({ lat: latestLat, lon: latestLon, alt: latestAlt, hdg: latestHdg });
+        setCoords({ ...latestRaw });
       }
       rafId = requestAnimationFrame(tick);
     }
@@ -437,22 +514,28 @@ export default function MapView() {
     }
   });
 
-  // Show full flight path when a log is loaded, clear when unloaded
-  createEffect(() => {
-    const isLogActive = appState.logViewerState.isActive;
-    if (isLogActive) {
-      // Data may already be available from the onUpdate callback
-      showFullFlightPath();
-    } else {
-      clearLogFlightPath();
-    }
-  });
+  // A new connection may be another vehicle or field.
+  createEffect(on(() => appState.connectionStatus, status => {
+    if (status !== 'disconnected' || !launch) return;
+    launch = undefined;
+    setFitFlight(false);
+    refreshEndpoints();
+  }, { defer: true }));
+
+  // Show full flight path when a log is loaded, clear when unloaded. Only this flag is
+  // tracked: reading mapShowPath here too would clear the trail whenever it is toggled.
+  createEffect(on(() => appState.logViewerState.isActive, isLogActive => {
+    // Data may already be available from the onUpdate callback
+    if (isLogActive) showFullFlightPath();
+    else clearLogFlightPath();
+  }));
 
   onCleanup(() => {
     persistViewportCenter();
     if (rafId !== undefined) cancelAnimationFrame(rafId);
     unsubUpdate?.();
     connectivity?.stop();
+    if (smartTick) clearInterval(smartTick);
     regionPicker?.close();
     map?.remove();
   });
@@ -460,6 +543,9 @@ export default function MapView() {
   const offlineNotice = () => {
     const maps = offlineMaps();
     if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
+    if (shownLayer() === 'terrain' && !maps.worldTerrain && !maps.regions.some(region => region.terrainFile)) {
+      return 'Offline terrain data is unavailable for this map package · showing the base map';
+    }
     return maps.regions.length
       ? `Offline map · ${maps.regions.length} downloaded region${maps.regions.length > 1 ? 's' : ''}`
       : 'Offline map · world overview';
@@ -471,38 +557,17 @@ export default function MapView() {
 
         <div class="absolute top-3 right-3 z-[1000] flex flex-col items-end gap-2">
           <div class="console-overlay rounded-md px-3 py-2 text-xs font-mono" style={{ 'pointer-events': 'none' }}>
-            <div>
-              Lat: {formatDisplayValue(
-                convertDisplayValue(latestLatRaw, 'degE7', appState.unitProfile, { fieldName: 'lat' }),
-                getDisplayUnit('degE7', appState.unitProfile, { fieldName: 'lat' }),
-                'map',
-                { fieldName: 'lat' },
-              )} {getDisplayUnit('degE7', appState.unitProfile, { fieldName: 'lat' })}
-            </div>
-            <div>
-              Lon: {formatDisplayValue(
-                convertDisplayValue(latestLonRaw, 'degE7', appState.unitProfile, { fieldName: 'lon' }),
-                getDisplayUnit('degE7', appState.unitProfile, { fieldName: 'lon' }),
-                'map',
-                { fieldName: 'lon' },
-              )} {getDisplayUnit('degE7', appState.unitProfile, { fieldName: 'lon' })}
-            </div>
-            <div>
-              Alt: {formatDisplayValue(
-                convertDisplayValue(latestAltRaw, 'mm', appState.unitProfile, { fieldName: 'alt' }),
-                getDisplayUnit('mm', appState.unitProfile, { fieldName: 'alt' }),
-                'map',
-                { fieldName: 'alt' },
-              )} {getDisplayUnit('mm', appState.unitProfile, { fieldName: 'alt' })}
-            </div>
-            <div>
-              Hdg: {formatDisplayValue(
-                convertDisplayValue(latestHdgRaw, 'cdeg', appState.unitProfile, { fieldName: 'hdg' }),
-                getDisplayUnit('cdeg', appState.unitProfile, { fieldName: 'hdg' }),
-                'map',
-                { fieldName: 'hdg' },
-              )} {getDisplayUnit('cdeg', appState.unitProfile, { fieldName: 'hdg' })}
-            </div>
+            {READOUTS.map(({ label, field, unit }) => {
+              const displayUnit = () => getDisplayUnit(unit, appState.unitProfile, { fieldName: field });
+              return (
+                <div>
+                  {label}: {formatDisplayValue(
+                    convertDisplayValue(coords()[field], unit, appState.unitProfile, { fieldName: field }),
+                    displayUnit(), 'map', { fieldName: field },
+                  )} {displayUnit()}
+                </div>
+              );
+            })}
           </div>
 
           <div class="console-overlay flex gap-1 rounded-md p-1">
@@ -512,16 +577,32 @@ export default function MapView() {
                 color: shownLayer() !== 'map' ? 'var(--accent)' : 'var(--text-secondary)',
               }}
               onClick={() => {
-                // Cycle through the choices available now (satellite only online).
-                const available = LAYER_ORDER.filter(layer => isChoiceAvailable(layer, online()));
+                // Cycle through the styles which have local data or an online source.
+                const available = LAYER_ORDER.filter(layer => isChoiceAvailable(layer, online(), offlineMaps()));
                 const idx = available.indexOf(shownLayer());
                 setAppState('mapLayer', available[(idx + 1) % available.length]);
               }}
-              title={`Map: ${LAYER_LABELS[shownLayer()]}${online() ? '' : ' (offline; satellite needs the internet)'}`}
+              title={`Map style: ${MAP_TYPES[shownLayer()]}${online() || isChoiceAvailable('satellite', false, offlineMaps()) ? '' : ' (offline; satellite atlas unavailable)'}`}
               data-testid="map-layer-button"
             >
               <LayerIcon />
             </button>
+            <select
+              class="console-map-layer-select rounded px-1.5 py-1 text-xs"
+              aria-label="Map style"
+              value={shownLayer()}
+              onChange={event => {
+                const layer = event.currentTarget.value as MapLayerType;
+                if (isChoiceAvailable(layer, online(), offlineMaps())) setAppState('mapLayer', layer);
+              }}
+              title="Choose map style"
+            >
+              {LAYER_ORDER.map(layer => (
+                <option value={layer} disabled={!isChoiceAvailable(layer, online(), offlineMaps())}>
+                  {MAP_TYPES[layer]}{!isChoiceAvailable(layer, online(), offlineMaps()) ? ' (unavailable)' : ''}
+                </option>
+              ))}
+            </select>
             <button
               class="console-button rounded p-1.5 interactive-hover"
               style={{
@@ -541,6 +622,7 @@ export default function MapView() {
                 const newState = !appState.mapAutoCenter;
                 setAppState('mapAutoCenter', newState);
                 if (newState && map) {
+                  setFitFlight(false);
                   map.easeTo({ center: [latestLon, latestLat] });
                 }
               }}
@@ -549,10 +631,21 @@ export default function MapView() {
               <CrosshairIcon />
             </button>
             <button
+              class="console-button rounded p-1.5 interactive-hover disabled:opacity-40"
+              style={{ color: fitFlight() ? 'var(--accent)' : 'var(--text-secondary)' }}
+              onClick={toggleFit}
+              disabled={!hasMapData()}
+              aria-pressed={fitFlight()}
+              title={appState.logViewerState.isActive ? 'Fit flight path' : `Fit launch point and drone: ${fitFlight() ? 'ON' : 'OFF'}`}
+              data-testid="map-fit-button"
+            >
+              <FitIcon />
+            </button>
+            <button
               class="console-button rounded p-1.5 interactive-hover"
               style={{ color: appState.mapTerrain ? 'var(--accent)' : 'var(--text-secondary)' }}
               onClick={() => setAppState('mapTerrain', !appState.mapTerrain)}
-              title={appState.mapTerrain ? 'Terrain: ON (hill shading)' : 'Terrain: OFF'}
+              title={appState.mapTerrain ? 'Elevation shading: ON' : 'Elevation shading: OFF'}
               data-testid="map-terrain-button"
             >
               <TerrainIcon />
@@ -570,7 +663,7 @@ export default function MapView() {
         </div>
 
         <Show when={!hasMapData()}>
-          <div class="console-overlay pointer-events-none absolute left-14 top-3 z-[1000] max-w-sm rounded-md px-3 py-2 text-sm">
+          <div class="console-overlay pointer-events-none absolute left-14 top-3 max-[700px]:top-40 max-[700px]:right-3 z-[1000] max-w-sm rounded-md px-3 py-2 text-sm">
             <div class="font-medium">
               {appState.logViewerState.isActive ? 'No log path yet' : 'No live position yet'}
             </div>
@@ -598,6 +691,15 @@ function CrosshairIcon() {
       <line x1="12" y1="18" x2="12" y2="22" />
       <line x1="2" y1="12" x2="6" y2="12" />
       <line x1="18" y1="12" x2="22" y2="12" />
+    </svg>
+  );
+}
+
+function FitIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+      <path d="M8 16l8-8" />
     </svg>
   );
 }

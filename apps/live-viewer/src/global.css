@@ -140,6 +140,11 @@ body {
   .toolbar-primary { width: 100%; overflow-x: auto; padding-bottom: 2px; }
 }
 
+/* Narrow phones: the AV mark alone leaves room for all three tabs. */
+@media (max-width: 380px) {
+  .live-brand b { display: none; }
+}
+
 /* Phones: the signal list stacks above the plots instead of squeezing them.
    Its saved width (an inline style) only applies side by side. */
 @media (max-width: 700px) {
@@ -269,6 +274,13 @@ input:focus-visible {
   color: var(--text-primary);
   border-color: color-mix(in srgb, var(--accent) 22%, var(--border-subtle));
   background: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+}
+
+.console-map-layer-select {
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--bg-panel) 80%, transparent);
+  color: var(--text-secondary);
+  max-width: 9rem;
 }
 
 .console-input {

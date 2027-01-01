@@ -34,6 +34,7 @@ export {
   saveSettings,
   saveSettingsDebounced,
   flushSettings,
+  resetWorkspacePreferences,
   DEFAULT_SETTINGS,
   type AeroVaneSettings,
   type MavDeckSettings,

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, rm, copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fingerprintQueries } from './fingerprint.mjs';
+import { injectManifest } from '../apps/live-viewer/node_modules/workbox-build/build/index.js';
 
 const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, 'dist');
@@ -16,13 +17,30 @@ await cp(resolve(root, 'apps/saved-log-viewer'), resolve(output, 'logs'), {
   recursive: true,
   filter: source => !source.includes('/tests') && !source.endsWith('.ts') && !source.endsWith('/README.md'),
 });
+await copyFile(resolve(root, 'apps/portal/assets/sw-register.js'), resolve(output, 'logs/sw-register.js'));
 // Servers before 2026-10-31 told browsers to keep these for a year; versioned URLs replace them.
 await fingerprintQueries(resolve(output, 'logs'), { pages: ['index.html'], loaders: ['analysis-worker.js', 'main.js'] });
+await writeReleaseManifest(output);
 await copyFile(resolve(root, 'docs/USER_GUIDE.md'), resolve(output, 'USER_GUIDE.md'));
 // USER_GUIDE.md links to the maps guide.
 await copyFile(resolve(root, 'docs/MAPS.md'), resolve(output, 'MAPS.md'));
+await injectManifest({
+  swSrc: resolve(root, 'scripts/root-service-worker.js'),
+  swDest: resolve(output, 'sw.js'),
+  globDirectory: output,
+  globPatterns: ['**/*.{css,html,js,json,png,svg,wasm,webmanifest,woff,woff2,xml}'],
+  globIgnores: ['sw.js', 'workbox-*.js'],
+  maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+});
 
 console.log(`AeroVane production package created at ${output}`);
+
+async function writeReleaseManifest(dir) {
+  const assets = ['index.html', 'live/index.html', 'logs/index.html', 'logs/map-runtime.js', 'logs/map-gl.js'];
+  const hashes = Object.fromEntries(await Promise.all(assets.map(async asset => [asset, createHash('sha256').update(await readFile(join(dir, asset))).digest('hex')])));
+  const buildId = createHash('sha256').update(JSON.stringify(hashes)).digest('hex').slice(0, 16);
+  await writeFile(join(dir, 'release.json'), `${JSON.stringify({ buildId, assets: hashes })}\n`);
+}
 
 /**
  * The server caches content-hashed files forever, so portal assets get a hash

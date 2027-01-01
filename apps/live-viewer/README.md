@@ -10,7 +10,7 @@ Built with **SolidJS**, **TypeScript**, **Vite**, **Tailwind CSS v4**, **uPlot**
 - **Runtime dialects:** MAVLink v1/v2 XML dialects are parsed at load time, so no message IDs are hard-coded.
 - **Fast plotting:** uPlot canvas charts with synchronized crosshairs, zoom, and draggable grid layouts.
 - **Parameters:** read, search, group, and edit, with metadata fetched over MAVLink FTP.
-- **Live map:** GPS position, heading, and trajectory.
+- **Live map:** Map, Satellite and Terrain with GPS position, heading, trajectory, and a fit button for launch point + drone.
 - **AI Safety panel:** advisory fault detection from rule-based detectors plus two embedded models.
 - **TLOG** recording and replay, message monitor, status-text log, and debug console.
 - **Offline-capable PWA.**

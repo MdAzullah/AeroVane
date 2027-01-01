@@ -10,6 +10,7 @@ import {
   completeFaultAnalysis,
   requestFaultNavigation,
   selectFaultHealthScore,
+  selectSafetyStatus,
   setAppState,
   resetFaultState,
   selectHighestFaultSeverity,
@@ -67,6 +68,17 @@ describe('fault application state', () => {
     expect(appState.activeFaults).toEqual([]);
     expect(appState.faultHistory).toEqual([]);
     expect(selectHighestFaultSeverity()).toBe('normal');
+    expect(selectSafetyStatus()).toBe('unknown');
+  });
+
+  it('only reports normal after connected telemetry or completed log analysis', () => {
+    setAppState('connectionStatus', 'connected');
+    expect(selectSafetyStatus()).toBe('normal');
+    setAppState('connectionStatus', 'no_data');
+    expect(selectSafetyStatus()).toBe('unknown');
+    setAppState('logViewerState', { isActive: true, sourceName: 'flight.tlog', durationSec: 1, recordCount: 1 });
+    completeFaultAnalysis({ faults: [], analyzedMessages: 1, startedAtMs: 0, endedAtMs: 1_000 });
+    expect(selectSafetyStatus()).toBe('normal');
   });
 
   it('replaces state with a completed saved-log timeline and health summary', () => {

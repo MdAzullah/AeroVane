@@ -11,7 +11,7 @@
     "dev:bridge": "node scripts/mavlink-bridge.mjs 'fakesource://' wsserver://127.0.0.1:9988",
     "bridge": "node scripts/mavlink-bridge.mjs",
     "build:saved-ai": "npm --prefix apps/live-viewer exec -- esbuild apps/saved-log-viewer/ai-entry.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=apps/saved-log-viewer/ai-analysis.js",
-    "build:saved-map": "npm --prefix apps/live-viewer exec -- esbuild apps/saved-log-viewer/map-entry.ts --bundle --format=iife --platform=browser --target=es2020 --outfile=apps/saved-log-viewer/map-runtime.js",
+    "build:saved-map": "npm --prefix apps/live-viewer exec -- esbuild apps/saved-log-viewer/map-entry.ts --bundle --format=iife --platform=browser --target=es2020 --minify --outfile=apps/saved-log-viewer/map-runtime.js",
     "sync:theme": "node scripts/sync-theme.mjs",
     "build": "npm run sync:theme && npm run build:saved-ai && npm run build:saved-map && npm --prefix apps/live-viewer run build && node scripts/build-dist.mjs",
     "start": "node scripts/serve-aerovane.mjs --open",
@@ -21,8 +21,12 @@
     "ml:extract": "npm run -s ml:build-extract && NODE_PATH=apps/live-viewer/node_modules node ml/.build/extract-windows.cjs",
     "test:saved": "node --test apps/saved-log-viewer/tests/*.test.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
+    "test:offline": "node scripts/test-offline.mjs",
     "maps:setup": "node scripts/maps/setup.mjs",
+    "maps:atlas": "node scripts/maps/global-atlas.mjs",
     "maps:download": "node scripts/maps/cli.mjs download",
+    "maps:satellite": "node scripts/maps/cli.mjs satellite",
+    "maps:import-satellite": "node scripts/maps/cli.mjs import-satellite",
     "maps:list": "node scripts/maps/cli.mjs list",
     "maps:remove": "node scripts/maps/cli.mjs remove",
     "maps:update": "node scripts/maps/cli.mjs update",
@@ -31,8 +35,10 @@
     "verify": "npm run sync:theme && npm run build:saved-ai && npm run build:saved-map && npm run test:saved && npm --prefix apps/live-viewer run verify"
   },
   "devDependencies": {
+    "geotiff": "^3.0.5",
     "maplibre-gl": "^5.24.0",
-    "pmtiles": "^4.5.0"
+    "pmtiles": "^4.5.0",
+    "sharp": "^0.35.6"
   },
   "dependencies": {
     "@protomaps/basemaps": "5.7.2"

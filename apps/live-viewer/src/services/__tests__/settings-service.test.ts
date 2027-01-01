@@ -38,6 +38,7 @@ describe('settings-service', () => {
 
   it('returns saved settings when they exist', async () => {
     const saved: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: true,
@@ -64,6 +65,8 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: '',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: false,
     };
     mockStore.set('aerovane-settings-v1', saved);
 
@@ -113,6 +116,7 @@ describe('settings-service', () => {
 
   it('saveSettings persists to IndexedDB', async () => {
     const settings: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: true,
@@ -139,16 +143,19 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: '',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: false,
     };
 
     await saveSettings(settings);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings);
   });
 
   it('saveSettings round-trips through loadSettings', async () => {
     const settings: AeroVaneSettings = {
+      ...DEFAULT_SETTINGS,
       activeTab: 'map',
       theme: 'light',
       debugConsoleEnabled: false,
@@ -175,6 +182,8 @@ describe('settings-service', () => {
       lastPortSerialNumber: null,
       lastSuccessfulBaudRate: null,
       dialectUrl: 'https://example.com/test.xml',
+      websocketUrl: 'ws://127.0.0.1:9988',
+      websocketAutoReconnect: true,
     };
 
     await saveSettings(settings);
@@ -191,12 +200,12 @@ describe('settings-service', () => {
     saveSettingsDebounced(settings);
 
     // Not saved yet
-    expect(mockStore.has('aerovane-settings-v1')).toBe(false);
+    expect(mockStore.has('aerovane-settings-v2')).toBe(false);
 
     // Advance past debounce period
     await vi.advanceTimersByTimeAsync(2000);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings);
   });
 
@@ -212,12 +221,12 @@ describe('settings-service', () => {
     await vi.advanceTimersByTimeAsync(1000); // 1s more — still within debounce of second call
 
     // First call's settings should NOT have been saved
-    expect(mockStore.has('aerovane-settings-v1')).toBe(false);
+    expect(mockStore.has('aerovane-settings-v2')).toBe(false);
 
     // Advance to complete the second debounce
     await vi.advanceTimersByTimeAsync(1000);
 
-    const stored = mockStore.get('aerovane-settings-v1') as AeroVaneSettings;
+    const stored = mockStore.get('aerovane-settings-v2') as AeroVaneSettings;
     expect(stored).toEqual(settings2);
   });
 
@@ -227,7 +236,7 @@ describe('settings-service', () => {
     saveSettingsDebounced(settings);
     await flushSettings();
 
-    expect(mockStore.get('aerovane-settings-v1')).toEqual(settings);
+    expect(mockStore.get('aerovane-settings-v2')).toEqual(settings);
   });
 
   it('immediate save cancels stale debounced settings', async () => {
@@ -238,7 +247,7 @@ describe('settings-service', () => {
     await saveSettings(latestSettings);
     await flushSettings();
 
-    expect(mockStore.get('aerovane-settings-v1')).toEqual(latestSettings);
+    expect(mockStore.get('aerovane-settings-v2')).toEqual(latestSettings);
   });
 
   it('round-trips the satellite map layer setting', async () => {
@@ -246,7 +255,12 @@ describe('settings-service', () => {
     expect((await loadSettings()).mapLayer).toBe('satellite');
   });
 
-  it.each([['street', 'map'], ['road', 'map'], ['dark', 'map'], ['hybrid', 'satellite'], ['offline', 'map'], ['satellite', 'satellite']])(
+  it('round-trips the terrain map layer setting', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, mapLayer: 'terrain' });
+    expect((await loadSettings()).mapLayer).toBe('terrain');
+  });
+
+  it.each([['street', 'map'], ['road', 'map'], ['dark', 'map'], ['hybrid', 'satellite'], ['offline', 'map'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
     'migrates the old %s map layer to %s', async (old, expected) => {
       mockStore.set('aerovane-settings-v1', { ...DEFAULT_SETTINGS, mapLayer: old });
       expect((await loadSettings()).mapLayer).toBe(expected);

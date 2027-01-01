@@ -1,10 +1,10 @@
-import { Show, For, createSignal } from 'solid-js';
+import { lazy, Show, For, Suspense } from 'solid-js';
 import { appState, setAppState } from '../store';
 import { useLogViewerService, useSerialSessionController, useConnectionManager, isSerialSupported, isWebSerialSupported } from '../services';
 import { STATUS_COLORS, type TimeWindow } from '../models';
-import SettingsModal from './SettingsModal';
 import InstallPrompt from './InstallPrompt';
 
+const SettingsModal = lazy(() => import('./SettingsModal'));
 
 const TIME_WINDOW_OPTIONS: TimeWindow[] = [5, 10, 30, 60, 120, 300];
 
@@ -17,20 +17,18 @@ export default function Toolbar(props: ToolbarProps) {
   const logViewerService = useLogViewerService();
   const connectionManager = useConnectionManager();
 
-  const WS_URL_KEY = 'aerovane.websocketUrl';
-  const [wsUrl, setWsUrl] = createSignal(localStorage.getItem(WS_URL_KEY) || localStorage.getItem('skyforge.websocketUrl') || 'ws://127.0.0.1:9988');
-  const [wsActive, setWsActive] = createSignal(false);
+  const wsActive = () => appState.websocketAutoReconnect;
 
   function handleConnectWebSocket() {
     if (!appState.isReady) return;
     if (wsActive()) {
       connectionManager.disconnect();
-      setWsActive(false);
+      setAppState('websocketAutoReconnect', false);
       return;
     }
-    localStorage.setItem(WS_URL_KEY, wsUrl());
-    connectionManager.connect({ type: 'websocket', url: wsUrl() });
-    setWsActive(true);
+    if (!appState.websocketUrl.trim()) return;
+    setAppState('websocketAutoReconnect', true);
+    connectionManager.connect({ type: 'websocket', url: appState.websocketUrl.trim() });
   }
 
   async function handleConnectSerial() {
@@ -71,7 +69,7 @@ export default function Toolbar(props: ToolbarProps) {
 
   return (
     <header
-      class="aerovane-toolbar aerovane-toolbar flex items-center justify-between px-4 h-12 border-b"
+      class="aerovane-toolbar flex items-center justify-between px-4 h-12 border-b"
       style={{
         'background-color': 'var(--bg-panel)',
         'border-color': 'var(--border-subtle)',
@@ -150,8 +148,8 @@ export default function Toolbar(props: ToolbarProps) {
         {/* WebSocket connection (network MAVLink bridge, e.g. mavlink-server wsserver://) */}
         <input
           type="text"
-          value={wsUrl()}
-          onInput={(e) => setWsUrl(e.currentTarget.value)}
+          value={appState.websocketUrl}
+          onInput={(e) => setAppState('websocketUrl', e.currentTarget.value)}
           disabled={wsActive()}
           placeholder="ws://localhost:9988"
           class="px-2 py-1 rounded text-xs"
@@ -255,7 +253,7 @@ export default function Toolbar(props: ToolbarProps) {
       </div>
 
       <Show when={appState.isSettingsOpen}>
-        <SettingsModal onClose={() => setAppState('isSettingsOpen', false)} />
+        <Suspense><SettingsModal onClose={() => setAppState('isSettingsOpen', false)} /></Suspense>
       </Show>
     </header>
   );

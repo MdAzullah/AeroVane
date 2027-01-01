@@ -533,8 +533,6 @@ class logfile {
         let validCount = 0;
         let latmin = 90.0, latmax = -90.0;
         let lonmin = 180.0, lonmax = -180.0;
-        let altmin = 99999.0, altmax = -99999.0;
-        let velmax = 0.0;
 
         for (let i = 0; i < dataindexlist.length; i++) {
             const msgoffset = dataindexlist[i];
@@ -565,15 +563,12 @@ class logfile {
                 const alt = altrf(dv, msgoffset + altoffset + coordinateShift);
                 if (Number.isFinite(alt) && Math.abs(alt) < 100000) {
                     ds.alt.push(alt);
-                    altmin = Math.min(altmin, alt);
-                    altmax = Math.max(altmax, alt);
                 } else ds.alt.push(0);
             }
 
             if (velrf && veloffset != null && msgoffset + veloffset + coordinateShift < dv.byteLength) {
                 const vel = velrf(dv, msgoffset + veloffset + coordinateShift);
                 ds.vel.push(vel);
-                velmax = Math.max(velmax, vel);
             }
 
             if (timerf && timeoffset != null && msgoffset + timeoffset < dv.byteLength) {
@@ -589,9 +584,6 @@ class logfile {
         ds.latmax = latmax;
         ds.lonmin = lonmin;
         ds.lonmax = lonmax;
-        ds.altmin = altmin;
-        ds.altmax = altmax;
-        ds.velmax = velmax;
         ds.cenlat = latcen / validCount;
         ds.cenlon = loncen / validCount;
         return ds;
@@ -689,6 +681,6 @@ class textlogfile {
             time: rows.map(row => this.boot_time_ms_since_epoch > 0 ? new Date(this.boot_time_ms_since_epoch + row.timestampMs) : row.timestampMs / 1000),
             vel: rows.map(row => Number(row.values.Spd) || 0), status: rows.map(row => Number(row.values.Status) || 0) };
         ds.cenlat = ds.lat.reduce((a, b) => a + b, 0) / ds.lat.length; ds.cenlon = ds.lon.reduce((a, b) => a + b, 0) / ds.lon.length;
-        ds.altmin = Math.min(...ds.alt); ds.altmax = Math.max(...ds.alt); ds.velmax = Math.max(...ds.vel); return ds;
+        return ds;
     }
 }

@@ -38,6 +38,13 @@ async function getFirstSaved<T>(keys: string[]): Promise<T | undefined> {
   return undefined;
 }
 
+const QUICK_PRESETS = [
+  { icon: '✈️', label: 'Attitude', detail: 'Roll & Pitch', title: 'Attitude (Roll & Pitch)', message: 'ATTITUDE', fields: ['roll', 'pitch'] },
+  { icon: '⛰️', label: 'Altitude', detail: 'Alt & Climb Rate', title: 'Altitude & Climb', message: 'VFR_HUD', fields: ['alt', 'climb'] },
+  { icon: '🔋', label: 'Battery', detail: 'Voltage & Current', title: 'Battery & Power', message: 'SYS_STATUS', fields: ['voltage_battery', 'current_battery'] },
+  { icon: '📡', label: 'GPS Health', detail: 'Satellites & HDOP', title: 'GPS & Satellites', message: 'GPS_RAW_INT', fields: ['satellites_visible', 'eph'] },
+];
+
 let plotIdCounter = 0;
 function nextPlotId(): string {
   return `plot-${++plotIdCounter}`;
@@ -45,6 +52,10 @@ function nextPlotId(): string {
 
 function nextSignalId(): string {
   return `sig-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function createSignalConfig(messageType: string, fieldName: string, color: string): PlotSignalConfig {
+  return { id: nextSignalId(), messageType, fieldName, fieldKey: `${messageType}.${fieldName}`, color, visible: true };
 }
 
 export default function TelemetryView() {
@@ -90,9 +101,9 @@ export default function TelemetryView() {
   });
   onCleanup(unsubInteraction);
 
-  // Toolbar "+" button increments addPlotCounter -> trigger handleAddPlot.
+  // Toolbar "+" button increments addPlotCounter -> add a plot.
   createEffect(on(() => appState.addPlotCounter, (count) => {
-    if (count > 0) handleAddPlot();
+    if (count > 0) addPlot('New Plot');
   }));
 
   // Persist activeSubTab when user switches tabs (only after layout restore completes).
@@ -121,10 +132,28 @@ export default function TelemetryView() {
     return tab?.plots ?? [];
   }
 
+  function updateTabPlots(tabId: string, fn: (plots: PlotConfig[]) => PlotConfig[]) {
+    const tabIdx = appState.plotTabs.findIndex(t => t.id === tabId);
+    if (tabIdx !== -1) setAppState('plotTabs', tabIdx, 'plots', prev => fn(prev));
+  }
+
   function updatePlots(fn: (plots: PlotConfig[]) => PlotConfig[]) {
-    const tabIdx = appState.plotTabs.findIndex(t => t.id === appState.activeSubTab);
-    if (tabIdx === -1) return;
-    setAppState('plotTabs', tabIdx, 'plots', prev => fn(prev));
+    updateTabPlots(appState.activeSubTab, fn);
+  }
+
+  /** Add a plot to the current tab, select it and save the layout. */
+  function addPlot(title: string, signals: PlotSignalConfig[] = []) {
+    const plot: PlotConfig = {
+      id: nextPlotId(),
+      title,
+      signals,
+      scalingMode: 'auto',
+      timeWindow: appState.timeWindow,
+      gridPos: { x: 0, y: 0, w: 6, h: 4 },
+    };
+    updatePlots(plots => [...plots, plot]);
+    setSelectedPlotId(plot.id);
+    scheduleLayoutSave();
   }
 
   function persistLayout(): void {
@@ -215,7 +244,6 @@ export default function TelemetryView() {
 
   function handleFieldSelected(messageName: string, fieldName: string) {
     let plotId = selectedPlotId();
-    const fieldKey = `${messageName}.${fieldName}`;
     const plots = currentPlots();
 
     if (!plotId && plots.length > 0) {
@@ -224,34 +252,15 @@ export default function TelemetryView() {
     }
 
     if (!plotId) {
-      const newPlot: PlotConfig = {
-        id: nextPlotId(),
-        title: messageName,
-        signals: [{
-          id: nextSignalId(),
-          messageType: messageName,
-          fieldName,
-          fieldKey,
-          color: pickNextColor([]),
-          visible: true,
-        }],
-        scalingMode: 'auto',
-        timeWindow: appState.timeWindow,
-        gridPos: { x: 0, y: 0, w: 6, h: 4 },
-      };
-      updatePlots(p => [...p, newPlot]);
-      setSelectedPlotId(newPlot.id);
-      scheduleLayoutSave();
+      addPlot(messageName, [createSignalConfig(messageName, fieldName, pickNextColor([]))]);
       return;
     }
 
-    handleToggleSignal(plotId, fieldKey);
+    handleToggleSignal(plotId, `${messageName}.${fieldName}`);
   }
 
   function handleClosePlot(plotId: string, tabId: string) {
-    const tabIdx = appState.plotTabs.findIndex(t => t.id === tabId);
-    if (tabIdx === -1) return;
-    setAppState('plotTabs', tabIdx, 'plots', prev => prev.filter(p => p.id !== plotId));
+    updateTabPlots(tabId, plots => plots.filter(p => p.id !== plotId));
     scheduleLayoutSave();
   }
 
@@ -289,17 +298,7 @@ export default function TelemetryView() {
     } else {
       // Add signal
       const dotIdx = fieldKey.indexOf('.');
-      const messageType = fieldKey.substring(0, dotIdx);
-      const fieldName = fieldKey.substring(dotIdx + 1);
-      const newSignal: PlotSignalConfig = {
-        id: nextSignalId(),
-        messageType,
-        fieldName,
-        fieldKey,
-        color: pickNextColor([...plot.signals]),
-        visible: true,
-      };
-
+      const newSignal = createSignalConfig(fieldKey.slice(0, dotIdx), fieldKey.slice(dotIdx + 1), pickNextColor([...plot.signals]));
       setAppState('plotTabs', tabIdx, 'plots', plotIdx, 'signals',
         sigs => [...sigs, newSignal]);
     }
@@ -316,42 +315,6 @@ export default function TelemetryView() {
     const plotIdx = appState.plotTabs[tabIdx].plots.findIndex(p => p.id === plotId);
     if (plotIdx === -1) return;
     setAppState('plotTabs', tabIdx, 'plots', plotIdx, 'signals', []);
-    scheduleLayoutSave();
-  }
-
-  function handleAddPlot() {
-    const plot: PlotConfig = {
-      id: nextPlotId(),
-      title: 'New Plot',
-      signals: [],
-      scalingMode: 'auto',
-      timeWindow: appState.timeWindow,
-      gridPos: { x: 0, y: 0, w: 6, h: 4 },
-    };
-    updatePlots(plots => [...plots, plot]);
-    setSelectedPlotId(plot.id);
-    scheduleLayoutSave();
-  }
-
-  function handleAddPresetPlot(title: string, signalDefs: Array<{ msg: string; field: string }>) {
-    const signals: PlotSignalConfig[] = signalDefs.map((def, idx) => ({
-      id: nextSignalId(),
-      messageType: def.msg,
-      fieldName: def.field,
-      fieldKey: `${def.msg}.${def.field}`,
-      color: SIGNAL_COLORS[idx % SIGNAL_COLORS.length],
-      visible: true,
-    }));
-    const plot: PlotConfig = {
-      id: nextPlotId(),
-      title,
-      signals,
-      scalingMode: 'auto',
-      timeWindow: appState.timeWindow,
-      gridPos: { x: 0, y: 0, w: 6, h: 4 },
-    };
-    updatePlots(plots => [...plots, plot]);
-    setSelectedPlotId(plot.id);
     scheduleLayoutSave();
   }
 
@@ -504,7 +467,7 @@ export default function TelemetryView() {
                     <Show
                       when={tabPlots().length > 0}
                       fallback={
-                        <div class="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
+                        <div class="flex min-h-full flex-col items-center justify-center px-6 py-10 max-[700px]:p-3 text-center">
                           <div
                             class="max-w-md p-6 rounded-xl border shadow-lg"
                             style={{
@@ -532,7 +495,7 @@ export default function TelemetryView() {
                                 'background-color': 'var(--accent)',
                                 color: '#ffffff',
                               }}
-                              onClick={() => handleAddPlot()}
+                              onClick={() => addPlot('New Plot')}
                             >
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <line x1="12" y1="5" x2="12" y2="19" />
@@ -546,53 +509,16 @@ export default function TelemetryView() {
                             </div>
 
                             <div class="grid grid-cols-2 gap-2 text-left">
-                              <button
-                                class="p-2 rounded text-xs border interactive-hover flex flex-col"
-                                style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
-                                onClick={() => handleAddPresetPlot('Attitude (Roll & Pitch)', [
-                                  { msg: 'ATTITUDE', field: 'roll' },
-                                  { msg: 'ATTITUDE', field: 'pitch' },
-                                ])}
-                              >
-                                <span class="font-medium" style={{ color: 'var(--text-primary)' }}>✈️ Attitude</span>
-                                <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>Roll & Pitch</span>
-                              </button>
-
-                              <button
-                                class="p-2 rounded text-xs border interactive-hover flex flex-col"
-                                style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
-                                onClick={() => handleAddPresetPlot('Altitude & Climb', [
-                                  { msg: 'VFR_HUD', field: 'alt' },
-                                  { msg: 'VFR_HUD', field: 'climb' },
-                                ])}
-                              >
-                                <span class="font-medium" style={{ color: 'var(--text-primary)' }}>⛰️ Altitude</span>
-                                <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>Alt & Climb Rate</span>
-                              </button>
-
-                              <button
-                                class="p-2 rounded text-xs border interactive-hover flex flex-col"
-                                style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
-                                onClick={() => handleAddPresetPlot('Battery & Power', [
-                                  { msg: 'SYS_STATUS', field: 'voltage_battery' },
-                                  { msg: 'SYS_STATUS', field: 'current_battery' },
-                                ])}
-                              >
-                                <span class="font-medium" style={{ color: 'var(--text-primary)' }}>🔋 Battery</span>
-                                <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>Voltage & Current</span>
-                              </button>
-
-                              <button
-                                class="p-2 rounded text-xs border interactive-hover flex flex-col"
-                                style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
-                                onClick={() => handleAddPresetPlot('GPS & Satellites', [
-                                  { msg: 'GPS_RAW_INT', field: 'satellites_visible' },
-                                  { msg: 'GPS_RAW_INT', field: 'eph' },
-                                ])}
-                              >
-                                <span class="font-medium" style={{ color: 'var(--text-primary)' }}>📡 GPS Health</span>
-                                <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>Satellites & HDOP</span>
-                              </button>
+                              {QUICK_PRESETS.map(preset => (
+                                <button
+                                  class="p-2 rounded text-xs border interactive-hover flex flex-col"
+                                  style={{ 'border-color': 'var(--border-subtle)', 'background-color': 'var(--bg-panel-2)' }}
+                                  onClick={() => addPlot(preset.title, preset.fields.map((field, i) => createSignalConfig(preset.message, field, SIGNAL_COLORS[i])))}
+                                >
+                                  <span class="font-medium" style={{ color: 'var(--text-primary)' }}>{preset.icon} {preset.label}</span>
+                                  <span class="text-[10px]" style={{ color: 'var(--text-secondary)' }}>{preset.detail}</span>
+                                </button>
+                              ))}
                             </div>
                           </div>
                         </div>

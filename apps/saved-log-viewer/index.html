@@ -135,6 +135,17 @@
                                     <select id="map-layer-select" aria-label="Map style" onchange="change_map_layer(this.value, this)">
                                         <option value="map">Map</option>
                                         <option value="satellite">Satellite</option>
+                                        <option value="terrain">Terrain</option>
+                                    </select>
+                                </label>
+                                <label class="map-layer-switcher">
+                                    <span>Colour by</span>
+                                    <select id="route-colour-select" aria-label="Flight path colour" onchange="change_route_colour(this.value, this)">
+                                        <option value="altitude">Altitude</option>
+                                        <option value="speed">Ground speed</option>
+                                        <option value="direction">Direction</option>
+                                        <option value="phase">Flight phase</option>
+                                        <option value="vertical-speed">Vertical speed</option>
                                     </select>
                                 </label>
                                 <label class="map-layer-switcher map-terrain-toggle" title="Hill shading: online everywhere, offline in areas downloaded with terrain">
@@ -142,7 +153,7 @@
                                     <span>Terrain</span>
                                 </label>
                                 <button class="fit-btn" onclick="open_region_picker(this)" title="Save an area of the map for offline use">Download area</button>
-                                <button class="fit-btn" onclick="fit_flight_path()" title="Center map on flight path">Fit path</button>
+                                <button class="fit-btn" onclick="fit_flight_path()" title="Zoom to the area the drone covered">Fit path</button>
                                 <button class="fit-btn" onclick="reset_map_orientation()" title="Reset map bearing and pitch">North up</button>
                                 <button id="map-fullscreen-btn" class="fullscreen-toggle-btn" onclick="toggle_map_fullscreen()" title="Toggle full screen map">Fullscreen</button>
                             </div>
@@ -162,8 +173,8 @@
     </div>
 
     <!-- Scripts -->
+    <script type="module" src="sw-register.js"></script>
     <script type="text/javascript" src="map-runtime.js"></script>
-    <script type="text/javascript" src="plotly-2.14.0.min.js"></script>
     <script type="text/javascript" src="dataflash.js"></script>
     <script type="text/javascript" src="ai-analysis.js"></script>
     <script type="text/javascript" src="ai-ui.js"></script>

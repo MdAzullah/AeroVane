@@ -75,19 +75,38 @@ async function handleMapsApi(request, response, pathname) {
     return sendJson(response, 415, { error: 'JSON required' });
   }
   const regions = await import('./maps/regions.mjs');
+  const smart = await import('./maps/smart-offline.mjs');
   try {
+    if (request.method === 'POST' && pathname === '/api/maps/smart/config') {
+      return sendJson(response, 200, await smart.configureSmartOffline(await readJson(request)));
+    }
+    if (request.method === 'POST' && pathname === '/api/maps/smart/usage') {
+      const body = await readJson(request);
+      return sendJson(response, 200, await smart.recordUsage(body));
+    }
+    if (request.method === 'POST' && pathname === '/api/maps/smart/tick') {
+      await smart.queueUsageDownloads();
+      return sendJson(response, 200, await smart.getSmartState());
+    }
+    if (request.method === 'POST' && pathname === '/api/maps/smart/updates') {
+      const body = await readJson(request);
+      return sendJson(response, 200, await smart.checkSmartUpdates({ force: body.force === true }));
+    }
+    if (request.method === 'GET' && pathname === '/api/maps/smart/status') {
+      return sendJson(response, 200, await smart.getSmartState());
+    }
     if (request.method === 'POST' && pathname === '/api/maps/estimate') {
       const { bbox, maxzoom } = await readJson(request);
       regions.validateBbox(bbox);
       return sendJson(response, 200, await regions.estimateRegion({ bbox, maxzoom }));
     }
     if (request.method === 'POST' && pathname === '/api/maps/regions') {
-      const { name, bbox, maxzoom, includeTerrain } = await readJson(request);
+      const { name, bbox, maxzoom, includeTerrain, includeSatellite } = await readJson(request);
       regions.validateBbox(bbox);
       const id = Math.random().toString(36).slice(2, 10);
       const job = { id, state: 'running', fetched: 0, total: 0 };
       jobs.set(id, job);
-      regions.downloadRegion({ name, bbox, maxzoom, includeTerrain: includeTerrain === true, onProgress: ({ fetched, total }) => Object.assign(job, { fetched, total }) })
+      regions.downloadRegion({ name, bbox, maxzoom, includeTerrain: includeTerrain === true, includeSatellite: includeSatellite === true, onProgress: ({ fetched, total }) => Object.assign(job, { fetched, total }) })
         .then(region => Object.assign(job, { state: 'done', region }))
         .catch(error => Object.assign(job, { state: 'error', error: error.message }));
       return sendJson(response, 202, job);

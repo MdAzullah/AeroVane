@@ -3,7 +3,18 @@
 
 let activeAnalysisWorker = null;
 let lastProgressRender = { stage: '', progress: -1, at: 0 };
-let safetyBannerVisible = false;
+let plotlyLoading = null;
+
+/** Plotly is 3.6 MB of script, so it loads with the first log instead of blocking page start. */
+function load_plotly() {
+    return plotlyLoading ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'plotly-2.14.0.min.js';
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); plotlyLoading = null; reject(new Error('The graph library could not be loaded. Reload the page and try again.')); };
+        document.head.appendChild(script);
+    });
+}
 
 function cancel_log_analysis() {
     if (!activeAnalysisWorker) return;
@@ -69,10 +80,10 @@ function render_safety_banner(percent, done, skipped) {
     }
     if (done || skipped) {
         banner.remove();
-        safetyBannerVisible = false;
         return;
     }
-    safetyBannerVisible = true;
+    if (banner.dataset.percent === String(percent)) return;
+    banner.dataset.percent = percent;
     banner.innerHTML = `
         <div class="safety-banner-inner">
             <span class="safety-banner-icon">🔍</span>
@@ -96,8 +107,11 @@ function readfiles(files) {
     lastProgressRender = { stage: '', progress: -1, at: 0 };
     const startedAt = performance.now();
 
+    const plotly = load_plotly();
+    plotly.catch(() => {}); // reported below, once the file is read
     const reader = new FileReader();
-    reader.onload = function(event) {
+    reader.onload = async function() {
+        try { await plotly; } catch (error) { render_file_picker(error.message); return; }
         const worker = new Worker('analysis-worker.js?v=2');
         activeAnalysisWorker = worker;
         worker.onmessage = async function(workerEvent) {
@@ -123,6 +137,7 @@ function readfiles(files) {
                 try {
                     const lf = message.format === 'text' ? textlogfile.from_snapshot(message.buffer, message.snapshot) : logfile.from_snapshot(message.buffer, message.snapshot);
                     document.logfile = lf;
+                    savedLogAiResult = null; // the previous log's findings
                     const duration = ((performance.now() - startedAt) / 1000).toFixed(2);
                     const dropCard = document.querySelector('.drop-card');
                     if (dropCard) {
@@ -152,6 +167,7 @@ function readfiles(files) {
                     if (gpsds) {
                         draw_flight_map(gpsds);
                     } else {
+                        currentGpsData = null;
                         const mapCard = document.querySelector('.map-card');
                         if (mapCard) mapCard.style.display = "none";
                     }
@@ -212,7 +228,7 @@ function readfiles(files) {
             if (activeAnalysisWorker === worker) activeAnalysisWorker = null;
             render_file_picker('The background analyzer failed to start. Reload the page and try again.');
         };
-        worker.postMessage({ type: 'analyze', buffer: event.target.result, filename: file.name }, [event.target.result]);
+        worker.postMessage({ type: 'analyze', buffer: reader.result, filename: file.name }, [reader.result]);
     };
     reader.onerror = () => render_file_picker('The browser could not read that file.');
     reader.onprogress = event => {
@@ -416,15 +432,6 @@ document.addEventListener('keydown', function(e) {
             toggle_map_fullscreen();
         }
     }
-});
-
-// Window resize handler for Plotly and the flight map
-window.addEventListener('resize', function() {
-    const plot = document.getElementById('plot');
-    if (plot && window.Plotly) {
-        Plotly.Plots.resize(plot);
-    }
-    if (flightMap?.resize) flightMap.resize();
 });
 
 function handle_ondrop(event) {

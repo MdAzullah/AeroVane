@@ -2,7 +2,7 @@
 /**
  * npm run maps:setup [-- --force] [-- --build 20261029]
  *
- * Downloads the offline world map (Protomaps basemap, zoom 0-6, ~45 MB) into
+ * Downloads the offline world map (Protomaps basemap, zoom 0-7, ~191 MB) into
  * maps/world.pmtiles, the label fonts and icon sprites the offline style needs
  * into maps/assets/, and records the source build in maps/manifest.json.
  * Protomaps keeps daily builds for about two months, so the manifest's build is
@@ -18,7 +18,9 @@ export const BUILDS_URL = 'https://build-metadata.protomaps.dev/builds.json';
 export const BUILD_URL = build => `https://build.protomaps.com/${build}.pmtiles`;
 /** The bundled style (@protomaps/basemaps) targets this basemap schema major version. */
 export const SCHEMA_MAJOR = '4';
-const WORLD = { file: 'world.pmtiles', maxzoom: 6 };
+// z7 is the practical worldwide baseline: one extra detail level is visible
+// when users zoom into towns, while the archive remains small enough to ship.
+const WORLD = { file: 'world.pmtiles', maxzoom: 7 };
 /** Glyphs and sprites of @protomaps/basemaps (fonts: SIL OFL; sprites: MIT). */
 const ASSETS_URL = 'https://protomaps.github.io/basemaps-assets';
 export const FONT_STACKS = ['Noto Sans Regular', 'Noto Sans Medium', 'Noto Sans Italic', 'Noto Sans Devanagari Regular v1'];

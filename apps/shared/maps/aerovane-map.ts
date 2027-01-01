@@ -3,20 +3,25 @@
  *
  *            online                         offline
  *  map       OpenFreeMap "liberty"          Protomaps        (world + regions)
- *  satellite Esri World Imagery + labels    not available -> map
+ *  satellite Esri imagery + street names    NASA global atlas + regions
+ *  terrain   Map + elevation hill shading   NOAA global atlas + regions
+ *
+ * With internet the online maps are used: full street and house detail streams
+ * in for the part on screen, nothing to download first. The local maps take over
+ * when the connection drops.
  *
  * Both "map" styles use one Google-like palette (GOOGLE_COLORS), so the map
  * looks the same online and offline.
  *
  * Offline data lives in the local server's /maps/ folder (npm run maps:setup,
- * npm run maps:download): world.pmtiles (zoom 0-6) plus region archives (zoom
+ * npm run maps:download): world.pmtiles (zoom 0-7) plus region archives (zoom
  * 0-15). No service needs an API key.
  *
  * Several archives cannot feed one vector source, and MapLibre does not fall
  * back to a parent tile when a tile is missing, so the offline style stacks
  * two copies of the basemap layers: "world" (always present, overzoomed past 6)
  * and "detail" on top, served by the aerovane-regions:// protocol from
- * whichever region covers the tile. Inside a region its opaque earth/water
+ * whichever region covers the tile (one source per maximum zoom). Inside a region its opaque earth/water
  * layers hide the coarse world; elsewhere detail tiles are empty and the world
  * shows through.
  */
@@ -24,7 +29,9 @@ import { layers, namedFlavor, type Flavor } from '@protomaps/basemaps';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { PMTiles, Protocol } from 'pmtiles';
 
-export type MapChoice = 'map' | 'satellite';
+/** Map types of both viewers, in menu order (the Log Analyser repeats them in index.html and map-gl.js). */
+export const MAP_TYPES = { map: 'Map', satellite: 'Satellite', terrain: 'Terrain' } as const;
+export type MapChoice = keyof typeof MAP_TYPES;
 
 export interface OfflineRegion {
   id: string;
@@ -35,16 +42,44 @@ export interface OfflineRegion {
   maxzoom: number;
   /** Mapterhorn elevation for this region (optional), e.g. terrain/<id>.pmtiles. */
   terrainFile?: string;
+  /** Locally installed imagery. `image` is a georeferenced JPEG/PNG; `pmtiles` is a raster PMTiles archive. */
+  satellite?: {
+    file: string;
+    format: 'image' | 'pmtiles';
+    bytes: number;
+    /** Native spatial resolution, in metres per pixel. */
+    resolution: number;
+    /** Highest useful Web Mercator zoom at that resolution. */
+    maxzoom: number;
+    acquired: string;
+    source: string;
+    attribution: string;
+  };
 }
 
 export interface OfflineManifest {
   build: string | null;
   basemapVersion: string | null;
   world: { file: string; maxzoom: number } | null;
+  worldSatellite?: GlobalAtlas | null;
+  worldTerrain?: GlobalAtlas | null;
   regions: OfflineRegion[];
 }
 
+export interface GlobalAtlas {
+  file: string;
+  maxzoom: number;
+  bytes: number;
+  version: string;
+  acquired: string;
+  source: string;
+  attribution: string;
+  format: 'pmtiles';
+}
+
 export const ONLINE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+/** Same style; the fragment tells the aerovane-safe protocol to put imagery under its labels. */
+const ONLINE_SATELLITE = `${ONLINE_STYLE}#satellite`;
 
 /** Google-like colours, shared by the online and offline map. */
 export const GOOGLE_COLORS = {
@@ -56,12 +91,12 @@ export const GOOGLE_COLORS = {
   roadLabel: '#5f6368', placeLabel: '#202124', waterLabel: '#3b78b5', halo: '#ffffff',
 } as const;
 const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const ESRI_LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const TERRAIN_ONLINE = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 export const ATTRIBUTION = {
   protomaps: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   terrain: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
   esri: 'Imagery © Esri — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
+  sentinel: 'Contains modified Copernicus Sentinel data',
 } as const;
 const REGION_PROTOCOL = 'aerovane-regions';
 /**
@@ -75,9 +110,22 @@ export const safeUrl = (url: string) => url.replace(/^https:\/\//, `${SAFE_PROTO
 const MAX_VIEW_ZOOM = 22;
 
 /** Reads /maps/manifest.json; null when no offline maps are installed. */
-export async function loadOfflineManifest(origin = location.origin): Promise<OfflineManifest | null> {
+export async function loadOfflineManifest(origin = location.origin, preferCached = true): Promise<OfflineManifest | null> {
   try {
-    const response = await fetch(`${origin}/maps/manifest.json`, { cache: 'no-cache' });
+    const url = `${origin}/maps/manifest.json`;
+    // The service worker caches this optional local manifest after its first
+    // successful read. Prefer that copy so reopening a map does not revalidate
+    // it or create duplicate manifest traffic.
+    const cached = preferCached && 'caches' in globalThis
+      ? await caches.match(url, { ignoreSearch: true }).catch(() => undefined)
+      : undefined;
+    // The manifest changes when maps:update or a regional install completes.
+    // Try the server first so an old service-worker copy cannot hide new atlases;
+    // retain the cached copy only as an offline fallback.
+    let response: Response | undefined;
+    try { response = await fetch(url, { cache: 'no-store' }); } catch { response = cached; }
+    if ((!response || !response.ok) && cached) response = cached;
+    if (!response) return null;
     if (!response.ok) return null;
     const manifest = await response.json() as OfflineManifest;
     return manifest.world ? { ...manifest, regions: manifest.regions ?? [] } : null;
@@ -97,6 +145,16 @@ export function regionsForTile(regions: readonly OfflineRegion[], z: number, x: 
   return regions
     .filter(region => z <= region.maxzoom && west < region.bbox[2] && east > region.bbox[0] && south < region.bbox[3] && north > region.bbox[1])
     .sort((a, b) => b.maxzoom - a.maxzoom);
+}
+
+/** Highest native offline zoom at a geographic point; never advertises detail that is not installed. */
+export function localZoomLimit(manifest: OfflineManifest | null | undefined, lon: number, lat: number): number {
+  if (!manifest?.world) return 22;
+  let limit = manifest.world.maxzoom;
+  for (const region of manifest.regions ?? []) {
+    if (lon >= region.bbox[0] && lon <= region.bbox[2] && lat >= region.bbox[1] && lat <= region.bbox[3]) limit = Math.max(limit, region.maxzoom);
+  }
+  return limit;
 }
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
@@ -137,6 +195,7 @@ export function cleanMapJson(json: unknown): unknown {
 interface MapLibreLike {
   addProtocol(name: string, handler: (params: { url: string }, abort: AbortController) => Promise<{ data: unknown }>): void;
   removeProtocol?(name: string): void;
+  setWorkerCount?(count: number): void;
 }
 
 let registered: { regions: OfflineRegion[]; archives: Map<string, PMTiles> } | undefined;
@@ -148,13 +207,15 @@ let registered: { regions: OfflineRegion[]; archives: Map<string, PMTiles> } | u
  */
 export function registerMapProtocols(maplibre: MapLibreLike, manifest: OfflineManifest | null, origin = location.origin): void {
   if (!registered) {
+    // MapLibre prepares tiles on one thread by default; more make new zoom levels appear sooner.
+    maplibre.setWorkerCount?.(Math.min(4, Math.max(1, Math.floor(navigator.hardwareConcurrency / 2))));
     const protocol = new Protocol();
     maplibre.addProtocol('pmtiles', protocol.tile);
     maplibre.addProtocol(REGION_PROTOCOL, async params => {
-      const match = /\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
+      const match = /(\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url);
       if (!match || !registered) return { data: new Uint8Array() };
-      const [z, x, y] = match.slice(1).map(Number);
-      for (const region of regionsForTile(registered.regions, z, x, y)) {
+      const [maxzoom, z, x, y] = match.slice(1).map(Number);
+      for (const region of regionsForTile(registered.regions.filter(item => item.maxzoom === maxzoom), z, x, y)) {
         let archive = registered.archives.get(region.file);
         if (!archive) {
           archive = new PMTiles(`${origin}/maps/${region.file}`);
@@ -169,11 +230,24 @@ export function registerMapProtocols(maplibre: MapLibreLike, manifest: OfflineMa
     maplibre.addProtocol(SAFE_PROTOCOL, async (params, abort) => {
       const response = await fetch(params.url.replace(`${SAFE_PROTOCOL}://`, 'https://'), { signal: abort.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
-      return { data: googleLook(cleanMapJson(await response.json()) as Parameters<typeof googleLook>[0]) };
+      const json = googleLook(cleanMapJson(await response.json()) as Parameters<typeof googleLook>[0]);
+      return { data: params.url === safeUrl(ONLINE_SATELLITE) ? hybridStyle(json as StyleSpecification, registered?.regions, origin) : json };
     });
     registered = { regions: [], archives: new Map() };
   }
   registered.regions = manifest?.regions ?? [];
+}
+
+/**
+ * Past its own zoom range the world map is stretched, not laid out again at every
+ * zoom level. That relayout was a third of the zooming time, mostly spent on a
+ * world map hidden under a downloaded area. Call once per map.
+ */
+export function speedUpZoom(map: { on(type: 'styledata', listener: () => void): unknown; getSource(id: string): unknown }): void {
+  map.on('styledata', () => {
+    const world = map.getSource('world') as { reparseOverscaled?: boolean } | undefined;
+    if (world) world.reparseOverscaled = false;
+  });
 }
 
 const C = GOOGLE_COLORS;
@@ -231,12 +305,14 @@ const ONLINE_RECOLOR: Array<[RegExp, Record<string, string>]> = [
 
 /**
  * Gives an OpenFreeMap style the GOOGLE_COLORS look. 3D buildings are dropped:
- * a flat map like Google's, and less work for the GPU.
+ * a flat map like Google's, and less work for the GPU. The flat buildings, which
+ * the style ends where the 3D ones start, then stay on at every closer zoom.
  */
-export function googleLook(style: { layers?: Array<{ id: string; type?: string; paint?: Record<string, unknown> }> }) {
+export function googleLook(style: { layers?: Array<{ id: string; type?: string; maxzoom?: number; paint?: Record<string, unknown> }> }) {
   if (!Array.isArray(style.layers)) return style;
   style.layers = style.layers.filter(layer => layer.id !== 'building-3d');
   for (const layer of style.layers) {
+    if (layer.id === 'building') delete layer.maxzoom;
     // Only properties of the layer's own type: a wrong one makes MapLibre reject the whole style.
     const prefix = layer.type === 'symbol' ? 'text-' : `${layer.type}-`;
     const valid = (patch: Record<string, string>) => Object.entries(patch).filter(([property]) => property.startsWith(prefix));
@@ -256,8 +332,10 @@ function protomapsLayers(source: string): LayerSpecification[] {
 
 /** The offline vector style: world archive, plus downloaded regions drawn on top. */
 export function offlineStyle(manifest: OfflineManifest, origin = location.origin): StyleSpecification {
-  const regions = manifest.regions ?? [];
-  const detailMax = Math.max(0, ...regions.map(region => region.maxzoom));
+  const worldMax = manifest.world!.maxzoom;
+  // One source per maximum zoom: a source stretches its last zoom level, so a zoom 13
+  // area sharing a source with a zoom 15 one would turn blank at zoom 14.
+  const detailZooms = [...new Set((manifest.regions ?? []).map(region => region.maxzoom))].filter(zoom => zoom > worldMax).sort((a, b) => a - b);
   const style: StyleSpecification = {
     version: 8,
     glyphs: `${origin}/maps/assets/fonts/{fontstack}/{range}.pbf`,
@@ -266,37 +344,96 @@ export function offlineStyle(manifest: OfflineManifest, origin = location.origin
       world: {
         type: 'vector',
         url: `pmtiles://${origin}/maps/${manifest.world!.file}`,
+        // The bundled overview archive ends at z6. Declaring that limit makes
+        // MapLibre overzoom its real tiles instead of requesting blank z15 data.
+        maxzoom: worldMax,
         attribution: ATTRIBUTION.protomaps,
       },
     },
     layers: protomapsLayers('world'),
   };
-  if (regions.length) {
-    style.sources.detail = {
+  for (const maxzoom of detailZooms) {
+    const id = `detail-${maxzoom}`;
+    style.sources[id] = {
       type: 'vector',
-      tiles: [`${REGION_PROTOCOL}://tiles/{z}/{x}/{y}`],
-      minzoom: (manifest.world?.maxzoom ?? 6) + 1,
-      maxzoom: detailMax,
+      tiles: [`${REGION_PROTOCOL}://tiles/${maxzoom}/{z}/{x}/{y}`],
+      minzoom: worldMax + 1,
+      maxzoom,
       attribution: ATTRIBUTION.protomaps,
     };
     // Detail starts above the world's own zoom range, so it never duplicates world tiles.
-    style.layers.push(...protomapsLayers('detail').filter(layer => layer.type !== 'background'));
+    style.layers.push(...protomapsLayers(id).filter(layer => layer.type !== 'background'));
   }
   return style;
 }
 
-export function satelliteStyle(): StyleSpecification {
+/** Imagery installed for single areas, one source and layer each. */
+function regionImagery(regions: readonly OfflineRegion[], origin: string) {
+  const sources: StyleSpecification['sources'] = {};
+  const layers: LayerSpecification[] = [];
+  for (const { id: regionId, bbox, satellite } of regions) {
+    if (!satellite) continue;
+    const id = `satellite-${regionId}`;
+    const url = `${origin}/maps/${satellite.file}`;
+    sources[id] = satellite.format === 'pmtiles'
+      ? { type: 'raster', url: `pmtiles://${url}`, tileSize: 256, bounds: bbox, attribution: satellite.attribution }
+      : { type: 'image', url, coordinates: [[bbox[0], bbox[3]], [bbox[2], bbox[3]], [bbox[2], bbox[1]], [bbox[0], bbox[1]]] };
+    layers.push({ id, type: 'raster', source: id });
+  }
+  return { sources, layers };
+}
+
+/** Online satellite: imagery under the street map's sharp vector labels. */
+export function hybridStyle(street: StyleSpecification, regions: readonly OfflineRegion[] = [], origin = location.origin): StyleSpecification {
+  // Your own imported drone imagery is sharper than the online imagery; Sentinel-2 (10 m) is not.
+  const own = regionImagery(regions.filter(region => (region.satellite?.resolution ?? Infinity) < 1), origin);
   return {
-    version: 8,
+    ...street,
     sources: {
-      imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 19, attribution: ATTRIBUTION.esri },
-      labels: { type: 'raster', tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 19 },
+      ...street.sources,
+      // Past zoom 18 many rural areas only have a "not yet available" picture; zoom 18 is stretched instead.
+      imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 18, attribution: ATTRIBUTION.esri },
+      ...own.sources,
     },
     layers: [
       { id: 'imagery', type: 'raster', source: 'imagery', maxzoom: MAX_VIEW_ZOOM },
-      { id: 'labels', type: 'raster', source: 'labels', maxzoom: MAX_VIEW_ZOOM },
+      ...own.layers,
+      ...street.layers.filter(layer => layer.type === 'symbol').map(imageryLabel),
     ],
   };
+}
+
+/** White labels with a dark edge, readable over imagery. Road shields keep their own colours. */
+function imageryLabel(layer: LayerSpecification): LayerSpecification {
+  if (layer.type !== 'symbol' || /shield/.test(layer.id)) return layer;
+  return { ...layer, paint: { ...layer.paint, 'text-color': '#ffffff', 'text-halo-color': 'rgba(0, 0, 0, 0.8)', 'text-halo-width': 1.5 } };
+}
+
+/** Installed imagery is drawn above local land/roads and below local place labels. */
+export function localSatelliteStyle(manifest: OfflineManifest, origin = location.origin): StyleSpecification {
+  const base = offlineStyle(manifest, origin);
+  const sources = { ...base.sources };
+  const imagery: LayerSpecification[] = [];
+  if (manifest.worldSatellite) {
+    sources.worldSatellite = {
+      type: 'raster',
+      url: `pmtiles://${origin}/maps/${manifest.worldSatellite.file}`,
+      tileSize: 256,
+      maxzoom: manifest.worldSatellite.maxzoom,
+      attribution: manifest.worldSatellite.attribution,
+    };
+    imagery.push({ id: 'world-satellite', type: 'raster', source: 'worldSatellite', maxzoom: MAX_VIEW_ZOOM } as LayerSpecification);
+  }
+  const regional = regionImagery(manifest.regions ?? [], origin);
+  Object.assign(sources, regional.sources);
+  imagery.push(...regional.layers);
+  // An image source cannot carry its own attribution, so the base map's shows it.
+  const credits = new Set((manifest.regions ?? []).flatMap(region => region.satellite?.format === 'image' ? [region.satellite.attribution] : []));
+  if (credits.size) sources.world = { ...sources.world, attribution: [ATTRIBUTION.protomaps, ...credits].join(' | ') } as typeof sources.world;
+  const labels = base.layers.filter(layer => layer.type === 'symbol').map(imageryLabel);
+  // Worldwide imagery hides the whole street map, so only its labels need preparing.
+  const ground = base.layers.filter(layer => manifest.worldSatellite ? layer.type === 'background' : layer.type !== 'symbol');
+  return { ...base, sources, layers: [...ground, ...imagery, ...labels] };
 }
 
 /** Fallback when no offline map is installed and the network is down. */
@@ -304,12 +441,10 @@ export function emptyStyle(): StyleSpecification {
   return { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': GOOGLE_COLORS.land } }] };
 }
 
-/**
- * The style for a choice and situation. Online "map" returns the OpenFreeMap
- * style URL (via aerovane-safe://); MapLibre fetches it (fonts, sprites and tiles included).
- */
+/** Online maps while the map service answers, the local maps otherwise. */
 export function styleFor(choice: MapChoice, { online, manifest, origin = location.origin }: { online: boolean; manifest: OfflineManifest | null; origin?: string }): StyleSpecification | string {
-  if (online) return choice === 'satellite' ? satelliteStyle() : safeUrl(ONLINE_STYLE);
+  if (online) return safeUrl(choice === 'satellite' ? ONLINE_SATELLITE : ONLINE_STYLE);
+  if (choice === 'satellite' && manifest && (manifest.worldSatellite || manifest.regions.some(region => region.satellite))) return localSatelliteStyle(manifest, origin);
   return manifest ? offlineStyle(manifest, origin) : emptyStyle();
 }
 
@@ -325,13 +460,23 @@ export function withTerrain(style: StyleSpecification, { online, manifest, dark,
     : { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#473b24', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#5a4a2f' };
   const sources: StyleSpecification['sources'] = {};
   const hillshade: LayerSpecification[] = [];
+  const relief = ['interpolate', ['linear'], ['elevation'], -500, '#496b83', 0, '#d8e2c3', 300, '#a7c98a', 1200, '#b48a61', 3000, '#f3eee2'] as unknown as LayerSpecification['paint'];
   const add = (id: string, source: StyleSpecification['sources'][string]) => {
     sources[id] = source;
+    // Height colours only tint the map: roads stay visible. Over imagery, shading alone.
+    if (!dark) hillshade.push({ id: `${id}-relief`, type: 'color-relief', source: id, maxzoom: MAX_VIEW_ZOOM, paint: { 'color-relief-color': relief, 'color-relief-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 14, 0.15] } } as LayerSpecification);
     hillshade.push({ id: `${id}-hillshade`, type: 'hillshade', source: id, maxzoom: MAX_VIEW_ZOOM, paint } as LayerSpecification);
   };
+  if (!online && manifest?.worldTerrain) {
+    add('world-terrain', {
+      type: 'raster-dem', url: `pmtiles://${origin}/maps/${manifest.worldTerrain.file}`, tileSize: 256,
+      encoding: 'terrarium', maxzoom: manifest.worldTerrain.maxzoom, attribution: manifest.worldTerrain.attribution,
+    });
+  }
   if (online) {
-    add('terrain', { type: 'raster-dem', tiles: [TERRAIN_ONLINE], tileSize: 512, encoding: 'terrarium', maxzoom: 14, attribution: ATTRIBUTION.terrain });
-  } else {
+    add('terrain', { type: 'raster-dem', tiles: [TERRAIN_ONLINE], tileSize: 512, encoding: 'terrarium', maxzoom: 12, attribution: ATTRIBUTION.terrain });
+  }
+  if (!online) {
     for (const region of manifest?.regions ?? []) {
       if (!region.terrainFile) continue;
       add(`terrain-${region.id}`, {
@@ -341,13 +486,11 @@ export function withTerrain(style: StyleSpecification, { online, manifest, dark,
     }
   }
   if (!hillshade.length) return style;
-  // Under the first label layer, so text and icons stay on top of the shading.
-  const firstSymbol = style.layers.findIndex(layer => layer.type === 'symbol');
-  const at = firstSymbol < 0 ? style.layers.length : firstSymbol;
+  // Above the ground of every source (a region's would hide the shading) and under all labels.
   return {
     ...style,
     sources: { ...style.sources, ...sources },
-    layers: [...style.layers.slice(0, at), ...hillshade, ...style.layers.slice(at)],
+    layers: [...style.layers.filter(layer => layer.type !== 'symbol'), ...hillshade, ...style.layers.filter(layer => layer.type === 'symbol')],
   };
 }
 
@@ -358,14 +501,15 @@ export async function removeRetiredMapCaches(): Promise<void> {
   await Promise.all(RETIRED_CACHES.map(name => caches.delete(name).catch(() => false)));
 }
 
-/** Old saved choices ('road', 'dark', 'street', 'hybrid', ...) mapped to today's. */
+/** Old saved choices ('road', 'dark', 'light', 'hybrid', ...) mapped to today's. */
 export function migrateMapChoice(value: unknown): MapChoice {
-  return value === 'satellite' || value === 'hybrid' ? 'satellite' : 'map';
+  if (value === 'hybrid') return 'satellite';
+  return typeof value === 'string' && Object.hasOwn(MAP_TYPES, value) ? value as MapChoice : 'map';
 }
 
-/** Whether a choice can be shown right now (satellite needs the internet). */
-export function isChoiceAvailable(choice: MapChoice, online: boolean): boolean {
-  return choice !== 'satellite' || online;
+/** Whether a choice can be shown right now (Satellite needs local imagery or the internet). */
+export function isChoiceAvailable(choice: MapChoice, online: boolean, manifest?: OfflineManifest | null): boolean {
+  return choice !== 'satellite' || online || Boolean(manifest?.worldSatellite || manifest?.regions.some(region => region.satellite));
 }
 
 /**
@@ -410,4 +554,24 @@ export function watchConnectivity(onChange: (online: boolean) => void, { probeUr
       removeEventListener('offline', recheck);
     },
   };
+}
+
+/** Best-effort local usage reporting; the map remains fully usable if the API is absent. */
+export function reportSmartMapUsage(bbox: [number, number, number, number], log = false): void {
+  if (typeof fetch !== 'function') return;
+  void fetch('/api/maps/smart/usage', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bbox, log }),
+  }).catch(() => undefined);
+}
+
+/** Sends the user's consent/preferences to the local server and starts one queue tick. */
+export function syncSmartOffline(config: {
+  consent: boolean; enabled: boolean; updates: boolean; wifiOnly: boolean;
+  styles: { map: boolean; satellite: boolean; terrain: boolean };
+  storageLimitBytes: number; maxConcurrent: number; cleanup: boolean;
+}): void {
+  if (typeof fetch !== 'function') return;
+  void fetch('/api/maps/smart/config', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config),
+  }).then(() => fetch('/api/maps/smart/tick', { method: 'POST' })).catch(() => undefined);
 }

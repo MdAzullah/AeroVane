@@ -6,8 +6,9 @@ import type {
   UnitProfile,
   LogViewerState,
   MapLayerType,
+  AeroVaneSettings,
 } from '../services';
-import { DEFAULT_BAUD_RATE, DEFAULT_SETTINGS } from '../services';
+import { DEFAULT_SETTINGS } from '../services';
 import type { PlotTab, TimeWindow } from '../models';
 import { DEFAULT_TIME_WINDOW } from '../models';
 import type { FaultEvent, FaultRecord, FaultSeverity } from '../analysis';
@@ -41,6 +42,16 @@ export interface AppState {
   mapCenterLat: number;
   mapCenterLon: number;
   mapAutoCenter: boolean;
+  smartOfflineConsent: boolean;
+  smartOfflineDownloads: boolean;
+  smartOfflineUpdates: boolean;
+  smartOfflineWifiOnly: boolean;
+  smartOfflineMap: boolean;
+  smartOfflineSatellite: boolean;
+  smartOfflineTerrain: boolean;
+  smartOfflineStorageGb: number;
+  smartOfflineMaxConcurrent: number;
+  smartOfflineCleanup: boolean;
   sidebarCollapsed: boolean;
   sidebarWidth: number;
   isLogPaneCollapsed: boolean;
@@ -60,6 +71,8 @@ export interface AppState {
   lastPortProductId: number | null;
   lastPortSerialNumber: string | null;
   lastSuccessfulBaudRate: BaudRate | null;
+  websocketUrl: string;
+  websocketAutoReconnect: boolean;
   connectedBaudRate: BaudRate | null;
   throughputBytesPerSec: number;
   updateAvailable: boolean;
@@ -75,34 +88,34 @@ export interface AppState {
   faultNavigationRequest: number;
 }
 
+/** Settings mirrored in the store: loaded at startup and saved whenever one changes. */
+const PERSISTED_KEYS = [
+  'activeTab', 'theme', 'debugConsoleEnabled', 'uiScale', 'unitProfile', 'baudRate', 'bufferCapacity', 'mapShowPath',
+  'mapTerrain', 'mapTrailLength', 'mapLayer', 'mapZoom', 'mapCenterLat', 'mapCenterLon', 'mapAutoCenter',
+  'smartOfflineConsent', 'smartOfflineDownloads', 'smartOfflineUpdates', 'smartOfflineWifiOnly', 'smartOfflineMap',
+  'smartOfflineSatellite', 'smartOfflineTerrain', 'smartOfflineStorageGb', 'smartOfflineMaxConcurrent',
+  'smartOfflineCleanup', 'sidebarCollapsed', 'sidebarWidth', 'autoConnect', 'autoDetectBaud', 'lastPortVendorId',
+  'lastPortProductId', 'lastPortSerialNumber', 'lastSuccessfulBaudRate', 'websocketUrl', 'websocketAutoReconnect',
+] as const satisfies readonly (keyof AppState & keyof AeroVaneSettings)[];
+
+type PersistedSettings = Pick<AeroVaneSettings, (typeof PERSISTED_KEYS)[number]>;
+
+function pickPersisted(source: PersistedSettings): PersistedSettings {
+  return Object.fromEntries(PERSISTED_KEYS.map(key => [key, source[key] ?? DEFAULT_SETTINGS[key]])) as PersistedSettings;
+}
+
 export function createInitialAppState(): AppState {
   return {
+    ...pickPersisted(DEFAULT_SETTINGS),
     connectionStatus: 'disconnected',
-    activeTab: DEFAULT_SETTINGS.activeTab,
-    theme: DEFAULT_SETTINGS.theme,
-    debugConsoleEnabled: DEFAULT_SETTINGS.debugConsoleEnabled,
-    uiScale: DEFAULT_SETTINGS.uiScale,
-    unitProfile: DEFAULT_SETTINGS.unitProfile,
     activeSubTab: 'default',
     plotTabs: [{ id: 'default', name: 'Tab 1', plots: [] }],
     isPaused: false,
     isReady: false,
-    baudRate: DEFAULT_BAUD_RATE,
-    bufferCapacity: DEFAULT_SETTINGS.bufferCapacity,
     isSettingsOpen: false,
     isHelpOpen: false,
     timeWindow: DEFAULT_TIME_WINDOW,
     addPlotCounter: 0,
-    mapShowPath: DEFAULT_SETTINGS.mapShowPath,
-    mapTerrain: DEFAULT_SETTINGS.mapTerrain,
-    mapTrailLength: DEFAULT_SETTINGS.mapTrailLength,
-    mapLayer: DEFAULT_SETTINGS.mapLayer,
-    mapZoom: DEFAULT_SETTINGS.mapZoom,
-    mapCenterLat: DEFAULT_SETTINGS.mapCenterLat,
-    mapCenterLon: DEFAULT_SETTINGS.mapCenterLon,
-    mapAutoCenter: DEFAULT_SETTINGS.mapAutoCenter,
-    sidebarCollapsed: DEFAULT_SETTINGS.sidebarCollapsed,
-    sidebarWidth: DEFAULT_SETTINGS.sidebarWidth,
     isLogPaneCollapsed: true,
     offlineReady: false,
     offlineStatus: 'checking',
@@ -117,14 +130,8 @@ export function createInitialAppState(): AppState {
     dialectName: '',
     connectionSourceType: null,
     pendingConnectionSourceType: null,
-    autoConnect: DEFAULT_SETTINGS.autoConnect,
-    autoDetectBaud: DEFAULT_SETTINGS.autoDetectBaud,
     probeStatus: null,
     webusbAvailability: 'unknown',
-    lastPortVendorId: DEFAULT_SETTINGS.lastPortVendorId,
-    lastPortProductId: DEFAULT_SETTINGS.lastPortProductId,
-    lastPortSerialNumber: DEFAULT_SETTINGS.lastPortSerialNumber,
-    lastSuccessfulBaudRate: DEFAULT_SETTINGS.lastSuccessfulBaudRate,
     connectedBaudRate: null,
     throughputBytesPerSec: 0,
     updateAvailable: false,
@@ -229,6 +236,16 @@ export function selectFaultHealthScore(): number {
   return Math.max(0, 100 - allFaults.reduce((total, fault) => total + penalties[fault.severity], 0));
 }
 
+/** A lack of faults is only a normal result after telemetry or a log was analyzed. */
+export function selectSafetyStatus(): FaultSeverity | 'normal' | 'unknown' {
+  if (appState.logViewerState.isActive) {
+    if (appState.faultAnalysisStatus !== 'complete') return 'unknown';
+  } else if (appState.connectionStatus !== 'connected') {
+    return 'unknown';
+  }
+  return selectHighestFaultSeverity();
+}
+
 export function buildFaultAnalysisExport(): object {
   return {
     schemaVersion: 1,
@@ -266,70 +283,12 @@ export function selectHighestFaultSeverity(): FaultSeverity | 'normal' {
 
 export const [appState, setAppState] = createStore<AppState>(createInitialAppState());
 
-type PersistedSettingsState = Pick<
-  AppState,
-  'activeTab' | 'theme' | 'uiScale' | 'unitProfile' | 'baudRate' | 'bufferCapacity' | 'mapShowPath' | 'mapTerrain' |
-  'debugConsoleEnabled' |
-  'mapTrailLength' | 'mapLayer' | 'mapZoom' | 'mapCenterLat' | 'mapCenterLon' | 'mapAutoCenter' | 'sidebarCollapsed' |
-  'sidebarWidth' | 'autoConnect' | 'autoDetectBaud' | 'lastSuccessfulBaudRate'
-  | 'lastPortVendorId' | 'lastPortProductId' | 'lastPortSerialNumber'
->;
-
-export function applySettingsToAppState(settings: PersistedSettingsState): void {
-  batch(() => {
-    setAppState('activeTab', settings.activeTab);
-    setAppState('theme', settings.theme);
-    setAppState('debugConsoleEnabled', settings.debugConsoleEnabled);
-    setAppState('uiScale', settings.uiScale);
-    setAppState('unitProfile', settings.unitProfile);
-    setAppState('baudRate', settings.baudRate);
-    setAppState('bufferCapacity', settings.bufferCapacity);
-    setAppState('mapShowPath', settings.mapShowPath);
-    setAppState('mapTerrain', settings.mapTerrain);
-    setAppState('mapTrailLength', settings.mapTrailLength);
-    setAppState('mapLayer', settings.mapLayer);
-    setAppState('mapZoom', settings.mapZoom);
-    setAppState('mapCenterLat', settings.mapCenterLat);
-    setAppState('mapCenterLon', settings.mapCenterLon);
-    setAppState('mapAutoCenter', settings.mapAutoCenter);
-    setAppState('sidebarCollapsed', settings.sidebarCollapsed);
-    setAppState('sidebarWidth', settings.sidebarWidth);
-    setAppState('autoConnect', settings.autoConnect);
-    setAppState('autoDetectBaud', settings.autoDetectBaud);
-    setAppState('lastPortVendorId', settings.lastPortVendorId);
-    setAppState('lastPortProductId', settings.lastPortProductId);
-    setAppState('lastPortSerialNumber', settings.lastPortSerialNumber);
-    setAppState('lastSuccessfulBaudRate', settings.lastSuccessfulBaudRate);
-  });
+export function applySettingsToAppState(settings: PersistedSettings): void {
+  setAppState(pickPersisted(settings));
 }
 
-export function mergeAppStateIntoSettings(settings: typeof DEFAULT_SETTINGS): typeof DEFAULT_SETTINGS {
-  return {
-    ...settings,
-    activeTab: appState.activeTab,
-    theme: appState.theme,
-    debugConsoleEnabled: appState.debugConsoleEnabled,
-    uiScale: appState.uiScale,
-    unitProfile: appState.unitProfile,
-    baudRate: appState.baudRate,
-    bufferCapacity: appState.bufferCapacity,
-    mapShowPath: appState.mapShowPath,
-    mapTerrain: appState.mapTerrain,
-    mapTrailLength: appState.mapTrailLength,
-    mapLayer: appState.mapLayer,
-    mapZoom: appState.mapZoom,
-    mapCenterLat: appState.mapCenterLat,
-    mapCenterLon: appState.mapCenterLon,
-    mapAutoCenter: appState.mapAutoCenter,
-    sidebarCollapsed: appState.sidebarCollapsed,
-    sidebarWidth: appState.sidebarWidth,
-    autoConnect: appState.autoConnect,
-    autoDetectBaud: appState.autoDetectBaud,
-    lastPortVendorId: appState.lastPortVendorId,
-    lastPortProductId: appState.lastPortProductId,
-    lastPortSerialNumber: appState.lastPortSerialNumber,
-    lastSuccessfulBaudRate: appState.lastSuccessfulBaudRate,
-  };
+export function mergeAppStateIntoSettings(settings: AeroVaneSettings): AeroVaneSettings {
+  return { ...settings, ...pickPersisted(appState) };
 }
 
 // ---------------------------------------------------------------------------

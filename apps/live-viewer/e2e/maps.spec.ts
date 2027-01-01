@@ -39,6 +39,40 @@ async function openLiveMap(page: Page) {
   await expect(page.locator('.maplibregl-canvas')).toBeVisible();
 }
 
+test('the map readout follows the vehicle', async ({ page }) => {
+  await goOffline(page);
+  await openLiveMap(page);
+  const readout = page.locator('.console-overlay', { hasText: 'Lat:' });
+  const first = await readout.innerText();
+  await expect.poll(() => readout.innerText()).not.toBe(first);
+});
+
+test('Fit keeps the launch point and the drone on the map until the user moves it', async ({ page }) => {
+  await goOffline(page);
+  await openLiveMap(page);
+  const fit = page.getByTestId('map-fit-button');
+  const metres = async () => {
+    const [value, unit] = (await page.locator('.maplibregl-ctrl-scale').innerText()).split(/\s+/);
+    return Number(value) * (unit === 'km' ? 1000 : 1);
+  };
+  await fit.click();
+  await expect(fit).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(metres).toBeLessThanOrEqual(200);
+  await expect(page.getByTitle('Auto-center: OFF')).toBeVisible();
+  // The simulated drone flies on; it must stay inside the map.
+  const canvas = (await page.locator('.maplibregl-canvas').boundingBox())!;
+  for (let second = 0; second < 6; second += 1) {
+    await page.waitForTimeout(1000);
+    const drone = (await page.locator('.maplibregl-marker').boundingBox())!;
+    expect(drone.x).toBeGreaterThan(canvas.x);
+    expect(drone.x + drone.width).toBeLessThan(canvas.x + canvas.width);
+    expect(drone.y).toBeGreaterThan(canvas.y);
+    expect(drone.y + drone.height).toBeLessThan(canvas.y + canvas.height);
+  }
+  await page.locator('.maplibregl-ctrl-zoom-out').click();
+  await expect(fit).toHaveAttribute('aria-pressed', 'false');
+});
+
 test.describe('Offline maps', () => {
   test('live viewer draws the local map offline without touching the internet', async ({ page }) => {
     test.skip(!MAPS_INSTALLED, 'no offline maps installed (run npm run maps:setup)');
@@ -48,10 +82,24 @@ test.describe('Offline maps', () => {
     await openLiveMap(page);
     await expect(page.getByTestId('map-offline-notice')).toContainText('Offline map');
     await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Protomaps');
-    await expect(page.getByTestId('map-layer-button')).toHaveAttribute('title', /satellite needs the internet/);
+    await expect(page.getByTestId('map-layer-button')).toHaveAttribute('title', /Map style:/);
     await page.waitForTimeout(2000);
     expect([...attempts].filter(host => !NOT_MAP_TRAFFIC.has(host))).toEqual([]);
     expect(errors).toEqual([]);
+  });
+
+  test('offline Satellite and Terrain use the installed worldwide atlases', async ({ page }) => {
+    test.skip(!MAPS_INSTALLED, 'no offline maps installed (run npm run maps:setup)');
+    const attempts = await goOffline(page);
+    await openLiveMap(page);
+    const styleButton = page.getByTestId('map-layer-button');
+    await styleButton.click();
+    await expect(styleButton).toHaveAttribute('title', /Satellite/);
+    await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('NASA Earth Observatory', { timeout: 10_000 });
+    await styleButton.click();
+    await expect(styleButton).toHaveAttribute('title', /Terrain/);
+    await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('NOAA National Centers', { timeout: 10_000 });
+    expect([...attempts].filter(host => !NOT_MAP_TRAFFIC.has(host))).toEqual([]);
   });
 
   test('live viewer explains what to do when no offline map is installed', async ({ page }) => {
@@ -83,9 +131,16 @@ test.describe('Offline maps', () => {
       await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('#offline-map-notice')).toContainText('Offline map');
       await expect(page.locator('.maplibregl-ctrl-attrib')).toContainText('Protomaps');
-      await expect(page.locator('#map-layer-select option[value="satellite"]')).toHaveJSProperty('disabled', true);
+      await expect(page.locator('#map-layer-select option[value="satellite"]')).toHaveJSProperty('disabled', false);
       // map-gl.js declares the map with a top-level `let`: reachable by name, not via window.
       await expect.poll(() => page.evaluate<boolean>("typeof flightMap !== 'undefined' && Boolean(flightMap?.getLayer('flight-route'))")).toBe(true);
+      // Fit path fills the map with the flight, even beyond the zoom of the installed map.
+      await page.evaluate("flightMap.jumpTo({ zoom: 5 })");
+      await page.getByRole('button', { name: 'Fit path' }).click();
+      await expect.poll(() => page.evaluate<number>(`(() => {
+        const a = flightMap.project(flightBounds.getSouthWest()), b = flightMap.project(flightBounds.getNorthEast()), box = flightMap.getContainer();
+        return Math.max((b.x - a.x) / box.clientWidth, (a.y - b.y) / box.clientHeight);
+      })()`)).toBeGreaterThan(0.6);
       await page.waitForTimeout(2000);
       expect([...attempts]).toEqual([]);
       expect(errors).toEqual([]);

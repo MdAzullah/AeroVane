@@ -11,6 +11,7 @@ import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { extract, inspect, urlSource } from './pmtiles-extract.mjs';
 import { BUILD_URL, MAPS_DIR, chooseBuild, readManifest, saveExtract, writeManifest } from './setup.mjs';
+import { estimateSentinelImage, importGeoTiffImage, installSentinelImage } from './satellite.mjs';
 
 export const REGION_MAX_ZOOM = 15;
 /** Mapterhorn elevation (Terrarium WebP, zoom 0-12); attribution: https://mapterhorn.com/attribution */
@@ -52,19 +53,21 @@ async function sourceFor(manifest) {
   return { build, source: urlSource(BUILD_URL(build)) };
 }
 
-/** Size and tile count a region would take (map and, separately, terrain), without downloading it. */
+/** Size and tile count a region would take (map and optional terrain/satellite), without downloading it. */
 export async function estimateRegion({ bbox, maxzoom }) {
   const box = validateBbox(bbox);
   const zoom = validateZoom(maxzoom);
   const manifest = await readManifest();
   const { build, source } = await sourceFor(manifest);
-  const [plan, terrain] = await Promise.all([
+  const [plan, terrain, satellite] = await Promise.all([
     extract(source, { bbox: box, maxzoom: zoom, dryRun: true }),
     extract(urlSource(TERRAIN_URL), { bbox: box, maxzoom: TERRAIN_MAX_ZOOM, dryRun: true }).catch(() => null),
+    estimateSentinelImage(box).catch(() => null),
   ]);
   return {
     bbox: box, maxzoom: zoom, build, tiles: plan.tiles, bytes: plan.bytes, tooLarge: plan.bytes > MAX_REGION_BYTES,
     terrainBytes: terrain?.bytes ?? null,
+    satellite,
   };
 }
 
@@ -75,7 +78,7 @@ async function saveTerrain(id, box, onProgress) {
 }
 
 /** Downloads a region and adds it to the manifest. `onProgress({ fetched, total })`. */
-export function downloadRegion({ name, bbox, maxzoom, includeTerrain = false, onProgress }) {
+export function downloadRegion({ name, bbox, maxzoom, includeTerrain = false, includeSatellite = false, automatic = false, onProgress }) {
   const box = validateBbox(bbox);
   const zoom = validateZoom(maxzoom);
   const label = String(name || 'Region').trim().slice(0, 80) || 'Region';
@@ -87,15 +90,32 @@ export function downloadRegion({ name, bbox, maxzoom, includeTerrain = false, on
     if (plan.bytes > MAX_REGION_BYTES) throw new Error(`region is ${(plan.bytes / 1e9).toFixed(1)} GB; the limit is ${MAX_REGION_BYTES / 1e9} GB. Choose a smaller area or a lower zoom.`);
     const id = regionId(label, box);
     const file = `regions/${id}.pmtiles`;
-    const saved = await saveExtract(source, {
-      bbox: box, maxzoom: zoom, onProgress,
-      extraMetadata: { 'aerovane:build': build, 'aerovane:region': label },
-    }, file);
-    const terrain = includeTerrain ? await saveTerrain(id, box, onProgress) : {};
-    const region = { id, name: label, file, bbox: box, maxzoom: zoom, bytes: saved.bytes, ...terrain, build, created: new Date().toISOString() };
-    const latest = await readManifest();
-    await writeManifest({ ...latest, regions: [...(latest.regions ?? []).filter(item => item.id !== id), region] });
-    return region;
+    const existing = (manifest.regions ?? []).find(region => region.id === id);
+    try {
+      const saved = await saveExtract(source, {
+        bbox: box, maxzoom: zoom, onProgress,
+        extraMetadata: { 'aerovane:build': build, 'aerovane:region': label },
+      }, file);
+      const terrain = includeTerrain ? await saveTerrain(id, box, onProgress) : {};
+      const satellite = includeSatellite ? { satellite: await installSentinelImage({ mapsDir: MAPS_DIR, id, bbox: box, onProgress }) } : {};
+      const region = {
+        ...existing,
+        id, name: label, file, bbox: box, maxzoom: zoom, bytes: saved.bytes,
+        ...(includeTerrain ? terrain : existing?.terrainFile ? { terrainFile: existing.terrainFile, terrainBytes: existing.terrainBytes } : {}),
+        ...(includeSatellite ? satellite : existing?.satellite ? { satellite: existing.satellite } : {}),
+        automatic: existing ? existing.automatic === true : automatic,
+        pinned: existing?.pinned === true,
+        build, created: new Date().toISOString(), lastAccessed: new Date().toISOString(),
+      };
+      const latest = await readManifest();
+      await writeManifest({ ...latest, regions: [...(latest.regions ?? []).filter(item => item.id !== id), region] });
+      return region;
+    } catch (error) {
+      // A region is usable only after its manifest entry is committed. Remove
+      // new partial archives while preserving a previously installed region.
+      if (!existing) await Promise.all([rm(join(MAPS_DIR, file), { force: true }), rm(join(MAPS_DIR, `terrain/${id}.pmtiles`), { force: true }), rm(join(MAPS_DIR, `satellite/${id}.jpg`), { force: true })]);
+      throw error;
+    }
   });
 }
 
@@ -106,8 +126,36 @@ export function removeRegion(id) {
     if (!region) throw new Error(`no region with id ${id}`);
     await rm(join(MAPS_DIR, region.file), { force: true });
     if (region.terrainFile) await rm(join(MAPS_DIR, region.terrainFile), { force: true });
+    if (region.satellite?.file) await rm(join(MAPS_DIR, region.satellite.file), { force: true });
     await writeManifest({ ...manifest, regions: manifest.regions.filter(item => item.id !== id) });
     return region;
+  });
+}
+
+/** Adds or replaces only a region's imagery, leaving its working vector/terrain files untouched. */
+export function installSatelliteForRegion(id, { onProgress } = {}) {
+  return serialized(async () => {
+    const manifest = await readManifest();
+    const region = (manifest.regions ?? []).find(item => item.id === id);
+    if (!region) throw new Error(`no region with id ${id}`);
+    const satellite = await installSentinelImage({ mapsDir: MAPS_DIR, id, bbox: region.bbox, onProgress });
+    const latest = await readManifest();
+    await writeManifest({ ...latest, regions: latest.regions.map(item => item.id === id ? { ...item, satellite } : item) });
+    return { ...region, satellite };
+  });
+}
+
+/** Imports a georeferenced local GeoTIFF without touching vector or terrain packages. */
+export function importSatelliteForRegion(id, options) {
+  return serialized(async () => {
+    const manifest = await readManifest();
+    const region = (manifest.regions ?? []).find(item => item.id === id);
+    if (!region) throw new Error(`no region with id ${id}`);
+    if (!options?.input) throw new Error('a GeoTIFF input file is required');
+    const satellite = await importGeoTiffImage({ mapsDir: MAPS_DIR, id, bbox: region.bbox, ...options });
+    const latest = await readManifest();
+    await writeManifest({ ...latest, regions: latest.regions.map(item => item.id === id ? { ...item, satellite } : item) });
+    return { ...region, satellite };
   });
 }
 

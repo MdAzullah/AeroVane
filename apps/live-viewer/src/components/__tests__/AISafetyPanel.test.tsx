@@ -20,6 +20,7 @@ describe('AISafetyPanel', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     resetFaultState();
+    setAppState('connectionStatus', 'disconnected');
     setAppState('aiSafetySoundEnabled', false);
     setAppState('logViewerState', { isActive: false, sourceName: '', durationSec: 0, recordCount: 0 });
   });
@@ -51,8 +52,11 @@ describe('AISafetyPanel', () => {
     dispose();
   });
 
-  it('shows normal status with no active faults', () => {
+  it('shows unknown without telemetry and normal only after a live connection', async () => {
     const dispose = render(() => <AISafetyPanel />, document.body);
+    expect(document.body.textContent).toContain('UNKNOWN');
+    setAppState('connectionStatus', 'connected');
+    await Promise.resolve();
     expect(document.body.textContent).toContain('NORMAL');
     dispose();
   });

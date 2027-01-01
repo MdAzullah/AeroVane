@@ -8,7 +8,7 @@ In-browser analyzer for ArduPilot DataFlash (`.bin`) flight logs. It is part of 
   1. *Phase 1:* `analysis-worker.js` decodes the log off the main thread, and charts, the signal explorer, and the map unlock within seconds.
   2. *Phase 2:* safety analysis continues in the background behind a sticky progress banner that you can skip.
 - **Synchronized multi-axis charts** with Plotly.js for any signal in the log.
-- **WebGL flight map** with MapLibre GL: a Google-style street map (online and offline from `.pmtiles`), satellite (online) and terrain shading.
+- **WebGL flight map** with MapLibre GL: Map, Satellite and Terrain, streamed online and from local `.pmtiles` files offline. **Fit path** zooms to the area the drone covered.
 - **Flight overview:** duration, distance, altitude delta, and velocity statistics.
 - **Safety findings** produced by the same fault-detection engine as the Live Viewer.
 
