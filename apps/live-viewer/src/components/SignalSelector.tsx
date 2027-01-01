@@ -112,7 +112,7 @@ export default function SignalSelector(props: SignalSelectorProps) {
             <span class="text-sm font-semibold block" style={{ color: 'var(--text-primary)' }}>
               Select Telemetry Signals
             </span>
-            <span class="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+            <span class="text-2xs" style={{ color: 'var(--text-secondary)' }}>
               Plotting to: <strong>{props.plotConfig.title || 'Selected Plot'}</strong>
             </span>
           </div>
@@ -137,7 +137,7 @@ export default function SignalSelector(props: SignalSelectorProps) {
               placeholder="Search signals (e.g. roll, alt, voltage, speed)..."
               value={searchQuery()}
               onInput={(e) => setSearchQuery(e.currentTarget.value)}
-              class="w-full text-xs rounded-md pl-8 pr-3 py-1.5 outline-none border focus:border-cyan-500"
+              class="w-full text-xs rounded-md pl-8 pr-3 py-1.5 outline-none border focus:border-[var(--accent)]"
               style={{
                 'background-color': 'var(--bg-panel)',
                 color: 'var(--text-primary)',
@@ -164,8 +164,8 @@ export default function SignalSelector(props: SignalSelectorProps) {
         {/* Field list */}
         <div class="flex-1 overflow-y-auto p-2">
           <Show when={availableFields().length === 0}>
-            <div class="px-2 py-1.5 mb-2 rounded text-[11px]" style={{ 'background-color': 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
-              💡 Showing common MAVLink fields. Connect to live telemetry to discover active sensors.
+            <div class="px-2 py-1.5 mb-2 rounded text-2xs" style={{ 'background-color': 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
+              Showing common MAVLink fields. Connect to live telemetry to discover active sensors.
             </div>
           </Show>
 
@@ -194,7 +194,7 @@ export default function SignalSelector(props: SignalSelectorProps) {
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
                   <span class="text-xs font-mono font-semibold">{msgType}</span>
-                  <span class="text-[10px] ml-auto px-1.5 py-0.2 rounded font-mono" style={{ color: 'var(--text-secondary)', 'background-color': 'var(--bg-panel-2)' }}>
+                  <span class="text-2xs ml-auto px-1.5 py-0.2 rounded font-mono" style={{ color: 'var(--text-secondary)', 'background-color': 'var(--bg-panel-2)' }}>
                     {fields.length}
                   </span>
                 </button>

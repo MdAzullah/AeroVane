@@ -12,12 +12,13 @@ import {
   type AppFaultRecord,
 } from '../store';
 import { playCriticalAlert } from '../services';
+import { Chevron } from './icons';
 
 type DisplayStatus = 'normal' | 'unknown' | 'caution' | 'warning' | 'critical';
 
 const STATUS_COLORS: Record<DisplayStatus, string> = {
   normal: 'var(--accent-green)', caution: 'var(--accent-yellow)',
-  unknown: 'var(--text-secondary)', warning: '#f97316', critical: 'var(--accent-red)',
+  unknown: 'var(--text-secondary)', warning: 'var(--av-severe)', critical: 'var(--accent-red)',
 };
 
 export default function AISafetyPanel() {
@@ -74,7 +75,7 @@ export default function AISafetyPanel() {
               {appState.activeFaults.length}
             </span>
           </Show>
-          <span aria-hidden="true">{expanded() ? '▾' : '▴'}</span>
+          <Chevron open={expanded()} />
         </button>
         <label class="ai-safety-sound" title="Play a sound for new critical warnings">
           <input

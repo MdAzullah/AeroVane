@@ -14,7 +14,7 @@ monitoring console, the Log Analyzer a scrolling investigation workspace.
 | `apps/live-viewer/src/global.css` | Imports the source and maps the Live Viewer's variables (`--bg-panel`, `--accent`…) onto it. Also sets Tailwind's radius and font scale. |
 | `apps/saved-log-viewer/analyzer.css` | Maps the Log Analyzer's variables (`--surface`, `--brand`…) onto the tokens and holds all of its styles. |
 | `apps/portal/assets/portal.css` | Uses the tokens for its ground, text, fonts and brand hues. |
-| `apps/portal/assets/tokens.css`, `apps/saved-log-viewer/tokens.css` | **Generated** copies (these two apps are served as plain folders). Run `npm run sync:theme` after editing the source; `npm test` fails if they are stale. |
+| `apps/portal/assets/tokens.css`, `apps/saved-log-viewer/tokens.css` and the `fonts/` beside them | **Generated** copies (these two apps are served as plain folders). Run `npm run sync:theme` after editing the source; `npm test` fails if they are stale. |
 
 Components use their app's own variables, not `--av-*` directly, so a token
 change reaches every component without edits.
@@ -30,19 +30,44 @@ blue-greys.
 
 | Role | Dark | Light | Used for |
 |---|---|---|---|
-| Accent (`--av-accent`) | `#4fdcff` cyan | `#0a74a0` | Focus rings, primary buttons, links, active tabs, selection |
-| Live signature (`--av-live`) | cyan | `#0a74a0` | Live Viewer brand mark and header tint |
+| Accent (`--av-accent`) | `#4fdcff` cyan | `#09719c` | Focus rings, primary buttons, links, active tabs, selection |
+| Live signature (`--av-live`) | cyan | `#09719c` | Live Viewer brand mark and header tint |
 | Logs signature (`--av-logs`) | `#ad9dff` violet | `#5b43c9` | Log Analyzer brand mark and header tint |
-| Status | app-specific | app-specific | Connection, fault severity, safety state. Never replaced by brand colours. |
+| Good (`--av-good`) | `#3ddc97` | `#0b7a53` | Connected, normal, complete |
+| Warning (`--av-warning`) | `#f5b14c` | `#935400` | Connecting, caution, no data |
+| Severe (`--av-severe`) | `#ff9248` | `#b4430a` | The *warning* fault level, between caution and critical |
+| Danger (`--av-danger`) | `#ff6b6b` | `#c43333` | Errors, critical faults, deletion |
+
+Status colours mean the same in every app and are never used as decoration.
 
 The two signatures repeat the portal's cards (cyan *Live Flight Monitor*,
 violet *Saved Flight Log Analyzer*), so each tool is recognisable on arrival.
 
-**Type.** One sans stack (`--av-font-sans`, Inter first, then system fonts; no web
-fonts, so it works offline). Small uppercase monospace labels with wide tracking
-(`--av-font-mono`, `--av-label-*`) for eyebrows and panel headers, the portal's
-signature. Telemetry values and numbers use monospace with tabular digits so they
-do not jitter as they update.
+**Type.** Inter for everything people read and JetBrains Mono for data: message
+and field names, values, addresses. Both are bundled (`apps/shared/theme/fonts`,
+SIL Open Font License, 89 KB together), so they work offline and look the same on
+every computer. Digits are tabular so values do not jitter as they update.
+
+| Token | Size | Used for |
+|---|---|---|
+| `--av-size-2xs` | 11px | Counts, units, legends. Nothing is smaller. |
+| `--av-size-xs` | 12px | Secondary text, table rows |
+| `--av-size-sm` | 13px | Controls and body |
+| `--av-size-md` | 15px | Key values, card and dialog titles |
+| `--av-size-lg` | 17px | Panel headings |
+| `--av-size-xl` | 20px | Page title |
+
+Sizes are in `rem`, so the Live Viewer's UI zoom scales all of them. Labels and
+headings use sentence case. A heading stands alone; a note goes below it, never a
+small label above it. Only the portal's headline is larger than this scale.
+
+**Icons.** Drawn line icons with a 2px stroke (`components/icons.tsx` in the Live
+Viewer, inline SVG elsewhere). No emoji or text symbols as icons.
+
+**Organisation.** The Live Viewer's top bar holds navigation and the connection;
+everything about plots (time window, *Add plot*) is on the plot tab bar. Settings
+are grouped as General, Maps, Serial, MAVLink, Advanced. The Log Analyzer fills
+the page with the drop area until a log is open.
 
 **Shape.** Square, like the portal: `--av-radius-control` 2px for buttons and
 inputs, `--av-radius-panel` 4px for panels and cards, pills only for chips and

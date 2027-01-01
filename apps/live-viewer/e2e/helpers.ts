@@ -54,9 +54,8 @@ export class MavDeckPage {
     await expect(this.page.getByText('No telemetry yet.')).not.toBeVisible({ timeout });
   }
 
-  /** Click the "Add plot" button on the toolbar. */
+  /** Click the "Add plot" button on the plot tab bar. */
   async addPlot() {
-    // The plot tab bar has a second "Add plot" button; target the toolbar one by its title.
     await this.page.getByTitle('Add plot', { exact: true }).click();
   }
 }

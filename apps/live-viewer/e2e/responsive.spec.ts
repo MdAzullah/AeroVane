@@ -21,7 +21,7 @@ for (const viewport of viewports) {
 test('the empty-plot card can be scrolled to its top on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  const card = page.getByRole('heading', { name: 'No Telemetry Plots in this Tab' }).locator('..');
+  const card = page.getByRole('heading', { name: 'No plots in this tab' }).locator('..');
   await expect(card).toBeVisible({ timeout: 15_000 });
   const hiddenAbove = await card.evaluate(element => {
     const scroller = element.closest('.absolute')!;

@@ -241,7 +241,8 @@ export default function ParametersView() {
               placeholder="Search..."
               value={searchQuery()}
               onInput={(e) => setSearchQuery(e.currentTarget.value)}
-              class="console-input px-2 py-1 rounded text-sm w-40"
+              class="ui-field w-40"
+              aria-label="Search parameters"
             />
           </div>
 

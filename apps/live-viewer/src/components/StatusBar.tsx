@@ -6,8 +6,8 @@ const TONE_COLORS: Record<StatusTone, string> = {
   neutral: 'var(--text-secondary)',
   accent: 'var(--accent)',
   good: 'var(--accent-green)',
-  warn: '#facc15',
-  error: '#fda4af',
+  warn: 'var(--accent-yellow)',
+  error: 'var(--accent-red)',
 };
 
 export default function StatusBar() {
@@ -23,11 +23,9 @@ export default function StatusBar() {
       }}
     >
       <div
-        class="flex min-w-0 items-center gap-2 text-[11px]"
+        class="flex min-w-0 items-center gap-2 text-xs tabular-nums"
         style={{
           color: 'var(--text-secondary)',
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-          'letter-spacing': '0.02em',
         }}
       >
         <span
@@ -37,7 +35,6 @@ export default function StatusBar() {
             height: '7px',
             'border-radius': '50%',
             'background-color': TONE_COLORS[model().headlineTone],
-            'box-shadow': `0 0 8px color-mix(in srgb, ${TONE_COLORS[model().headlineTone]} 55%, transparent)`,
             'flex-shrink': '0',
           }}
         />
@@ -57,7 +54,7 @@ export default function StatusBar() {
       </div>
 
       <div
-        class="flex min-w-0 items-center justify-end gap-2 text-[11px]"
+        class="flex min-w-0 items-center justify-end gap-2 text-xs tabular-nums"
         style={{ color: 'var(--text-secondary)' }}
       >
         <For each={model().details}>

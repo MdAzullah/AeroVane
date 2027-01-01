@@ -1,3 +1,4 @@
+import { Chevron } from './icons';
 import { For, Show, onCleanup, onMount } from 'solid-js';
 import { appState } from '../store';
 import { useLogLibrary } from '../hooks';
@@ -57,14 +58,12 @@ export default function LogLibraryPane() {
     <div class="flex flex-col select-none" style={{ 'max-height': '40%' }}>
       {/* Collapsible header */}
       <div
-        class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold uppercase tracking-wide cursor-pointer interactive-hover"
+        class="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold cursor-pointer interactive-hover"
         style={{ color: 'var(--text-secondary)', 'background-color': 'var(--bg-panel)' }}
         onClick={toggleCollapse}
       >
         <div class="flex items-center gap-1.5">
-          <span style={{ 'font-size': '10px', 'line-height': '1' }}>
-            {appState.isLogPaneCollapsed ? '\u25B8' : '\u25BE'}
-          </span>
+          <Chevron open={!appState.isLogPaneCollapsed} />
           <span>Logs</span>
         </div>
         <div class="flex items-center gap-1">
@@ -76,7 +75,7 @@ export default function LogLibraryPane() {
           <Show when={entries().length > 0}>
             <button
               class="p-0.5 rounded interactive-hover"
-              style={{ color: selectedFiles().size > 0 ? '#ef4444' : 'var(--text-secondary)' }}
+              style={{ color: selectedFiles().size > 0 ? 'var(--accent-red)' : 'var(--text-secondary)' }}
               title={selectedFiles().size > 0 ? `Delete ${selectedFiles().size} selected` : 'Clear all logs'}
               onClick={(e) => {
                 e.stopPropagation();
@@ -110,7 +109,7 @@ export default function LogLibraryPane() {
           {/* Error banner */}
           <Show when={error()}>
             {(msg) => (
-              <div class="text-xs px-3 py-1.5 mx-2 mt-1 rounded" style={{ color: '#ef4444', 'background-color': 'rgba(239,68,68,0.1)' }}>
+              <div class="text-xs px-3 py-1.5 mx-2 mt-1 rounded" style={{ color: 'var(--accent-red)', 'background-color': 'rgba(239,68,68,0.1)' }}>
                 {msg()}
               </div>
             )}
@@ -212,7 +211,7 @@ export default function LogLibraryPane() {
                             display: 'flex',
                             'align-items': 'center',
                             'justify-content': 'center',
-                            color: '#ef4444',
+                            color: 'var(--accent-red)',
                             visibility: loaded() ? 'visible' : undefined,
                           }}
                           classList={{
@@ -277,7 +276,7 @@ export default function LogLibraryPane() {
                               </button>
                               <button
                                 class="w-full text-left px-3 py-1.5 text-xs interactive-hover"
-                                style={{ color: '#ef4444' }}
+                                style={{ color: 'var(--accent-red)' }}
                                 onClick={(e) => { e.stopPropagation(); openDelete(entry.fileName, entry.displayName); }}
                               >
                                 Delete
@@ -331,7 +330,7 @@ export default function LogLibraryPane() {
                 </button>
                 <button
                   class="px-3 py-1.5 rounded text-xs interactive-hover"
-                  style={{ 'background-color': 'var(--accent)', color: '#000' }}
+                  style={{ 'background-color': 'var(--accent)', color: 'var(--accent-text)' }}
                   onClick={saveEdit}
                 >
                   Save

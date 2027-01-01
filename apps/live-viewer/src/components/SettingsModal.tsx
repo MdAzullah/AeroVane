@@ -24,14 +24,13 @@ const TRAIL_LENGTH_MIN = 50;
 const TRAIL_LENGTH_MAX = 5000;
 const TRAIL_LENGTH_STEP = 50;
 
-const FIELD_STYLE = { 'background-color': 'var(--bg-hover)', color: 'var(--text-primary)', border: '1px solid var(--border)' };
-const BUTTON_STYLE = { 'border-color': 'var(--border)', color: 'var(--text-primary)' };
 const MUTED_STYLE = { color: 'var(--text-secondary)' };
 
-type SettingsTab = 'general' | 'serial' | 'mavlink' | 'advanced';
+type SettingsTab = 'general' | 'maps' | 'serial' | 'mavlink' | 'advanced';
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'General' },
+  { id: 'maps', label: 'Maps' },
   { id: 'serial', label: 'Serial' },
   { id: 'mavlink', label: 'MAVLink' },
   { id: 'advanced', label: 'Advanced' },
@@ -243,7 +242,7 @@ export default function SettingsModal(props: SettingsModalProps) {
   return (
     <div
       class="fixed inset-0 z-[9999] flex items-center justify-center"
-      style={{ 'background-color': 'rgba(0,0,0,0.45)' }}
+      style={{ 'background-color': 'rgba(2,8,14,0.66)' }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           props.onClose();
@@ -254,7 +253,7 @@ export default function SettingsModal(props: SettingsModalProps) {
       aria-label="Settings"
     >
       <div
-        class="w-[440px] max-w-[92vw] max-h-[88vh] flex flex-col rounded-lg border"
+        class="w-[560px] max-w-[94vw] max-h-[88vh] flex flex-col rounded-lg border"
         style={{
           'background-color': 'var(--bg-panel)',
           'border-color': 'var(--border)',
@@ -263,7 +262,7 @@ export default function SettingsModal(props: SettingsModalProps) {
       >
         {/* Header */}
         <div class="flex items-center justify-between px-4 py-3 border-b" style={{ 'border-color': 'var(--border)' }}>
-          <h2 class="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Settings</h2>
+          <h2 class="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>Settings</h2>
           <div class="flex items-center gap-1">
             <button
               class="rounded p-1.5 interactive-hover"
@@ -289,7 +288,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
         {/* Tab bar */}
         <div
-          class="flex gap-1 px-4 pt-2 pb-0 border-b"
+          class="flex gap-1 px-4 pt-2 pb-0 border-b overflow-x-auto"
           style={{ 'border-color': 'var(--border)' }}
           role="tablist"
         >
@@ -297,7 +296,7 @@ export default function SettingsModal(props: SettingsModalProps) {
             <button
               role="tab"
               aria-selected={activeTab() === tab.id}
-              class="px-3 py-1.5 text-xs font-medium rounded-t transition-colors"
+              class="px-3 max-[480px]:px-2 py-2 text-sm font-medium rounded-t whitespace-nowrap transition-colors"
               style={{
                 color: activeTab() === tab.id ? 'var(--accent)' : 'var(--text-secondary)',
                 'border-bottom': activeTab() === tab.id ? '2px solid var(--accent)' : '2px solid transparent',
@@ -318,21 +317,15 @@ export default function SettingsModal(props: SettingsModalProps) {
               <SectionLabel>Theme</SectionLabel>
               <div class="flex items-center gap-2">
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={{
-                    'border-color': appState.theme === 'dark' ? 'var(--accent)' : 'var(--border)',
-                    color: appState.theme === 'dark' ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
+                  class="ui-button"
+                  aria-pressed={appState.theme === 'dark'}
                   onClick={() => setAppState('theme', 'dark')}
                 >
                   Dark
                 </button>
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={{
-                    'border-color': appState.theme === 'light' ? 'var(--accent)' : 'var(--border)',
-                    color: appState.theme === 'light' ? 'var(--accent)' : 'var(--text-primary)',
-                  }}
+                  class="ui-button"
+                  aria-pressed={appState.theme === 'light'}
                   onClick={() => setAppState('theme', 'light')}
                 >
                   Light
@@ -356,8 +349,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                     class="w-full"
                   />
                   <button
-                    class="px-2 py-1 text-xs rounded border interactive-hover"
-                    style={BUTTON_STYLE}
+                    class="ui-button"
                     onClick={() => setUiScale(1)}
                   >
                     Reset
@@ -370,8 +362,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </label>
                 <select
                   id="unit-profile-select"
-                  class="w-full mt-1 rounded px-2 py-1.5 text-sm"
-                  style={FIELD_STYLE}
+                  class="ui-field w-full mt-1"
                   value={appState.unitProfile}
                   onChange={(e) => setAppState('unitProfile', e.currentTarget.value as UnitProfile)}
                 >
@@ -383,7 +374,21 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </select>
               </div>
 
-              <SectionLabel>Map</SectionLabel>
+              <Divider />
+              <SectionLabel>Workspace</SectionLabel>
+              <button
+                class="ui-button"
+                onClick={() => { void resetWorkspace(); }}
+              >
+                Reset Workspace
+              </button>
+            </div>
+          </Show>
+
+          {/* Maps tab */}
+          <Show when={activeTab() === 'maps'}>
+            <div role="tabpanel" class="space-y-4">
+              <SectionLabel>Flight trail</SectionLabel>
               <div>
                 <label class="text-xs font-medium" style={MUTED_STYLE} for="trail-length-input">
                   Trail Length (data points)
@@ -395,19 +400,11 @@ export default function SettingsModal(props: SettingsModalProps) {
                   max={TRAIL_LENGTH_MAX}
                   step={TRAIL_LENGTH_STEP}
                   value={appState.mapTrailLength}
-                  class="w-full mt-1 rounded px-2 py-1.5 text-sm"
-                  style={FIELD_STYLE}
+                  class="ui-field w-full mt-1"
                   onInput={(e) => setTrailLength(Number(e.currentTarget.value))}
                   onBlur={(e) => setTrailLength(Number(e.currentTarget.value))}
                 />
               </div>
-              <button
-                class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                style={BUTTON_STYLE}
-                onClick={() => { void resetWorkspace(); }}
-              >
-                Reset Workspace
-              </button>
 
               <Divider />
               <SectionLabel>Smart Offline Maps</SectionLabel>
@@ -439,8 +436,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               />
               <div class="flex items-center gap-2">
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={BUTTON_STYLE}
+                  class="ui-button"
                   onClick={() => { void checkMapUpdates(); }}
                 >
                   Check for map updates
@@ -461,8 +457,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 </label>
                 <select
                   id="smart-offline-storage"
-                  class="w-full mt-1 rounded px-2 py-1.5 text-sm"
-                  style={FIELD_STYLE}
+                  class="ui-field w-full mt-1"
                   value={appState.smartOfflineStorageGb}
                   onChange={(event) => setAppState('smartOfflineStorageGb', Number(event.currentTarget.value))}
                 >
@@ -530,8 +525,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   </label>
                   <select
                     id="baud-rate-select"
-                    class="w-full mt-1 rounded px-2 py-1.5 text-sm"
-                    style={FIELD_STYLE}
+                    class="ui-field w-full mt-1"
                     value={appState.baudRate}
                     onChange={(e) => setAppState('baudRate', Number(e.currentTarget.value) as BaudRate)}
                   >
@@ -542,8 +536,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 <Divider />
 
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={BUTTON_STYLE}
+                  class="ui-button"
                   onClick={async () => {
                     await serialSessionController.forgetAllPorts();
                   }}
@@ -564,16 +557,14 @@ export default function SettingsModal(props: SettingsModalProps) {
               </p>
               <div class="flex items-center gap-2">
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={BUTTON_STYLE}
+                  class="ui-button"
                   onClick={() => fileInputRef?.click()}
                   disabled={!appState.isReady}
                 >
                   Import Dialect XML
                 </button>
                 <button
-                  class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                  style={BUTTON_STYLE}
+                  class="ui-button"
                   onClick={handleRefreshDialect}
                   disabled={!appState.isReady || refreshing()}
                 >
@@ -604,26 +595,18 @@ export default function SettingsModal(props: SettingsModalProps) {
                   placeholder="https://example.com/dialect.xml"
                   value={dialectUrl()}
                   onInput={(e) => setDialectUrl(e.currentTarget.value)}
-                  class="w-full rounded px-2 py-1.5 text-xs"
-                  style={{
-                    'background-color': 'var(--bg-hover)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border)',
-                    'text-overflow': 'ellipsis',
-                  }}
+                  class="ui-field w-full"
                 />
                 <div class="flex items-center gap-2 mt-2">
                   <button
-                    class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                    style={BUTTON_STYLE}
+                    class="ui-button"
                     onClick={handleSaveDialectUrl}
                     disabled={!appState.isReady || urlSaving()}
                   >
                     {urlSaving() ? 'Saving...' : 'Save'}
                   </button>
                   <button
-                    class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                    style={BUTTON_STYLE}
+                    class="ui-button"
                     onClick={handleClearDialectUrl}
                     disabled={!appState.isReady || urlSaving()}
                   >
@@ -633,7 +616,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               </div>
 
               {importError() && (
-                <p class="text-xs" style={{ color: '#ef4444' }}>
+                <p class="text-xs" style={{ color: 'var(--accent-red)' }}>
                   {importError()}
                 </p>
               )}
@@ -652,8 +635,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                   max={BUFFER_CAPACITY_MAX}
                   step={BUFFER_CAPACITY_STEP}
                   value={appState.bufferCapacity}
-                  class="w-full mt-1 rounded px-2 py-1.5 text-sm"
-                  style={FIELD_STYLE}
+                  class="ui-field w-full mt-1"
                   onInput={(e) => setBufferCapacity(Number(e.currentTarget.value))}
                   onBlur={(e) => setBufferCapacity(Number(e.currentTarget.value))}
                 />
@@ -682,14 +664,14 @@ export default function SettingsModal(props: SettingsModalProps) {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-medium mb-1" style={MUTED_STYLE} for="simulator-flight-profile">Flight profile</label>
-                  <select id="simulator-flight-profile" class="w-full rounded px-2 py-1.5 text-sm" style={FIELD_STYLE} value={simulationFlightProfile()} disabled={simulatorRequested()} onChange={event => setSimulationFlightProfile(event.currentTarget.value as SimulationFlightProfileId)}>
+                  <select id="simulator-flight-profile" class="ui-field w-full" value={simulationFlightProfile()} disabled={simulatorRequested()} onChange={event => setSimulationFlightProfile(event.currentTarget.value as SimulationFlightProfileId)}>
                     <For each={SIMULATION_FLIGHT_PROFILES}>{profile => <option value={profile.id}>{profile.label}</option>}</For>
                   </select>
                   <p class="mt-1 text-xs" style={MUTED_STYLE}>{SIMULATION_FLIGHT_PROFILES.find(profile => profile.id === simulationFlightProfile())?.description}</p>
                 </div>
                 <div>
                   <label class="block text-xs font-medium mb-1" style={MUTED_STYLE} for="simulator-environment">Environment</label>
-                  <select id="simulator-environment" class="w-full rounded px-2 py-1.5 text-sm" style={FIELD_STYLE} value={simulationEnvironment()} disabled={simulatorRequested()} onChange={event => setSimulationEnvironment(event.currentTarget.value as SimulationEnvironmentId)}>
+                  <select id="simulator-environment" class="ui-field w-full" value={simulationEnvironment()} disabled={simulatorRequested()} onChange={event => setSimulationEnvironment(event.currentTarget.value as SimulationEnvironmentId)}>
                     <For each={SIMULATION_ENVIRONMENTS}>{environment => <option value={environment.id}>{environment.label}</option>}</For>
                   </select>
                   <p class="mt-1 text-xs" style={MUTED_STYLE}>{SIMULATION_ENVIRONMENTS.find(environment => environment.id === simulationEnvironment())?.description}</p>
@@ -700,8 +682,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               </label>
               <select
                 id="simulator-scenario"
-                class="w-full rounded px-2 py-1.5 text-sm"
-                style={FIELD_STYLE}
+                class="ui-field w-full"
                 value={spoofScenario()}
                 disabled={simulatorRequested()}
                 onChange={event => setSpoofScenario(event.currentTarget.value as SpoofScenarioId)}
@@ -712,8 +693,7 @@ export default function SettingsModal(props: SettingsModalProps) {
                 Injected faults begin after 5 seconds so the detectors first receive a normal baseline.
               </p>
               <button
-                class="px-3 py-1.5 text-sm rounded border interactive-hover"
-                style={BUTTON_STYLE}
+                class="ui-button"
                 disabled={!appState.isReady || simulatorBusyWithOtherSource()}
                 onClick={() => {
                   if (simulatorRequested()) {
@@ -746,12 +726,12 @@ export default function SettingsModal(props: SettingsModalProps) {
               style={{
                 'background-color':
                   appState.offlineStatus === 'ready'
-                    ? '#22c55e'
+                    ? 'var(--accent-green)'
                     : appState.offlineStatus === 'error'
-                      ? '#ef4444'
+                      ? 'var(--accent-red)'
                       : appState.offlineStatus === 'unsupported'
                         ? 'var(--text-secondary)'
-                        : '#f59e0b',
+                        : 'var(--accent-yellow)',
               }}
             />
             {appState.offlineStatus === 'ready'
@@ -770,7 +750,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
 function SectionLabel(props: { children: string }) {
   return (
-    <h3 class="text-xs font-semibold uppercase tracking-wide" style={MUTED_STYLE}>
+    <h3 class="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
       {props.children}
     </h3>
   );
@@ -820,7 +800,7 @@ function ToggleSwitch(props: {
       </button>
       <div>
         <label
-          class="text-xs font-medium"
+          class="text-sm font-medium"
           style={{ color: 'var(--text-primary)', cursor: isDisabled() ? 'not-allowed' : 'pointer' }}
           for={props.id}
         >
