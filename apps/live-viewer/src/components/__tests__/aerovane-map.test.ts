@@ -245,7 +245,11 @@ describe('Google-like look', () => {
     const sentinel = { ...own, id: 'sentinel', satellite: { ...own.satellite, resolution: 10 } };
     const hybrid = hybridStyle(style as never, [own, sentinel], ORIGIN);
     expect(validateStyleMin(hybrid as never).map(error => error.message)).toEqual([]);
-    expect(hybrid.layers.slice(0, 3).map(layer => layer.id)).toEqual(['imagery', 'satellite-berlin', hybrid.layers.find(layer => layer.type === 'symbol')!.id]);
+    // Streets lie below the photos, so they show where no photo loads; labels stay on top.
+    const firstLabel = hybrid.layers.findIndex(layer => layer.type === 'symbol');
+    expect(hybrid.layers.slice(firstLabel - 2, firstLabel).map(layer => layer.id)).toEqual(['imagery', 'satellite-berlin']);
+    expect(hybrid.layers.slice(0, firstLabel).some(layer => layer.type === 'line')).toBe(true);
+    expect(hybrid.layers.slice(firstLabel).every(layer => layer.type === 'symbol')).toBe(true);
   });
 
   it.each([['road', 'map'], ['dark', 'map'], ['light', 'map'], ['toString', 'map'], ['street', 'map'], [undefined, 'map'], ['hybrid', 'satellite'], ['satellite', 'satellite'], ['terrain', 'terrain']])(
@@ -262,7 +266,7 @@ describe('Google-like look', () => {
     const { x, y } = tileAt(13.4, 52.5, 14);
     expect(near).toContainEqual({ z: 14, x, y });
     expect(near.filter(tile => tile.z <= 2)).toHaveLength(21);
-    expect(near.length).toBeLessThan(200);
+    expect(near.length).toBeLessThan(400);
     expect(Math.max(...areaTiles([5, 45, 15, 55]).map(tile => tile.z))).toBeLessThan(10);
   });
 

@@ -399,6 +399,13 @@ function worldSatelliteSource(atlas: GlobalAtlas, origin: string): StyleSpecific
   return { type: 'raster', url: `pmtiles://${origin}/maps/${atlas.file}`, tileSize: 256, maxzoom: atlas.maxzoom, attribution: atlas.attribution };
 }
 
+/** Past this zoom the 2 km world picture is only a blur, and the street map below it says more. */
+const WORLD_PICTURE_MAX_ZOOM = 10;
+
+function worldPicture(): LayerSpecification {
+  return { id: 'world-satellite', type: 'raster', source: 'worldSatellite', maxzoom: WORLD_PICTURE_MAX_ZOOM };
+}
+
 /** Online satellite: imagery under the street map's sharp vector labels. */
 export function hybridStyle(street: StyleSpecification, regions: readonly OfflineRegion[] = [], origin = location.origin, world?: GlobalAtlas | null): StyleSpecification {
   // Your own imported drone imagery is sharper than the online imagery; Sentinel-2 (10 m) is not.
@@ -408,13 +415,14 @@ export function hybridStyle(street: StyleSpecification, regions: readonly Offlin
     sources: {
       ...street.sources,
       // Past zoom 18 many rural areas only have a "not yet available" picture; zoom 18 is stretched instead.
-      // The local world picture shows through wherever the online imagery cannot load.
+      // Wherever the imagery cannot load, the local world picture shows through, and the streets when zoomed in.
       ...(world ? { worldSatellite: worldSatelliteSource(world, origin) } : {}),
       imagery: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 18, attribution: ATTRIBUTION.esri },
       ...own.sources,
     },
     layers: [
-      ...(world ? [{ id: 'world-satellite', type: 'raster', source: 'worldSatellite', maxzoom: MAX_VIEW_ZOOM } as LayerSpecification] : []),
+      ...street.layers.filter(layer => layer.type !== 'symbol' && layer.type !== 'fill-extrusion'),
+      ...(world ? [worldPicture()] : []),
       { id: 'imagery', type: 'raster', source: 'imagery', maxzoom: MAX_VIEW_ZOOM },
       ...own.layers,
       ...street.layers.filter(layer => layer.type === 'symbol').map(imageryLabel),
@@ -435,7 +443,7 @@ export function localSatelliteStyle(manifest: OfflineManifest, origin = location
   const imagery: LayerSpecification[] = [];
   if (manifest.worldSatellite) {
     sources.worldSatellite = worldSatelliteSource(manifest.worldSatellite, origin);
-    imagery.push({ id: 'world-satellite', type: 'raster', source: 'worldSatellite', maxzoom: MAX_VIEW_ZOOM } as LayerSpecification);
+    imagery.push(worldPicture());
   }
   const regional = regionImagery(manifest.regions ?? [], origin);
   Object.assign(sources, regional.sources);
@@ -444,8 +452,7 @@ export function localSatelliteStyle(manifest: OfflineManifest, origin = location
   const credits = new Set((manifest.regions ?? []).flatMap(region => region.satellite?.format === 'image' ? [region.satellite.attribution] : []));
   if (credits.size) sources.world = { ...sources.world, attribution: [ATTRIBUTION.protomaps, ...credits].join(' | ') } as typeof sources.world;
   const labels = base.layers.filter(layer => layer.type === 'symbol').map(imageryLabel);
-  // Worldwide imagery hides the whole street map, so only its labels need preparing.
-  const ground = base.layers.filter(layer => manifest.worldSatellite ? layer.type === 'background' : layer.type !== 'symbol');
+  const ground = base.layers.filter(layer => layer.type !== 'symbol');
   return { ...base, sources, layers: [...ground, ...imagery, ...labels] };
 }
 
@@ -591,7 +598,7 @@ export function areaTiles([west, south, east, north]: [number, number, number, n
     const last = 2 ** z - 1;
     const from = z <= 2 ? { x: 0, y: 0 } : tileAt(west, north, z);
     const to = z <= 2 ? { x: last, y: last } : tileAt(east, south, z);
-    const margin = z <= 2 ? 0 : 1;
+    const margin = z <= 2 ? 0 : 2; // enough to fill a large screen and to move around
     const [x0, x1, y0, y1] = [Math.max(0, from.x - margin), Math.min(last, to.x + margin), Math.max(0, from.y - margin), Math.min(last, to.y + margin)];
     // A very long flight keeps its overview; its close-up tiles are saved as they are viewed.
     if ((x1 - x0 + 1) * (y1 - y0 + 1) > 100) break;
@@ -614,7 +621,9 @@ export async function rememberArea(bbox: [number, number, number, number], manif
     const source = Object.values(style.sources).find(item => item.type === 'vector' && 'url' in item && item.url) as { url: string } | undefined;
     const template = source && ((await getJson(source.url)).tiles as string[] | undefined)?.[0];
     if (!template) throw new Error('The map service lists no tiles');
-    const queue = areaTiles(bbox).reverse(); // the flight's own streets first, the world last
+    // The closest streets first. The installed world map already covers the lowest zooms.
+    const installed = manifest?.world?.maxzoom ?? -1;
+    const queue = areaTiles(bbox).filter(tile => tile.z > installed).reverse();
     const worker = async () => {
       for (let tile = queue.shift(); tile; tile = queue.shift()) {
         const url = template.replace('{z}', String(tile.z)).replace('{x}', String(tile.x)).replace('{y}', String(tile.y));
@@ -634,6 +643,14 @@ export async function rememberArea(bbox: [number, number, number, number], manif
   }
 }
 
+/** While online, saves the streets around what is on screen at every zoom, so moving and zooming nearby stays sharp offline. */
+export function rememberView(view: { lng: number; lat: number; zoom: number }, manifest: OfflineManifest | null): void {
+  if (view.zoom < 11) return; // browsing a whole country
+  // Rounded to about 2 km, so a map that follows the vehicle starts a new area only now and then.
+  const lng = Math.round(view.lng * 50) / 50, lat = Math.round(view.lat * 50) / 50;
+  void rememberArea([lng - 0.01, lat - 0.01, lng + 0.01, lat + 0.01], manifest);
+}
+
 /**
  * Offline: whether to keep the detailed online map, drawn from saved tiles. Yes where the
  * view was seen before, or when there are no local maps to show instead: not from the local
@@ -650,6 +667,8 @@ export async function prefersSeenMap(view: { lng: number; lat: number; zoom: num
   if (local && downloaded) return false;
   const stored = !local && manifest?.world && await (await caches.open(LOCAL_CACHE)).match(`${origin}/maps/${manifest.world.file}`);
   if (!local && !stored) return true;
+  // The world map is complete at these zooms; the saved tiles would leave empty edges.
+  if (view.zoom < manifest!.world!.maxzoom + 1) return false;
   const z = Math.min(ONLINE_TILES_MAX_ZOOM, Math.max(0, Math.floor(view.zoom)));
   const { x, y } = tileAt(view.lng, view.lat, z);
   return Boolean(await cache.match(seenTileUrl(z, x, y), { ignoreVary: true }));

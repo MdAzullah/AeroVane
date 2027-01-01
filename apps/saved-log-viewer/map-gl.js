@@ -93,7 +93,7 @@ function set_map_offline_status(offline) {
     const view = flightMap && { lng: flightMap.getCenter().lng, lat: flightMap.getCenter().lat, zoom: flightMap.getZoom() };
     const missing = !seenMapOffline && view && window.AeroVaneMap?.missingDetailNote?.(view, effective_map_layer(), offlineManifest);
     notice.textContent = missing ? missing : seenMapOffline
-        ? `Offline · saved map of areas you opened before${effective_map_layer() === 'satellite' ? ' · close-up photos need internet or Download area' : ''}`
+        ? `Offline · saved map of areas you opened before${effective_map_layer() === 'satellite' ? ' · streets shown where no photo is saved' : ''}`
         : offlineManifest
         ? effective_map_layer() === 'satellite' && !offlineManifest.worldSatellite && !offlineManifest.regions?.some(region => region.satellite)
             ? 'Offline satellite imagery is unavailable for this map package · showing the base map'
@@ -203,7 +203,10 @@ function init_or_get_map(centerLat, centerLon, zoom = 15) {
         if (tileFailureCount >= 4) { tileFailureCount = 0; connectivity?.recheck(); }
     });
     flightMap.on('moveend', async () => {
-        if (mapOnline) return;
+        if (mapOnline) {
+            if (!window.AEROVANE_MAP_STYLE_URL) window.AeroVaneMap.rememberView({ ...flightMap.getCenter(), zoom: flightMap.getZoom() }, offlineManifest);
+            return;
+        }
         if (await check_seen_map()) apply_map_style();
         else set_map_offline_status(connectionKnown && !mapOnline);
     });

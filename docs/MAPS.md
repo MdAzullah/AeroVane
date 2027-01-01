@@ -54,12 +54,12 @@ saying to run this command; flight paths, markers and coordinates are always sho
 
 | Place | Map | Satellite |
 |---|---|---|
-| Opened online before | Streets, from the saved tiles | World overview with street names; Esri's close-up photos may not be kept offline |
+| Opened online before | Streets, from the saved tiles | World overview; zoomed in, the saved streets (Esri's close-up photos may not be kept offline) |
 | Downloaded with **Download area** | Streets | Sentinel-2 photo, 10 m, when that box was ticked |
 | Anywhere else | World overview, towns and major roads | World overview |
 
-The Log Analyser also saves the streets around each flight it opens online. The Live Viewer does
-this around the vehicle only with **Settings → Smart Offline Maps → Allow automatic map acquisition**.
+Both viewers save the streets for a few kilometres around what you view online, and the Log Analyser
+around each flight it opens. The Live Viewer does this for a vehicle outside the view only with **Settings → Smart Offline Maps → Allow automatic map acquisition**.
 The browser keeps its own copy of the two world maps (about 220 MB), so they open even when
 the local server cannot be reached, e.g. with developer tools set to Offline.
 

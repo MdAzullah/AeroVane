@@ -409,7 +409,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               <Divider />
               <SectionLabel>Smart Offline Maps</SectionLabel>
               <p class="text-xs" style={MUTED_STYLE}>
-                Usage boxes stay on this computer. Enabling acquisition permits AeroVane to request those areas from the configured map sources.
+                The map always saves the streets around what you view, for use offline. Usage boxes stay on this computer. Enabling acquisition permits AeroVane to request those areas from the configured map sources.
               </p>
               <ToggleSwitch
                 id="smart-offline-consent"

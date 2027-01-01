@@ -4,7 +4,7 @@ import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   isChoiceAvailable, loadOfflineManifest, localZoomLimit, registerMapProtocols, removeRetiredMapCaches, styleFor, watchConnectivity, withTerrain,
-  MAP_TYPES, missingDetailNote, prefersSeenMap, rememberArea, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
+  MAP_TYPES, missingDetailNote, prefersSeenMap, rememberArea, rememberView, reportSmartMapUsage, speedUpZoom, syncSmartOffline,
   type OfflineManifest,
 } from '../../../shared/maps/aerovane-map';
 import { attachRegionPicker } from '../../../shared/maps/region-picker';
@@ -272,7 +272,7 @@ export default function MapView() {
   }
 
   function rememberFlightArea(area: [number, number, number, number]) {
-    // Areas beyond the screen are fetched only with the consent given in Settings; viewed tiles are saved anyway.
+    // The vehicle may be somewhere the user is not looking: only with the consent given in Settings.
     if (online() && appState.smartOfflineConsent) void rememberArea(area, manifest);
   }
 
@@ -531,6 +531,9 @@ export default function MapView() {
   // Terrain on/off
   createEffect(on(() => appState.mapTerrain, () => applyStyle(), { defer: true }));
 
+  // While online, save the surroundings of what is on screen for use offline.
+  createEffect(() => { if (connectionKnown() && online()) rememberView(view(), manifest); });
+
   // Toggle trail visibility
   createEffect(on(() => appState.mapShowPath, () => refreshTrail(), { defer: true }));
 
@@ -570,7 +573,7 @@ export default function MapView() {
   });
 
   const offlineNotice = () => {
-    if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · close-up photos need internet or Download area' : ''}`;
+    if (seenOffline()) return `Offline · saved map of areas you opened before${shownLayer() === 'satellite' ? ' · streets shown where no photo is saved' : ''}`;
     const maps = offlineMaps();
     if (!maps) return 'Offline · no map installed (run npm run maps:setup) · flight path and coordinates remain available';
     if (shownLayer() === 'terrain' && !maps.worldTerrain && !maps.regions.some(region => region.terrainFile)) {
